@@ -1,0 +1,1168 @@
+{
+  "generator": "crates/co-model/tools/onex_side_cases.R",
+  "causaloptim_version": "1.1.0",
+  "cases": [
+    {
+      "id": "unconfounded-xy",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:5"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [],
+      "onex_left": [
+        "X"
+      ],
+      "onex_right": [
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confounded-xy",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:23",
+        "tests/testthat/test-certification.R:41",
+        "tests/testthat/test-processing.R:5",
+        "vignettes/certification.Rmd:89",
+        "vignettes/example-code.Rmd:27"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "confounded-xy-ternary-x",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:37",
+        "tests/testthat/test-processing.R:8"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 3
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iv",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:55",
+        "tests/testthat/test-certification.R:105",
+        "tests/testthat/test-check-linearity.R:22",
+        "vignettes/certification.Rmd:200",
+        "tests/testthat/test-server.R:595"
+      ],
+      "variables": [
+        {
+          "name": "Z",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}",
+          "outcomes": [
+            "X"
+          ]
+        },
+        {
+          "query": "p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}",
+          "outcomes": [
+            "X",
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iv-ternary-z",
+      "sources": [
+        "tests/testthat/test-processing.R:19",
+        "tests/testthat/test-server.R:458"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "Z",
+          "levels": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "Z",
+          "to": "X"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iv-ternary-y",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:405"
+      ],
+      "variables": [
+        {
+          "name": "Z",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 3
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} - p{Y(X=0)=2} + p{Y(X=1)=2} - p{Y(X=0)=2}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iv-contaminated",
+      "sources": [
+        "tests/testthat/test-check-linearity.R:4"
+      ],
+      "variables": [
+        {
+          "name": "Z",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z",
+          "to": "X"
+        },
+        {
+          "from": "Z",
+          "to": "Y"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mediator",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:137",
+        "tests/testthat/test-certification.R:208",
+        "vignettes/certification.Rmd:296"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Z",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Z"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "Z",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["Y", "Z"]
+        }
+      ],
+      "onex_left": [
+        "X"
+      ],
+      "onex_right": [
+        "Y",
+        "Z"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(Z(X = 1), X = 1) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{Y(X = 1, Z(X = 1)) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mediation-x-left",
+      "sources": [
+        "tests/testthat/test-server.R:378",
+        "tests/testthat/test-server.R:1298"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "M",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "X",
+          "to": "M"
+        },
+        {
+          "from": "M",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["M", "Y"]
+        }
+      ],
+      "onex_left": [
+        "X"
+      ],
+      "onex_right": [
+        "M",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(M(X = 1, X = 1))=1} - p{Y(M(X = 0, X = 0))=1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{Y(M = 0, X = 1) = 1} - p{Y(M = 0, X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{Y(M = 1)=1} - p{Y(M = 0)=1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-ivs",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:255",
+        "vignettes/example-code.Rmd:47"
+      ],
+      "variables": [
+        {
+          "name": "Z1",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Z2",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z1",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "Z2",
+          "to": "Z1"
+        },
+        {
+          "from": "Z2",
+          "to": "X"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ul",
+          "members": ["Z1", "Z2"]
+        },
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z1",
+        "Z2"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-ternary-ivs",
+      "sources": [
+        "tests/testthat/test-server.R:365"
+      ],
+      "variables": [
+        {
+          "name": "Z1",
+          "levels": 3
+        },
+        {
+          "name": "Z2",
+          "levels": 3
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z1",
+          "to": "Z2"
+        },
+        {
+          "from": "Z1",
+          "to": "X"
+        },
+        {
+          "from": "Z2",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ul",
+          "members": ["Z1", "Z2"]
+        },
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z1",
+        "Z2"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1)=1} - p{Y(X = 0)=1}",
+          "outcomes": [
+            "Y"
+          ]
+        },
+        {
+          "query": "p{X(Z2(Z1 = 1, Z1 = 1))=1} - p{X(Z2(Z1 = 0, Z1 = 0))=1}",
+          "outcomes": [
+            "X"
+          ]
+        },
+        {
+          "query": "p{Y(X(Z2 = 1))=1} - p{Y(X(Z2 = 0))=1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "two-mediators-x-left",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:302"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "M1",
+          "levels": 2
+        },
+        {
+          "name": "M2",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "X",
+          "to": "M1"
+        },
+        {
+          "from": "X",
+          "to": "M2"
+        },
+        {
+          "from": "M1",
+          "to": "Y"
+        },
+        {
+          "from": "M1",
+          "to": "M2"
+        },
+        {
+          "from": "M2",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["M1", "M2", "Y"]
+        }
+      ],
+      "onex_left": [
+        "X"
+      ],
+      "onex_right": [
+        "M1",
+        "M2",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1, M1 = 1, M2(X = 1, M1 = 1)) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "one-mediator-x-left",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:334"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "M1",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "M1"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "M1",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["M1", "Y"]
+        }
+      ],
+      "onex_left": [
+        "X"
+      ],
+      "onex_right": [
+        "M1",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ods-case-control",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:376"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "S",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "Y",
+          "to": "S"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["S", "X", "Y"]
+        }
+      ],
+      "onex_left": [],
+      "onex_right": [
+        "S",
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ods-iv",
+      "sources": [
+        "tests/testthat/test-known-bounds.R:387"
+      ],
+      "variables": [
+        {
+          "name": "Z",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "S",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "Y",
+          "to": "S"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["S", "X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z"
+      ],
+      "onex_right": [
+        "S",
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "iv-mediator",
+      "sources": [
+        "tests/testthat/test-processing.R:33",
+        "tests/testthat/test-processing.R:60"
+      ],
+      "variables": [
+        {
+          "name": "Z",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "M",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "X",
+          "to": "M"
+        },
+        {
+          "from": "M",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["M", "X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z"
+      ],
+      "onex_right": [
+        "M",
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "single-iv-vignette",
+      "sources": [
+        "vignettes/example-code.Rmd:59"
+      ],
+      "variables": [
+        {
+          "name": "Z1",
+          "levels": 2
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z1",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z1"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "quaternary-iv-vignette",
+      "sources": [
+        "vignettes/example-code.Rmd:73"
+      ],
+      "variables": [
+        {
+          "name": "Z3",
+          "levels": 4
+        },
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "Z3",
+          "to": "X"
+        },
+        {
+          "from": "X",
+          "to": "Y"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X", "Y"]
+        }
+      ],
+      "onex_left": [
+        "Z3"
+      ],
+      "onex_right": [
+        "X",
+        "Y"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "measurement-error",
+      "sources": [
+        "vignettes/example-code.Rmd:259"
+      ],
+      "variables": [
+        {
+          "name": "X",
+          "levels": 2
+        },
+        {
+          "name": "Y",
+          "levels": 2
+        },
+        {
+          "name": "Y2",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X",
+          "to": "Y"
+        },
+        {
+          "from": "Y",
+          "to": "Y2"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["Y", "Y2"]
+        }
+      ],
+      "onex_left": [
+        "X"
+      ],
+      "onex_right": [
+        "Y",
+        "Y2"
+      ],
+      "queries": [
+        {
+          "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+          "outcomes": [
+            "Y"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hyperarc-chain",
+      "sources": [
+        "vignettes/hyperarc-example.Rmd:43",
+        "vignettes/hyperarc-example.Rmd:193"
+      ],
+      "variables": [
+        {
+          "name": "X1",
+          "levels": 2
+        },
+        {
+          "name": "X2",
+          "levels": 2
+        },
+        {
+          "name": "X3",
+          "levels": 2
+        }
+      ],
+      "edges": [
+        {
+          "from": "X1",
+          "to": "X2"
+        },
+        {
+          "from": "X2",
+          "to": "X3"
+        }
+      ],
+      "latent_sets": [
+        {
+          "name": "Ur",
+          "members": ["X2", "X3"]
+        }
+      ],
+      "onex_left": [
+        "X1"
+      ],
+      "onex_right": [
+        "X2",
+        "X3"
+      ],
+      "queries": [
+        {
+          "query": "p{X3(X2 = 1) = 1}",
+          "outcomes": [
+            "X3"
+          ]
+        }
+      ]
+    }
+  ],
+  "excluded": [
+    {
+      "id": "interventional-direct-effects",
+      "sources": "tests/testthat/test-check-linearity.R:41",
+      "reason": "Am and Ay are latent vertices with an observed parent (A -> Am, A -> Ay): a latent mediator, not a root common cause, so not representable as .cobound latent sets. The test also overrides response functions by hand."
+    }
+  ]
+}
