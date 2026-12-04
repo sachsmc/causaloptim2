@@ -1,0 +1,214 @@
+# causaloptim2 cross-language API (spec v1.0.0)
+
+Decisions D3 (full programmatic R and Python APIs), D8 (one name, `causaloptim2`) and D11 (methodologists:
+intermediates, matrices, LP export, batch use and simulation helpers are first-class). This document fixes the **names
+and shapes** that cards B2 (WASM/Tauri), B4 (R), B5 (Python), A1–A5 (app, via the engine section) and D2 (tutorials)
+implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
+[`bound-result.schema.json`](bound-result.schema.json), [`observable-naming.md`](observable-naming.md),
+[`query-language.md`](query-language.md).
+
+## 0. Conventions
+
+* **Packages.** R: `library(causaloptim2)`. Python: `import causaloptim2 as co`. Both wrap the same Rust core (extendr /
+  PyO3). Both are GPL-2.0-or-later because they bundle cddlib (D2).
+* **Naming.** Functions are `snake_case` in both languages, with identical names wherever both languages have the
+  function. Python classes are `CapWords`. R objects are S3 classes with the `co_` prefix. Arguments have the same names
+  in both languages. Python uses keyword arguments; in R, arguments after the first are named by convention.
+* **Values are immutable.** Builder functions return a new model (R: copy semantics; Python: methods return a new
+  `Model`, and the same functions also exist at module level). So `m2 <- add_constraint(m, "…")` and
+  `m2 = m.add_constraint("…")`.
+* **Core objects.**
+
+  | Concept | R class | Python class | Serialized as |
+  |---|---|---|---|
+  | model (graph + constraints + query + regime + parameters) | `co_model` | `Model` | `.cobound` |
+  | compiled problem (response types, P, α, LP) | `co_problem` | `Problem` | via `export_lp()` / `explain_data` |
+  | bound result | `co_bounds` | `Bounds` | bound-result JSON |
+  | certificates | `co_certificates` | `Certificates` | `certificates` member of the bound result |
+  | evaluation result | `co_evaluation` (a data frame) | `Evaluation` (with `.to_pandas()`) | engine `evaluate` response |
+
+* **Exact numbers.** The engine is exact. At the language boundary:
+  * R: `exact = FALSE` (the default) returns doubles. `exact = TRUE` returns `gmp::bigq` vectors/matrices (gmp is in
+    Suggests). Character rationals (`"1/3"`) are accepted wherever rationals are input.
+  * Python: `exact=False` returns `float` / NumPy arrays. `exact=True` returns `fractions.Fraction` (scalars, lists, or
+    NumPy object arrays). `Fraction`, `int` and `"1/3"` strings are accepted as input.
+* **Observables.** Inputs keyed by observables accept the identifier form (`p_X_1_Y_0__Z_1`), the display form
+  (`p[X=1,Y=0|Z=1]`), or the 1.x name (`p10_1`, only via `from_causaloptim()` objects). Outputs use the identifier
+  form, with display names as labels.
+* **Errors.** Every failure raises an error carrying the engine's diagnostics (`code`, `message`, optional source
+  `span`, `fix`). R: a condition of class `co_error` with a `$diagnostics` data frame. Python: `co.EngineError` with
+  `.diagnostics` (list of dicts). Codes are those of `query-language.md` §3 plus model codes `M###` (E2).
+
+## 1. Graph and model construction
+
+**Graph strings.** Statements are separated by `;` or newlines:
+
+```
+graph_spec ::= stmt ( (";" | NEWLINE) stmt )*
+stmt       ::= node ( "->" node )+          /* directed chain: Z -> X -> Y          */
+             | node ( "<->" node )+         /* bidirected arcs, each a latent set of size 2 */
+             | "{" IDENT ( "," IDENT )+ "}" /* one latent set over the members       */
+             | node                         /* declare an isolated variable          */
+node       ::= IDENT ( "[" LEVELS "]" )?   /* optional number of levels, default 2  */
+```
+
+Example: `"Z -> X -> Y; X <-> Y"`, or `"Z[3] -> X -> Y; {X, M, Y}"`. A variable mentioned with different level counts
+is an error. Monotone edges and sides are set with the functions below, not in the string.
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| model from a graph string | `model(graph, levels = NULL, query = NULL, constraints = NULL)` | `co.model(graph, levels=None, query=None, constraints=None)` | `levels`: named integer vector / dict; overrides `[k]` annotations |
+| model from igraph | `from_igraph(g, levels = "levels", latent = "latent")` | — | Vertex attribute `levels` (or 1.x `nvals`). Latent vertices (attribute `latent`, or names starting with `U` as in 1.x) become latent sets over their children. |
+| model from networkx | — | `co.from_networkx(G, levels="levels", latent="latent")` | `nx.DiGraph`; same attribute conventions |
+| back to a graph object | `to_igraph(m)` | `m.to_networkx()` | Latent sets become latent vertices `U1, U2, …` |
+| inspect | `variables(m)`, `edges(m)`, `latent_sets(m)`, `monotone_edges(m)` | `m.variables`, `m.edges`, `m.latent_sets`, `m.monotone_edges` | Data frames / lists of dicts |
+| edit | `add_edge(m, from, to)`, `remove_edge()`, `add_latent(m, members)`, `remove_latent()`, `set_levels(m, levels, labels = NULL)` | same names as `Model` methods | |
+| monotone edges | `set_monotone(m, edges)` with edges as `"Z -> X"` strings | `m.set_monotone(edges)` | `query-language.md` §6.2 |
+| observation regime | `set_observation(m, regime = "joint", ...)` | `m.set_observation(regime="joint", **fields)` | e.g. `regime = "selection", condition = list(S = 1)` (card X1) |
+| side override | `set_sides(m, left, right)`; `set_sides(m, NULL)` restores automatic | `m.set_sides(left, right)` | |
+| metadata | `set_metadata(m, title = , description = , citation = )` | `m.set_metadata(...)` | |
+| checks | `check_model(m)` | `m.check()` | Diagnostics table: DAG, Conditions 1–4 for the chosen partition, latent sets that span sides, suggested fixes |
+| side assignment | `sides(m, alternatives = FALSE)` | `m.sides(alternatives=False)` | Chosen partition. With `alternatives`, all admissible partitions and their sizes (proposal §3.3) |
+| drawn vs used | `model_used(m)` | `m.model_used()` | Merged latent sets, added confounding, sharpness consequence (A4) |
+| size estimate | `model_size(m)` | `m.size()` | Estimated \|q\| and \|p\| before compiling |
+
+## 2. Query and constraints
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| set the query | `set_query(m, query)` | `m.set_query(query)` | String in the grammar; shorthands allowed |
+| constraints | `add_constraint(m, constraint)`, `set_constraints(m, constraints)`, `constraints(m)` | `m.add_constraint(c)`, `m.set_constraints(cs)`, `m.constraints` | One string per constraint |
+| parameters (A3) | `add_parameter(m, name, lower, upper, default = NULL)` | `m.add_parameter(name, lower, upper, default=None)` | Rationals |
+| parse only | `parse_query(text)`, `parse_constraint(text)` | `co.parse_query(text)`, `co.parse_constraint(text)` | Typed AST as nested list / dataclasses; no model needed; parse diagnostics with spans |
+| canonical text | `canonical_query(text)` | `co.canonical_query(text)` | `print∘parse` (`query-language.md` §8) |
+| expanded form | `expand_query(m)` | `m.expand_query()` | Shorthand expansion + path completion (PNF); the string stored as `query_expanded` |
+| interventional matrices | `intervention_paths(m)` | `m.intervention_paths()` | For each counterfactual event: the forced (variable, path, level) entries of `A` (`query-language.md` §5.2) |
+| admissibility | `check_query(m)` | `m.check_query()` | `OnlyR` result per term; diagnostics (Q120 with explanation) |
+| shorthand list | `shorthands()` | `co.shorthands()` | Names, options, expansions (`query-language.md` §4.3) |
+
+## 3. Solve
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| solve | `solve(m, backend = "auto", prune = TRUE, hyperarc = FALSE, certificates = FALSE, timeout = Inf)` | `co.solve(m, backend="auto", prune=True, hyperarc=False, certificates=False, timeout=None)` (also `m.solve(...)`) | Returns `co_bounds` / `Bounds`. `backend`: `"auto"`, `"cddlib"`, `"lrslib"`, `"native"`. Errors on inadmissible models. R: implemented as the S3 method `solve.co_model` of the base generic `solve()`, so `base::solve(matrix)` is unaffected |
+| batch | `solve_many(models, ..., parallel = TRUE)` | `co.solve_many(models, ..., parallel=True)` | List in, list out; failures are returned as error objects, not raised |
+| numeric-exact value at data | `solve_at(m, probs)` | `co.solve_at(m, probs)` | Exact LP at a given p (lower/upper values without vertex enumeration; proposal §3.3 step 4) |
+| bound accessors | `lower_terms(b)`, `upper_terms(b)`, `observables(b)`, `observable_constraints(b)`, `sharpness(b)`, `provenance(b)` | `b.lower`, `b.upper`, `b.observables`, `b.observable_constraints`, `b.sharpness`, `b.provenance` | Term tables with exact coefficients |
+| equality | `same_bounds(b1, b2)` | `co.same_bounds(b1, b2)` | Term-set equality after canonical normalization (proposal §4.1) |
+| printing | `print(b)`, `format(b, notation = "display")` | `print(b)`, `b.format(notation="display")` | Display-form observables |
+
+## 4. Evaluate on data
+
+All evaluation functions accept exactly one of `probs`, `counts` or `data`, and are vectorized over rows.
+
+| Purpose | R | Python | Input shapes |
+|---|---|---|---|
+| evaluate bounds | `evaluate(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)` | `co.evaluate(b, probs=None, counts=None, data=None, exact=False)` (also `b.evaluate(...)`) | `probs`: named vector / dict over observables, or a data frame with one column per observable (one row per scenario), or a joint-probability table (columns = variables + `prob`). `counts`: a table / data frame with variable columns and a `count` (or `n`) column, or a named vector of cell counts. `data`: individual-level data frame with one column per observed variable (levels as integers or as factors with the model's labels) |
+| result | data frame / `Evaluation` | | Columns `lower`, `upper`, `lower_term`, `upper_term` (index of the active term), `valid` (all observable constraints hold), `violations` (list of violated constraints) |
+| observable probabilities | `observable_probs(m_or_b, counts = , data = )` | `co.observable_probs(...)` | The p vector the bounds use (conditional cells per the regime) |
+| testable implications | `check_observable_constraints(b, probs = , counts = , data = , tol = 0)` | `co.check_observable_constraints(...)` | Port of `check_constraints_violated` |
+| bound as a function | `as_function(b)` | `b.as_function()` | R closure / Python callable `f(probs) -> (lower, upper)` |
+
+## 5. Bootstrap
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| bootstrap CIs | `bootstrap(b, data, n_boot = 1000, level = 0.95, method = "percentile", strata = NULL, seed = NULL)` | `co.bootstrap(b, data, n_boot=1000, level=0.95, method="percentile", strata=None, seed=None)` | Nonparametric bootstrap of individual-level `data` (or of `counts`, multinomial). Returns point bounds, the CI for the lower bound (lower limit) and the upper bound (upper limit), `method ∈ {"percentile", "basic"}`, and the replicates. Covariate-averaged bounds: §10 |
+
+## 6. Intermediate objects (methodologists, D11)
+
+| Purpose | R | Python | Returns |
+|---|---|---|---|
+| compile | `compile_model(m, hyperarc = FALSE, merge_columns = TRUE)` | `co.compile_model(m, hyperarc=False, merge_columns=True)` (also `m.compile()`) | `co_problem` / `Problem` |
+| response types | `response_types(problem)` | `problem.response_types()` | One row per (merged) R-side response type: code, response function of each R-side variable as a table, familiar label where one exists (`complier`, `never-taker`, …), and the 1.x `q` name |
+| P matrix | `p_matrix(problem, type = "P", exact = FALSE)` | `problem.p_matrix(type="P", exact=False)` | `type ∈ {"P", "Pstar", "Lambda"}` (Prop. 2: `p = Pq`, `ΛP = P*`). Rows are named by observable, columns by response type |
+| objective | `objective(problem, exact = FALSE)` | `problem.objective(exact=False)` | α (and constant `c_0`) with response-type names; one column per query term plus the total |
+| LP | `lp(problem, exact = FALSE)` | `problem.lp(exact=False)` | List / dict: `A_eq`, `b_eq` (symbolic in p), `A_ineq`, `b_ineq` (response-type and A3 constraints), `objective`, `sense`, `variable_names`, `row_names` |
+| dual vertices | `dual_vertices(problem, side = c("lower", "upper"), exact = TRUE)` | `problem.dual_vertices(side="lower", exact=True)` | Vertices of the dual polyhedron and the bound term each maps to (before pruning) |
+| observable constraints | `observable_constraints(problem)` | `problem.observable_constraints()` | Same as in the bound result, plus the H-representation in matrix form |
+| explain | `explain(problem)` | `problem.explain()` | The `explain_data` structure (§11) as a list / dict |
+
+## 7. Certificates
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| all certificates | `certificates(b_or_problem, side = c("lower", "upper"))` | `co.certificates(b_or_problem, side=("lower", "upper"))` | Validity (dual vector per term) and sharpness witnesses (primal per term), exact. Port of `prepare_certificates` + `cell_certificate` |
+| at the user's data | `certify_at(m_or_b, probs, side = c("lower", "upper"))` | `co.certify_at(m_or_b, probs, side=...)` | Port of `mint_at` / `cell_certificate_at_p` (restricted LP) |
+| verify | `verify_certificate(cert, probs = NULL)` | `co.verify_certificate(cert, probs=None)` | Exact re-check; returns `TRUE`/`True` or the failing rows |
+
+## 8. Export
+
+| Purpose | R | Python | Formats |
+|---|---|---|---|
+| bounds as text or code | `export(b, format, file = NULL, ...)` | `co.export(b, format, file=None, **opts)` | `"latex"` (options `prob = "P"` or `"Pr"`, `env = "cases"` or `"align"`), `"mathml"`, `"markdown"`, `"text"`, `"json"` (bound-result), `"r"`, `"python"`, `"js"`, `"stan"`, `"julia"` (generated functions named by `name =`, observables as arguments in identifier form) |
+| LaTeX shortcut | `latex(b, prob = "P")` | `co.latex(b, prob="P")` | Same as `export(b, "latex")` |
+| LP files | `export_lp(problem, format, file = NULL, side = "lower", at = NULL)` | `co.export_lp(problem, format, file=None, side="lower", at=None)` | `"cdd_ine"` (dual H-rep, as fed to cddlib), `"lrs"`, `"mps"`, `"lp"` (CPLEX LP; numeric at `at = probs`), `"json"` |
+
+## 9. Simulation helpers
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| random observable distribution | `sample_distribution(m, n = 1, sampler = NULL)` | `co.sample_distribution(m, n=1, sampler=None)` | Draws q from `sampler` (default uniform on the simplex), returns p = Pq (named by observables; `n` rows). Port of 1.x `sample_distribution` |
+| exact rational version | `sample_distribution_rational(m, n = 1, denominator = 1000L)` | `co.sample_distribution_rational(m, n=1, denominator=1000)` | q with rational entries on a grid; exact p. Port of `sample_distribution_rational`; used by the corpus (F3) |
+| simulate bounds | `simulate_bounds(m, b = NULL, n_sim = 1000, sampler = NULL)` | `co.simulate_bounds(m, b=None, n_sim=1000, sampler=None)` | For each replicate: random q, the true query value α'q, and the bounds at p = Pq. Data frame with `truth`, `lower`, `upper`, `width`, `covered`. Port of 1.x `simulate_bounds` (computes `b` if `NULL`) |
+| random problems | `random_model(n_vars = 4, max_levels = 2, seed = NULL)` | `co.random_model(...)` | The differential-testing generator (E6) |
+
+## 10. Covariates (Jonzon et al. 2025; proposal §6; card V1/V2)
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| conditional bound | `condition_bounds(b, covariate)` | `co.condition_bounds(b, covariate)` | The base bound with every observable conditioned on `S = s` (no new enumeration). Returns a bound whose observables carry `S` in `given` |
+| covariate-averaged, discrete S | `average_bounds(b, covariate, levels)` | `co.average_bounds(b, covariate, levels)` | Symbolic `L̄ = Σ_s p(s) L_s` (an exported bound like any other) |
+| covariate-averaged, continuous S | `average_bounds_predicted(b, predictions, weights = NULL)` | `co.average_bounds_predicted(b, predictions, weights=None)` | `predictions`: one row per unit with the fitted conditional observable probabilities p̂(·\|S_i) (columns in identifier form). Returns `n⁻¹ Σ_i L(p̂(·\|S_i))`, and its upper counterpart |
+| bootstrap for the above | `bootstrap_averaged(b, data, fit, n_boot = 1000, ...)` | `co.bootstrap_averaged(b, data, fit, n_boot=1000, ...)` | `fit(data) -> predictions` is user-supplied and refit in each replicate. No influence-function estimators (D5) |
+| three bounds side by side | `covariate_bounds(m, covariate, role = c("ancillary", "placed"), data = NULL)` | `co.covariate_bounds(m, covariate, role="ancillary", data=None)` | `cm` (marginal), `ca` (averaged), `co` (optimal, only if the S-augmented model is admissible in 2.0; otherwise reported as unavailable), each with its guarantee label |
+| audits | `audit_covariate(m, covariate, probs = NULL, n_sample = 100)` | `co.audit_covariate(...)` | Prop. 2 sharpness audit (`ca` vs `co`, exact gap, counterexample distribution) and the validity audit |
+
+## 11. IO and 1.x conversion
+
+| Purpose | R | Python | Notes |
+|---|---|---|---|
+| read/write project | `read_cobound(path)`, `write_cobound(m, path)` | `co.read_cobound(path)`, `co.write_cobound(m, path)` | Validates against `cobound.schema.json` plus the normative checks. Writes 2-space-indented UTF-8 JSON and keeps `metadata`/`layout`/`extensions` |
+| read/write results | `read_bounds(path)`, `write_bounds(b, path)` | `co.read_bounds(path)`, `co.write_bounds(b, path)` | bound-result JSON. `read_bounds()` → `evaluate()` needs no re-derivation (proposal §0) |
+| JSON strings | `to_json(x)`, `from_json(text)` | `x.to_json()`, `co.from_json(text)` | Model or bounds, dispatched on content |
+| model hash | `model_hash(m)` | `m.model_hash()` | `"sha256:…"` per `README.md` §4 |
+| 1.x conversion | `from_causaloptim(x, effectt = NULL, constraints = NULL)` | `co.from_causaloptim(graph, effectt, constraints=None)` | R: `x` is a 1.x `linearcausalproblem` (from `analyze_graph`/`create_linearcausalproblem`), a `causalmodel`, or an igraph with 1.x attributes (`leftside`, `latent`, `nvals`, `edge.monotone`). Python: `graph` is a 1.x-style edge list such as `"Z -+ X, X -+ Y, Ur -+ X, Ur -+ Y"`, or a dict exported by R `to_json(from_causaloptim(...))`. Returns the model plus `renames` (variable names changed for the 2.0 name rule) and `rewrites` (queries rewritten so that 2.0 path completion reproduces 1.1.0's, `query-language.md` §5.7). 1.x `Ul`/`Ur` vertices become latent sets, and `leftside` becomes a `sides` override only if it differs from the automatic assignment |
+| 1.x parameter names | `parameter_names_1x(b)` | `b.parameter_names_1x()` | Map from the 1.x `p00_1` names to observable symbols (only when every level is a single digit) |
+
+## 12. Engine API (JSON in, JSON out): WASM and Tauri
+
+The app (card A1 builds against a mock; B2 implements) talks to the engine only through these functions. Each takes
+one JSON request string and returns one JSON response string.
+
+* **WASM** (`co-wasm`, `wasm-bindgen`, in a Web Worker): `export function compile(request: string): string` and so on,
+  published as `@causaloptim2/engine` with generated TypeScript types.
+* **Tauri**: commands `engine_compile`, `engine_solve`, … with the same JSON payloads.
+* **Rust core**: `co_wasm::api::{compile, solve, …}(request: &str) -> String`, thin wrappers over typed functions in the
+  core crates.
+
+**Envelope.** Request: `{"api_version": "1", …function fields…}`. Response:
+`{"api_version": "1", "ok": true, "result": …, "diagnostics": [ … warnings … ]}` or
+`{"api_version": "1", "ok": false, "diagnostics": [ … ]}`. A diagnostic is
+`{"code": "Q101", "severity": "error" | "warning" | "info", "message": "…", "span": {"start": 4, "end": 5} | null,
+"path": "/query" | "/constraints/0" | "/edges/2" | null, "fix": "…" | null, "theorem": "…" | null}`. Here `span` gives
+UTF-16 code-unit offsets into the string at JSON-pointer `path` (CodeMirror positions), and `theorem` is a Lean name
+for condition explanations.
+
+**Long-running calls** (`solve`, `certificates`) accept `"timeout_ms"`. In the worker they post progress messages
+`{"type": "progress", "phase": "construct" | "enumerate" | "prune" | "certify", "fraction": 0.4}`. Cancellation
+terminates the worker (WASM) or calls `engine_cancel(job_id)` (Tauri; each request may carry `"job_id"`).
+
+| Function | Request fields | `result` |
+|---|---|---|
+| `compile` | `model` (a .cobound object), `options` (`hyperarc`, `merge_columns`) | `{"model_hash", "query_expanded", "constraints_canonical", "sides": {"left", "right"}, "alternatives": [...], "model_used": {...}, "sizes": {"n_response_types", "n_observables"}, "only_r": [{"term", "holds"}], "sharpness_preview": {...}}`. Never enumerates vertices: cheap enough to run on every edit for live diagnostics |
+| `solve` | `model`, `options` (`backend`, `prune`, `hyperarc`, `certificates`, `timeout_ms`) | a bound-result object (`bound-result.schema.json`) |
+| `evaluate` | `bounds` (bound-result), exactly one of `probabilities` (`{symbol: rational or number}` or an array of such), `counts` (`{"variables": [...], "rows": [[levels..., count], ...]}`), `rows` (individual data: `{"variables": [...], "rows": [[levels...], ...]}`); `exact` | `{"rows": [{"lower", "upper", "lower_term", "upper_term", "valid", "violations": [index...]}]}`. Rationals as strings when `exact`, numbers otherwise |
+| `export` | `bounds` or `model` (for LP formats); `format` (`latex`, `mathml`, `markdown`, `text`, `json`, `r`, `python`, `js`, `stan`, `julia`, `cdd_ine`, `lrs`, `mps`, `lp`); `options` | `{"text", "mime", "filename"}` |
+| `explain_data` | `model`, `steps` (subset of `response_types`, `p_matrix`, `alpha`, `lp`, `dual_vertices`, `term_map`), `limits` (max rows/cols) | `{"response_types": {"columns", "rows", "labels"}, "p_matrix": {"row_names", "col_names", "entries" (sparse [i, j, value])}, "alpha": {...}, "lp": {...}, "dual_vertices": {...}, "term_map": [{"vertex", "bound", "term"}], "citations": [{"step", "proposition", "theorem"}]}`. Entries as rational strings |
+| `certificates` | `model` or `bounds`, optional `at` (probabilities), `side` | the `certificates` object of the bound-result schema |
+| `check` *(also exposed)* | `model` | `{"diagnostics": [...]}` only: graph and condition checks for the graph editor (A2), without the query |
+| `parse` *(also exposed)* | `text`, `start` (`"query"` or `"constraint"`), optional `model` for name resolution | `{"canonical", "ast", "diagnostics"}` for the query editor (A3) |
+| `version` *(also exposed)* | — | `{"engine_version", "schema_versions": {"cobound", "bound_result"}, "backends": [...], "api_version": "1"}` |
+
+The R and Python packages call the same core functions directly, without JSON round trips. Their results are identical
+to the engine API: the corpus tests (B4/B5) compare `to_json(solve(m))` with the engine's `solve` output.

@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Instrumental variable with outcome-dependent sampling",
+    "description": "Z -> X -> Y -> S with X, Y and S confounded. Only units with S = 1 are observed (selection regime, provisional until card X1). 1.1.0 reproduces result 3 of Gabriel, Sachs and Sjolander (2022), with 10 lower and 10 upper terms over p[S=1,X=x,Y=y|Z=z]. The side assignment is given explicitly here to illustrate the override; it equals the automatic one.",
+    "citation": "Gabriel, Sachs and Sjolander (2022), JASA 117:1171-1182, doi:10.1080/01621459.2020.1832502. causaloptim tests/testthat/test-known-bounds.R:386-399."
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2},
+    {"name": "S", "levels": 2, "description": "selection indicator"}
+  ],
+  "edges": [
+    {"from": "Z", "to": "X"},
+    {"from": "X", "to": "Y"},
+    {"from": "Y", "to": "S"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y", "S"]}
+  ],
+  "sides": {"left": ["Z"], "right": ["S", "X", "Y"]},
+  "observation": {
+    "regime": "selection",
+    "condition": {"S": 1},
+    "description": "Case-control style sampling: only S = 1 is observed."
+  },
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

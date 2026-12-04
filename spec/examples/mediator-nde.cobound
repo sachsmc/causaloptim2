@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Natural direct effect with a confounded mediator",
+    "description": "X -> M -> Y, X -> Y, with M and Y confounded and X unconfounded (1.x: Ur -> M, Ur -> Y, so X is on the left). The query is the NDE at X = 0, written as in 1.x; it equals NDE(X -> Y via M). 1.1.0 (mediator named Z there) gives 3 lower and 3 upper terms. The monotone variant of the test adds monotone_edges X -> M, X -> Y, M -> Y.",
+    "citation": "Sjolander (2009), Stat Med 28:558-571. causaloptim tests/testthat/test-known-bounds.R:207-217."
+  },
+  "variables": [
+    {"name": "X", "levels": 2},
+    {"name": "M", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "M"},
+    {"from": "M", "to": "Y"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["M", "Y"]}
+  ],
+  "query": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}"
+}

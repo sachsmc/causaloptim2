@@ -1,0 +1,286 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:causaloptim2:spec:bound-result:1",
+  "title": "causaloptim2 bound result, schema version 1",
+  "description": "The output of solving one .cobound problem: symbolic lower and upper bounds as exact-rational affine terms over named observables, plus the observable dictionary, testable observable constraints, the sharpness label, optional certificates and provenance. Produced by `causaloptim2 solve --format json`, the engine `solve` function and the R/Python `solve()`; consumed by `read_bounds()`/`evaluate()`. Observable symbols follow spec/observable-naming.md. Checks JSON Schema cannot express (rationals reduced; every coefficient symbol defined in `observables`; each symbol equal to the identifier form of its event/given) are normative too and are performed by spec/tools/validate.py.",
+  "type": "object",
+  "required": ["schema_version", "query", "lower", "upper", "observables", "sharpness", "provenance"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "schema_version": {
+      "description": "Semantic version of the bound-result format; this schema is 1.0.0. Same compatibility policy as .cobound (spec/README.md §3).",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "query": {
+      "description": "The query as written in the model.",
+      "type": "string"
+    },
+    "query_expanded": {
+      "description": "The query after shorthand expansion and path completion, in parent-normal form (query-language.md §5.3, §8). This is the functional the bounds are for.",
+      "type": "string"
+    },
+    "constraints": {
+      "description": "The constraints as written in the model (for display; the model hash pins them).",
+      "type": "array",
+      "items": {"type": "string"}
+    },
+    "lower": {
+      "description": "Lower bound. For the affine kinds: kind 'max' (the lower bound is the maximum of the terms).",
+      "$ref": "#/$defs/bound"
+    },
+    "upper": {
+      "description": "Upper bound. For the affine kinds: kind 'min'.",
+      "$ref": "#/$defs/bound"
+    },
+    "observables": {
+      "description": "Observable dictionary: symbol (identifier form, spec/observable-naming.md) -> event and conditioning set. Must contain every symbol used in `lower`, `upper` and `observable_constraints`. It may contain more: the full list of observables of the model, in the engine's parameter order.",
+      "type": "object",
+      "propertyNames": {"$ref": "#/$defs/symbol"},
+      "additionalProperties": {"$ref": "#/$defs/observable"}
+    },
+    "observable_constraints": {
+      "description": "Testable implications of the model on the observables (e.g. the Balke-Pearl IV inequalities), each meaning `constant + sum(coefficient * symbol) RELATION 0`. The standard probability constraints (non-negativity, cells summing to 1 within each conditioning stratum) are omitted, as in 1.x. Empty array: no testable implications beyond those.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/observable_constraint"},
+      "default": []
+    },
+    "sharpness": {"$ref": "#/$defs/sharpness"},
+    "model_used": {
+      "description": "Optional summary of the model actually used (proposal §3.3): side assignment, the merged latent structure, sizes.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "sides": {
+          "type": "object",
+          "required": ["left", "right"],
+          "additionalProperties": false,
+          "properties": {
+            "left": {"type": "array", "items": {"$ref": "#/$defs/name"}},
+            "right": {"type": "array", "items": {"$ref": "#/$defs/name"}}
+          }
+        },
+        "latent_sets_used": {
+          "description": "Latent sets after the per-side merge of Conditions 3-4.",
+          "type": "array",
+          "items": {"type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 2}
+        },
+        "latent_sets_added": {
+          "description": "Confounding imposed by the merge that the drawn model did not assert (pairs, by side).",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["side", "members"],
+            "additionalProperties": false,
+            "properties": {
+              "side": {"enum": ["left", "right"]},
+              "members": {"type": "array", "items": {"$ref": "#/$defs/name"}, "minItems": 2}
+            }
+          }
+        },
+        "n_response_types": {"description": "|q| after constraint pruning and column merging.", "type": "integer", "minimum": 1},
+        "n_observables": {"description": "|p|.", "type": "integer", "minimum": 1}
+      }
+    },
+    "certificates": {"$ref": "#/$defs/certificates"},
+    "provenance": {"$ref": "#/$defs/provenance"},
+    "extensions": {
+      "type": "object",
+      "propertyNames": {"pattern": "^x-[a-z0-9][a-z0-9-]*$"},
+      "additionalProperties": true
+    }
+  },
+  "allOf": [
+    {
+      "description": "Affine kinds: lower is a max, upper is a min.",
+      "if": {"properties": {"lower": {"properties": {"kind": {"enum": ["max", "min"]}}}}},
+      "then": {"properties": {"lower": {"properties": {"kind": {"const": "max"}}}}}
+    },
+    {
+      "if": {"properties": {"upper": {"properties": {"kind": {"enum": ["max", "min"]}}}}},
+      "then": {"properties": {"upper": {"properties": {"kind": {"const": "min"}}}}}
+    }
+  ],
+  "$defs": {
+    "name": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$"},
+    "level": {"type": "integer", "minimum": 0},
+    "symbol": {
+      "description": "Observable identifier form p_<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*(__<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*)?",
+      "type": "string",
+      "pattern": "^p_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*(__[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*)?$"
+    },
+    "rational": {
+      "description": "Exact rational as a canonical reduced string: 'p/q' with q >= 2 and gcd(p, q) = 1, or an integer without '/1'. Zero is '0'. Reducedness is checked by validate.py.",
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]*(/([2-9]|[1-9][0-9]+))?)$"
+    },
+    "nonzero_rational": {
+      "allOf": [{"$ref": "#/$defs/rational"}, {"not": {"const": "0"}}]
+    },
+    "linear_form": {
+      "description": "constant + sum over symbols of coefficient * symbol. Zero coefficients are omitted.",
+      "type": "object",
+      "required": ["constant", "coefficients"],
+      "properties": {
+        "constant": {"$ref": "#/$defs/rational"},
+        "coefficients": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/symbol"},
+          "additionalProperties": {"$ref": "#/$defs/nonzero_rational"}
+        }
+      }
+    },
+    "term": {
+      "description": "One affine term of a max/min. Optional `active`: per-term active-region information (card P3), free-form until then.",
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/linear_form"}],
+      "properties": {
+        "constant": true,
+        "coefficients": true,
+        "label": {"type": "string"},
+        "active": {"type": "object"}
+      },
+      "additionalProperties": false
+    },
+    "affine_extremum": {
+      "description": "Maximum ('max') or minimum ('min') of finitely many affine terms. Term order is not significant: two bounds are equal iff their term sets are equal after canonical normalization (sorted coefficients, reduced rationals).",
+      "type": "object",
+      "required": ["kind", "terms"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"enum": ["max", "min"]},
+        "terms": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/term"}}
+      }
+    },
+    "bound": {
+      "description": "A bound. Discriminated by `kind`. Schema 1.0 defines the affine kinds 'max' and 'min'. Future minor versions add variants as further `oneOf` branches with new `kind` values (reserved: 'support_function' for data-weighted objectives, proposal §10.5; 'point' for identified functionals). Readers must reject an unknown kind with a clear diagnostic rather than mis-evaluate it.",
+      "oneOf": [{"$ref": "#/$defs/affine_extremum"}]
+    },
+    "observable": {
+      "type": "object",
+      "required": ["event", "given"],
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "type": "object",
+          "minProperties": 1,
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"$ref": "#/$defs/level"}
+        },
+        "given": {
+          "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"$ref": "#/$defs/level"}
+        },
+        "display": {
+          "description": "Display form (spec/observable-naming.md), redundant convenience.",
+          "type": "string"
+        }
+      }
+    },
+    "observable_constraint": {
+      "type": "object",
+      "allOf": [{"$ref": "#/$defs/linear_form"}],
+      "required": ["relation"],
+      "properties": {
+        "constant": true,
+        "coefficients": true,
+        "relation": {"enum": [">=", "=="]}
+      },
+      "additionalProperties": false
+    },
+    "sharpness": {
+      "description": "Guarantee label, linked to theorems. 'sharp': Prop. 4 applies to the drawn model (Conditions 1-4 hold without adding R-side confounding, the query satisfies OnlyR): the bounds are valid and attained (Lean CausalOptim.Bound.proposition4_valid / proposition4_tight). 'valid_not_guaranteed_sharp': the engine solved a relaxation of the drawn model (Corollary 2, proposal A4), e.g. it merged R-side latent sets the drawing kept apart; the bounds are valid but may not be attained. Each reason gives a machine code, a message and the theorem it rests on.",
+      "type": "object",
+      "required": ["label", "reasons"],
+      "additionalProperties": false,
+      "properties": {
+        "label": {"enum": ["sharp", "valid_not_guaranteed_sharp"]},
+        "reasons": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["code", "message"],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "description": "Initial codes: conditions_hold, only_r_holds, r_confounding_added (Corollary 2), l_confounding_added (no effect on sharpness), parameters_pointwise (A3: sharp for each fixed parameter value), regime_linear_map (A2). Later cards may add codes.",
+                "type": "string",
+                "pattern": "^[a-z][a-z0-9_]*$"
+              },
+              "message": {"type": "string"},
+              "theorem": {
+                "description": "Fully qualified Lean name or paper reference, e.g. 'CausalOptim.Bound.proposition4_tight' or 'Sachs et al. (2023) Corollary 2'.",
+                "type": "string"
+              },
+              "details": {"type": "object"}
+            }
+          }
+        }
+      }
+    },
+    "certificates": {
+      "description": "PROVISIONAL (card C1 finalizes): exact certificates. Validity: for each term, a dual vector y with the term = y-weighted combination of the LP rows (Lean CausalOptim.Bound.dual_certificate_le_lowerBound / upperBound_le_dual_certificate). Sharpness: for each term, a primal witness (a response-type distribution q attaining it), possibly at a given point p.",
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "validity": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["bound", "term", "dual"],
+            "additionalProperties": true,
+            "properties": {
+              "bound": {"enum": ["lower", "upper"]},
+              "term": {"type": "integer", "minimum": 0},
+              "dual": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}}
+            }
+          }
+        },
+        "sharpness": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["bound", "term", "primal"],
+            "additionalProperties": true,
+            "properties": {
+              "bound": {"enum": ["lower", "upper"]},
+              "term": {"type": "integer", "minimum": 0},
+              "at": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}},
+              "primal": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}}
+            }
+          }
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "required": ["engine", "engine_version", "model_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "engine": {
+          "description": "Producing software: 'causaloptim2' for the 2.0 engine. Reference results transcribed from another tool name it here (e.g. 'causaloptim').",
+          "type": "string"
+        },
+        "engine_version": {"type": "string"},
+        "model_hash": {
+          "description": "'sha256:' + hex SHA-256 of the canonical model JSON of the solved .cobound (spec/README.md §4).",
+          "type": "string",
+          "pattern": "^sha256:[0-9a-f]{64}$"
+        },
+        "backend": {
+          "description": "Vertex-enumeration / LP backend, e.g. 'cddlib', 'lrslib', 'native', 'rcdd' (1.x).",
+          "type": "string"
+        },
+        "options": {
+          "description": "Solver options that affect the output (e.g. {\"prune\": true, \"hyperarc\": false}).",
+          "type": "object"
+        },
+        "created": {"type": "string", "format": "date-time"},
+        "note": {"type": "string"}
+      }
+    }
+  }
+}

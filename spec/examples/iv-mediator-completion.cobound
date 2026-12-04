@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "IV + mediator: implicit path completion",
+    "description": "Z -> X -> M -> Y and X -> Y, with X, M and Y sharing one unmeasured cause (1.x: Ur -> X, M, Y). causaloptim 1.1.0 rejects p{Y(X = 1) = 1} as nonlinear (proposal §1.3 finding 2). 2.0 expands it to p{Y(M(X = 1), X = 1) = 1} (query-language.md §5.6), for which 1.1.0 gives 18 lower and 18 upper terms. Note: drawing the confounding as three pairwise sets {X,M}, {M,Y}, {X,Y} would store three independent latents; 2.0 would merge them into this one and label the result valid_not_guaranteed_sharp (Corollary 2).",
+    "citation": "spec/query-language.md §5.6; bench/r-baseline/bench2.R."
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "M", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "Z", "to": "X"},
+    {"from": "X", "to": "M"},
+    {"from": "M", "to": "Y"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "M", "Y"]}
+  ],
+  "query": "p{Y(X = 1) = 1}"
+}

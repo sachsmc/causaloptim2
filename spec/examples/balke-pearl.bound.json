@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "query_expanded": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "constraints": [],
+  "lower": {
+    "kind": "max",
+    "terms": [
+      {"constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "1", "p_X_0_Y_0__Z_1": "-1", "p_X_0_Y_1__Z_1": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "1", "p_X_0_Y_0__Z_1": "-1", "p_X_0_Y_1__Z_0": "-1", "p_X_1_Y_0__Z_0": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "1", "p_X_0_Y_0__Z_1": "-1", "p_X_0_Y_1__Z_1": "-2", "p_X_1_Y_0__Z_0": "1", "p_X_1_Y_0__Z_1": "-2"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_1__Z_1": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_1__Z_0": "-1", "p_X_1_Y_0__Z_0": "-1"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "-1", "p_X_0_Y_0__Z_1": "1", "p_X_0_Y_1__Z_0": "-2", "p_X_1_Y_0__Z_0": "-2", "p_X_1_Y_0__Z_1": "1"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "-1", "p_X_0_Y_0__Z_1": "1", "p_X_0_Y_1__Z_1": "-1", "p_X_1_Y_0__Z_0": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "-1", "p_X_0_Y_0__Z_1": "1", "p_X_0_Y_1__Z_0": "-1", "p_X_1_Y_0__Z_0": "-1"}}
+    ]
+  },
+  "upper": {
+    "kind": "min",
+    "terms": [
+      {"constant": "1", "coefficients": {"p_X_0_Y_1__Z_0": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "1", "coefficients": {"p_X_0_Y_0__Z_0": "1", "p_X_0_Y_1__Z_1": "-1", "p_X_1_Y_0__Z_0": "1", "p_X_1_Y_0__Z_1": "-2"}},
+      {"constant": "2", "coefficients": {"p_X_0_Y_0__Z_1": "-1", "p_X_0_Y_1__Z_0": "-2", "p_X_1_Y_0__Z_0": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "1", "coefficients": {"p_X_0_Y_1__Z_1": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "1", "coefficients": {"p_X_0_Y_1__Z_0": "-1", "p_X_1_Y_0__Z_0": "-1"}},
+      {"constant": "1", "coefficients": {"p_X_0_Y_0__Z_1": "1", "p_X_0_Y_1__Z_0": "-1", "p_X_1_Y_0__Z_0": "-2", "p_X_1_Y_0__Z_1": "1"}},
+      {"constant": "2", "coefficients": {"p_X_0_Y_0__Z_0": "-1", "p_X_0_Y_1__Z_1": "-2", "p_X_1_Y_0__Z_0": "-1", "p_X_1_Y_0__Z_1": "-1"}},
+      {"constant": "1", "coefficients": {"p_X_0_Y_1__Z_1": "-1", "p_X_1_Y_0__Z_0": "-1"}}
+    ]
+  },
+  "observables": {
+    "p_X_0_Y_0__Z_0": {"event": {"X": 0, "Y": 0}, "given": {"Z": 0}, "display": "p[X=0,Y=0|Z=0]"},
+    "p_X_0_Y_0__Z_1": {"event": {"X": 0, "Y": 0}, "given": {"Z": 1}, "display": "p[X=0,Y=0|Z=1]"},
+    "p_X_0_Y_1__Z_0": {"event": {"X": 0, "Y": 1}, "given": {"Z": 0}, "display": "p[X=0,Y=1|Z=0]"},
+    "p_X_0_Y_1__Z_1": {"event": {"X": 0, "Y": 1}, "given": {"Z": 1}, "display": "p[X=0,Y=1|Z=1]"},
+    "p_X_1_Y_0__Z_0": {"event": {"X": 1, "Y": 0}, "given": {"Z": 0}, "display": "p[X=1,Y=0|Z=0]"},
+    "p_X_1_Y_0__Z_1": {"event": {"X": 1, "Y": 0}, "given": {"Z": 1}, "display": "p[X=1,Y=0|Z=1]"},
+    "p_X_1_Y_1__Z_0": {"event": {"X": 1, "Y": 1}, "given": {"Z": 0}, "display": "p[X=1,Y=1|Z=0]"},
+    "p_X_1_Y_1__Z_1": {"event": {"X": 1, "Y": 1}, "given": {"Z": 1}, "display": "p[X=1,Y=1|Z=1]"}
+  },
+  "observable_constraints": [
+    {"relation": ">=", "constant": "0", "coefficients": {"p_X_0_Y_0__Z_0": "1", "p_X_0_Y_1__Z_0": "1", "p_X_1_Y_0__Z_0": "1", "p_X_1_Y_0__Z_1": "-1"}},
+    {"relation": ">=", "constant": "0", "coefficients": {"p_X_0_Y_0__Z_1": "1", "p_X_0_Y_1__Z_1": "1", "p_X_1_Y_0__Z_0": "-1", "p_X_1_Y_0__Z_1": "1"}},
+    {"relation": ">=", "constant": "1", "coefficients": {"p_X_0_Y_0__Z_1": "-1", "p_X_0_Y_1__Z_0": "-1"}},
+    {"relation": ">=", "constant": "1", "coefficients": {"p_X_0_Y_0__Z_0": "-1", "p_X_0_Y_1__Z_1": "-1"}}
+  ],
+  "sharpness": {
+    "label": "sharp",
+    "reasons": [
+      {
+        "code": "conditions_hold",
+        "message": "Left side {Z}, right side {X, Y}. Conditions 1-4 hold for the drawn model: no edge from right to left, no latent spans both sides, and the drawn latent set {X, Y} is already the merged right-side latent, so no confounding was added.",
+        "theorem": "CausalOptim.Bound.proposition4_tight"
+      },
+      {
+        "code": "only_r_holds",
+        "message": "The query event depends only on the right-side response functions (R_X, R_Y).",
+        "theorem": "CausalOptim.Query.proposition3"
+      }
+    ]
+  },
+  "model_used": {
+    "sides": {"left": ["Z"], "right": ["X", "Y"]},
+    "latent_sets_used": [["X", "Y"]],
+    "latent_sets_added": [],
+    "n_response_types": 16,
+    "n_observables": 8
+  },
+  "provenance": {
+    "engine": "causaloptim",
+    "engine_version": "1.1.0",
+    "model_hash": "sha256:5207d63fe39b2482c6d14d534520b29283c5583a2d5bc455ab7260ea36ef0ca8",
+    "backend": "rcdd",
+    "options": {"redundant": false},
+    "note": "Hand-written reference result: the bounds and observable constraints of causaloptim 1.1.0 analyze_graph() + optimize_effect_2() (tests/testthat/test-known-bounds.R:49-79), transcribed to observable symbols with the 1.x name map p<X><Y>_<Z> -> p_X_<X>_Y_<Y>__Z_<Z> (spec/observable-naming.md §6). 1.x drops standard probability rows; so does this file. Checked against a fresh 1.1.0 run by spec/tools/check_balke_pearl.py."
+  }
+}

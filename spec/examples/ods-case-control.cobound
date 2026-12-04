@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Confounded X -> Y with outcome-dependent sampling",
+    "description": "X -> Y -> S with X, Y and S confounded; only S = 1 is observed. 1.1.0: max{-1 + p[S=1,X=0,Y=0] + p[S=1,X=1,Y=1]} <= ATE <= min{1 - p[S=1,X=0,Y=1] - p[S=1,X=1,Y=0]}.",
+    "citation": "Gabriel, Sachs and Sjolander (2022). causaloptim tests/testthat/test-known-bounds.R:371-384."
+  },
+  "variables": [
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2},
+    {"name": "S", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Y", "to": "S"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y", "S"]}
+  ],
+  "observation": {"regime": "selection", "condition": {"S": 1}},
+  "query": "ATE(X -> Y)"
+}

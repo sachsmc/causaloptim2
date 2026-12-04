@@ -1,0 +1,352 @@
+"""Validate every file in spec/examples/ against the causaloptim2 schemas.
+
+Usage (in a venv with `jsonschema`):
+    python spec/tools/validate.py                 # validate spec/examples/*, exit 0 iff all pass
+    python spec/tools/validate.py FILE...         # validate the given files
+    python spec/tools/validate.py --hash FILE     # print the model hash of a .cobound
+
+Dispatch by file name: `*.cobound` -> cobound.schema.json;
+`*.bound.json` -> bound-result.schema.json.
+
+Besides JSON Schema (draft 2020-12, with format checking), the normative checks
+that JSON Schema cannot express are applied (spec/README.md §5):
+
+.cobound
+  * unique variable names; labels length == levels;
+  * edges and monotone edges between declared variables, no self-loops, acyclic;
+    monotone edges are edges;
+  * latent-set members declared; sides partition the variables;
+  * selection condition variables declared, levels in range;
+  * `query` parses as `query` and every constraint as `constraint`
+    (spec/query-grammar.ebnf via tools/ebnf.py); every variable named in them
+    is declared and every level is in range; parameters used are declared and
+    parameters are not used in the query;
+  * parameters: unique, no clash with variables, reduced rationals,
+    lower <= default <= upper.
+.bound.json
+  * every rational is reduced;
+  * every observable key equals the identifier form of its event/given, and
+    `display` (if present) equals the display form;
+  * every symbol used in lower/upper/observable_constraints is in `observables`;
+  * if spec/examples/<stem>.cobound exists: provenance.model_hash equals its
+    canonical model hash, and observables use declared variables/levels.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sys
+from fractions import Fraction
+from math import gcd
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import ebnf  # noqa: E402
+import naming  # noqa: E402
+
+try:
+    import jsonschema
+    from jsonschema import Draft202012Validator
+except ImportError:  # pragma: no cover
+    sys.exit("validate.py needs the `jsonschema` package (use a venv: pip install jsonschema)")
+
+SPEC = Path(__file__).resolve().parent.parent
+EXAMPLES = SPEC / "examples"
+SCHEMAS = {
+    "cobound": SPEC / "cobound.schema.json",
+    "bound": SPEC / "bound-result.schema.json",
+}
+
+
+def load_validator(kind: str) -> Draft202012Validator:
+    schema = json.loads(SCHEMAS[kind].read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+
+
+def kind_of(path: Path) -> str | None:
+    if path.name.endswith(".cobound"):
+        return "cobound"
+    if path.name.endswith(".bound.json"):
+        return "bound"
+    return None
+
+
+# --------------------------------------------------------------------------
+# rationals
+# --------------------------------------------------------------------------
+
+def rational_ok(s: str) -> bool:
+    if "/" not in s:
+        return True
+    a, b = s.split("/")
+    return gcd(abs(int(a)), int(b)) == 1
+
+
+def to_fraction(s: str) -> Fraction:
+    return Fraction(s)
+
+
+# --------------------------------------------------------------------------
+# canonical model JSON and hash (spec/README.md §4)
+# --------------------------------------------------------------------------
+
+def canonical_model(doc: dict) -> dict:
+    variables = sorted(({"name": v["name"], "levels": v["levels"]} for v in doc["variables"]),
+                       key=lambda v: v["name"].encode("ascii"))
+    edges = sorted({(e["from"], e["to"]) for e in doc.get("edges", [])})
+    latent = sorted({tuple(sorted(ls["members"], key=str.encode)) for ls in doc.get("latent_sets", [])})
+    mono = sorted({(e["from"], e["to"]) for e in doc.get("monotone_edges", [])})
+    obs = dict(doc.get("observation", {"regime": "joint"}))
+    obs.pop("description", None)
+    constraints = sorted({ebnf.canonicalize("constraint", c) for c in doc.get("constraints", [])})
+    params = sorted(({"name": p["name"], "lower": p["lower"], "upper": p["upper"]}
+                     for p in doc.get("parameters", [])), key=lambda p: p["name"].encode("ascii"))
+    model = {
+        "model_format": 1,
+        "variables": variables,
+        "edges": [list(e) for e in edges],
+        "latent_sets": [list(s) for s in latent],
+        "monotone_edges": [list(e) for e in mono],
+        "observation": obs,
+        "constraints": constraints,
+        "query": ebnf.canonicalize("query", doc["query"]) if "query" in doc else None,
+        "parameters": params,
+    }
+    if "sides" in doc:
+        model["sides"] = {
+            "left": sorted(doc["sides"]["left"], key=str.encode),
+            "right": sorted(doc["sides"]["right"], key=str.encode),
+        }
+    return model
+
+
+def canonical_bytes(model: dict) -> bytes:
+    # RFC 8785 (JCS) coincides with this for the value types allowed here
+    # (objects, arrays, strings, integers, null; no floats).
+    return json.dumps(model, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+
+
+def model_hash(doc: dict) -> str:
+    return "sha256:" + hashlib.sha256(canonical_bytes(canonical_model(doc))).hexdigest()
+
+
+# --------------------------------------------------------------------------
+# .cobound checks
+# --------------------------------------------------------------------------
+
+def _nodes(tree, rules):
+    if isinstance(tree, ebnf.Node):
+        if tree.rule in rules:
+            yield tree
+        for c in tree.children:
+            yield from _nodes(c, rules)
+
+
+def _k(n):
+    return [c for c in n.children if isinstance(c, ebnf.Node)]
+
+
+def string_refs(tree, src):
+    """(variable, level-or-None) pairs and parameter names referenced."""
+    txt = lambda n: src[n.start:n.end].strip()  # noqa: E731
+    pairs, params = [], []
+    for n in _nodes(tree, {"set_arg", "obs_event", "cf_event", "cf_term", "rt_term",
+                           "forall_arg", "rt_constraint", "parameter", "effect_spec",
+                           "nde", "nie", "cde"}):
+        ks = _k(n)
+        if n.rule in ("set_arg", "obs_event"):
+            pairs.append((txt(ks[0]), int(txt(ks[1]))))
+        elif n.rule == "cf_event":
+            pairs.append((txt(_k(ks[0])[0]), int(txt(ks[1]))))
+        elif n.rule in ("cf_term", "rt_term"):
+            pairs.append((txt(ks[0]), None))
+        elif n.rule == "forall_arg":
+            pairs.append((txt(ks[0]), None))
+            pairs.append((txt(ks[1]), None))
+        elif n.rule == "rt_constraint":
+            lhs, _, rhs = ks
+            inner = _k(rhs)[0]
+            if inner.rule == "rt_level":
+                pairs.append((txt(_k(lhs)[0]), int(txt(inner))))
+        elif n.rule == "parameter":
+            params.append(txt(n))
+        elif n.rule == "effect_spec":
+            pairs += [(txt(ks[0]), None), (txt(ks[1]), None)]
+        elif n.rule in ("nde", "nie"):
+            pairs += [(txt(m), None) for m in ks[1:] if m.rule == "IDENT"]
+    return pairs, params
+
+
+def check_cobound(doc: dict) -> list[str]:
+    errs = []
+    names = [v["name"] for v in doc["variables"]]
+    levels = {v["name"]: v["levels"] for v in doc["variables"]}
+    if len(set(names)) != len(names):
+        errs.append("duplicate variable names")
+    for v in doc["variables"]:
+        if "labels" in v and len(v["labels"]) != v["levels"]:
+            errs.append(f"variable {v['name']}: {len(v['labels'])} labels for {v['levels']} levels")
+    pa = {n: [] for n in names}
+    for e in doc.get("edges", []):
+        a, b = e["from"], e["to"]
+        if a not in levels or b not in levels:
+            errs.append(f"edge {a} -> {b}: undeclared variable")
+            continue
+        if a == b:
+            errs.append(f"self-loop on {a}")
+        pa[b].append(a)
+    # acyclicity (Kahn)
+    indeg = {n: len(set(pa[n])) for n in names}
+    ch = {n: [] for n in names}
+    for b, ps in pa.items():
+        for a in set(ps):
+            ch[a].append(b)
+    queue = [n for n in names if indeg[n] == 0]
+    seen = 0
+    while queue:
+        u = queue.pop()
+        seen += 1
+        for w in ch[u]:
+            indeg[w] -= 1
+            if indeg[w] == 0:
+                queue.append(w)
+    if seen != len(names):
+        errs.append("the directed graph has a cycle")
+    edge_set = {(e["from"], e["to"]) for e in doc.get("edges", [])}
+    for e in doc.get("monotone_edges", []):
+        if (e["from"], e["to"]) not in edge_set:
+            errs.append(f"monotone edge {e['from']} -> {e['to']} is not an edge")
+    for ls in doc.get("latent_sets", []):
+        for m in ls["members"]:
+            if m not in levels:
+                errs.append(f"latent set member {m} undeclared")
+    if "sides" in doc:
+        left, right = set(doc["sides"]["left"]), set(doc["sides"]["right"])
+        if left & right or (left | right) != set(names):
+            errs.append("sides.left and sides.right must partition the variables")
+    obs = doc.get("observation", {"regime": "joint"})
+    for var, lv in obs.get("condition", {}).items():
+        if var not in levels:
+            errs.append(f"observation condition variable {var} undeclared")
+        elif lv >= levels[var]:
+            errs.append(f"observation condition {var} = {lv} out of range")
+    pnames = [p["name"] for p in doc.get("parameters", [])]
+    if len(set(pnames)) != len(pnames):
+        errs.append("duplicate parameter names")
+    for p in doc.get("parameters", []):
+        if p["name"] in levels:
+            errs.append(f"parameter {p['name']} clashes with a variable")
+        vals = [p["lower"], p.get("default", p["lower"]), p["upper"]]
+        if not all(rational_ok(x) for x in vals):
+            errs.append(f"parameter {p['name']}: rational not reduced")
+        elif not (to_fraction(vals[0]) <= to_fraction(vals[1]) <= to_fraction(vals[2])):
+            errs.append(f"parameter {p['name']}: need lower <= default <= upper")
+    strings = ([("query", doc["query"])] if "query" in doc else []) + \
+        [("constraint", c) for c in doc.get("constraints", [])]
+    for start, s in strings:
+        tree = ebnf.parse(start, s)
+        if tree is None:
+            errs.append(f"{start} does not parse: {s!r}")
+            continue
+        pairs, params = string_refs(tree, s)
+        for var, lv in pairs:
+            if var not in levels:
+                errs.append(f"{start} {s!r}: unknown variable {var}")
+            elif lv is not None and lv >= levels[var]:
+                errs.append(f"{start} {s!r}: level {lv} out of range for {var}")
+        for prm in params:
+            if start == "query":
+                errs.append(f"query uses parameter {prm} (only allowed in constraints)")
+            elif prm not in pnames:
+                errs.append(f"constraint {s!r}: undeclared parameter {prm}")
+    return errs
+
+
+# --------------------------------------------------------------------------
+# bound-result checks
+# --------------------------------------------------------------------------
+
+def check_bound(doc: dict, path: Path) -> list[str]:
+    errs = []
+    obs = doc["observables"]
+    for sym, o in obs.items():
+        try:
+            want = naming.identifier(o["event"], o["given"])
+        except ValueError as e:
+            errs.append(f"observable {sym}: {e}")
+            continue
+        if sym != want:
+            errs.append(f"observable key {sym} should be {want}")
+        if "display" in o and o["display"] != naming.display(o["event"], o["given"]):
+            errs.append(f"observable {sym}: display {o['display']} should be {naming.display(o['event'], o['given'])}")
+
+    def forms():
+        for side in ("lower", "upper"):
+            for i, t in enumerate(doc[side].get("terms", [])):
+                yield f"{side}[{i}]", t
+        for i, c in enumerate(doc.get("observable_constraints", [])):
+            yield f"observable_constraints[{i}]", c
+
+    for where, f in forms():
+        if not rational_ok(f["constant"]):
+            errs.append(f"{where}: constant {f['constant']} not reduced")
+        for sym, c in f["coefficients"].items():
+            if sym not in obs:
+                errs.append(f"{where}: symbol {sym} not in observables")
+            if not rational_ok(c):
+                errs.append(f"{where}: coefficient {c} not reduced")
+    companion = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
+    if companion.exists():
+        model = json.loads(companion.read_text(encoding="utf-8"))
+        h = model_hash(model)
+        if doc["provenance"]["model_hash"] != h:
+            errs.append(f"provenance.model_hash {doc['provenance']['model_hash']} != hash of {companion.name} ({h})")
+        levels = {v["name"]: v["levels"] for v in model["variables"]}
+        for sym, o in obs.items():
+            for var, lv in list(o["event"].items()) + list(o["given"].items()):
+                if var not in levels or lv >= levels[var]:
+                    errs.append(f"observable {sym}: {var} = {lv} not in the model")
+    return errs
+
+
+# --------------------------------------------------------------------------
+
+def validate_file(path: Path, validators: dict) -> list[str]:
+    kind = kind_of(path)
+    if kind is None:
+        return [f"unknown file type (expected *.cobound or *.bound.json)"]
+    try:
+        doc = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as e:
+        return [f"invalid JSON: {e}"]
+    errs = [f"schema: {'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
+            for e in sorted(validators[kind].iter_errors(doc), key=lambda e: list(e.absolute_path))]
+    if errs:
+        return errs
+    return check_cobound(doc) if kind == "cobound" else check_bound(doc, path)
+
+
+def main(argv: list[str]) -> int:
+    if argv[:1] == ["--hash"]:
+        doc = json.loads(Path(argv[1]).read_text(encoding="utf-8"))
+        print(model_hash(doc))
+        return 0
+    validators = {k: load_validator(k) for k in SCHEMAS}
+    files = [Path(a) for a in argv] if argv else sorted(p for p in EXAMPLES.iterdir() if p.is_file())
+    n_bad = 0
+    for f in files:
+        errs = validate_file(f, validators)
+        status = "ok" if not errs else "FAIL"
+        print(f"{status:4}  {f.relative_to(SPEC.parent) if f.is_absolute() and f.is_relative_to(SPEC.parent) else f}")
+        for e in errs:
+            print(f"      {e}")
+        n_bad += bool(errs)
+    from importlib.metadata import version as _v
+    print(f"{len(files) - n_bad}/{len(files)} files valid (jsonschema {_v('jsonschema')})")
+    return 1 if n_bad else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

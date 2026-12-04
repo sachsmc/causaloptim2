@@ -1,0 +1,25 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Two instruments",
+    "description": "Instruments Z1 and Z2 (Z2 -> Z1, confounded with each other) for X -> Y, with X and Y confounded (1.x: Ul -> Z1, Ul -> Z2, Ur -> X, Ur -> Y). 1.1.0 gives 112 lower and 112 upper terms. The Z1-Z2 latent set lies on the left side and does not affect sharpness.",
+    "citation": "causaloptim tests/testthat/test-known-bounds.R:251-296 (test-graphs/MIV-bounds-result.RData)."
+  },
+  "variables": [
+    {"name": "Z1", "levels": 2},
+    {"name": "Z2", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "Z1", "to": "X"},
+    {"from": "Z2", "to": "X"},
+    {"from": "Z2", "to": "Z1"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["Z1", "Z2"], "name": "UL"},
+    {"members": ["X", "Y"], "name": "UR"}
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}
