@@ -10,7 +10,7 @@ export default defineConfig({
   plugins: [react()],
   clearScreen: false,
   server: { port: 5173, strictPort: true, fs: { allow: [repoRoot] } },
-  build: { target: 'es2022', sourcemap: true },
+  build: { target: 'es2022', sourcemap: true, chunkSizeWarningLimit: 1600 },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],
