@@ -1,5 +1,5 @@
 # The app is the workspace root. B2's `@causaloptim2/engine` package will be added
 # under packages/ (or linked from ../packages) and replaces the mock in src/engine/mock.
 packages:
-  - "."
-  - "packages/*"
+  - '.'
+  - 'packages/*'
