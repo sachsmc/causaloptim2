@@ -27,7 +27,7 @@ distributions of a side's response variables, so a model that asserts less confo
   [@jonzon2023rj, §6; @cai2007].
 * **Only Condition 4 is covered by the published corollary.** It says nothing about failures of Conditions 1, 2, 5 or 6. For those the
   guarantee is not available and the engine does not claim validity: it assigns different sides or reports the problem
-  ([Chapter @sec-admissible]).
+  (@sec-admissible).
 * **Conditions 3 and 4 differ in their effect on sharpness.** The proposal's reading of Corollary 2 and of the Lean tightness
   theorem (which fixes one left-side distribution) is that missing confounding on the *left* side does not affect the
   conditional bounds, because they are conditional on $W_L$. The engine records it as the reason `l_confounding_added` ("no effect on sharpness").

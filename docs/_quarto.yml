@@ -30,11 +30,10 @@ book:
         - 09-covariates.qmd
         - 10-extensions.qmd
         - 11-limitations.qmd
-    - part: "Reference"
-      chapters:
-        - reference/lean-correspondence.qmd
-        - reference/fragments.qmd
-        - references.qmd
+    - references.qmd
+  appendices:
+    - reference/lean-correspondence.qmd
+    - reference/fragments.qmd
 
 # Where the Lean development's website (Verso literate book) is published. The default is derived from the git
 # remote of causaloptim-lean, git@github.com:sachsmc/causaloptim-lean.git (a GitHub Pages project site; its workflow,

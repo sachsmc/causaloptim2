@@ -67,15 +67,15 @@ The engine's query language is a superset of the 1.x syntax (`spec/query-grammar
   products are accepted, so every expression is linear by construction.
 * **Shorthands**, expanded visibly before anything else (the expansion is stored with the result):
 
-| Shorthand | Expansion (defaults: treat 1, control 0, level 1) |
-|---|---|
-| `ATE(X -> Y)` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` |
-| `CDE(X -> Y \| M = m)` | `p{Y(X = 1, M = m) = 1} - p{Y(X = 0, M = m) = 1}` |
-| `NDE(X -> Y via M)` | `p{Y(X = 1, M(X = 0)) = 1} - p{Y(X = 0, M(X = 0)) = 1}` |
-| `NIE(X -> Y via M)` | `p{Y(X = 1, M(X = 1)) = 1} - p{Y(X = 1, M(X = 0)) = 1}` |
-| `PNS(X -> Y)` | `p{Y(X = 1) = 1; Y(X = 0) = 0}` |
+Defaults: treatment level 1, control level 0, outcome level 1 (`spec/query-language.md` §4.3).
 
-(`spec/query-language.md` §4.3; with these defaults NDE + NIE = ATE.)
+* `ATE(X -> Y)` is `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}`.
+* `CDE(X -> Y | M = m)` is `p{Y(X = 1, M = m) = 1} - p{Y(X = 0, M = m) = 1}`.
+* `NDE(X -> Y via M)` is `p{Y(X = 1, M(X = 0)) = 1} - p{Y(X = 0, M(X = 0)) = 1}`.
+* `NIE(X -> Y via M)` is `p{Y(X = 1, M(X = 1)) = 1} - p{Y(X = 1, M(X = 0)) = 1}`.
+* `PNS(X -> Y)` is `p{Y(X = 1) = 1; Y(X = 0) = 0}`.
+
+With these defaults NDE + NIE = ATE.
 
 ### Path completion: one rule, always shown
 

@@ -21,7 +21,7 @@ local function Code(el)
       anchor = "CausalOptim___Query___AtomicQuery___alphaR_mem_binary"
     end
     local url = base .. "CausalOptim/" .. module .. "/#" .. anchor
-    return pandoc.Link({ el }, url, "Lean: CausalOptim." .. name, pandoc.Attr("", { "lean-decl" }))
+    return pandoc.Link({ el }, url, "Lean: CausalOptim." .. name, pandoc.Attr("", { "lean-decl" })), false
   end
 end
 

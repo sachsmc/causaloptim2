@@ -100,7 +100,7 @@ ROWS = [
          "`co-lp`: `response_types()` [E4]", "proved"),
         ("**Proposition 1** (canonical partitions)", ["SCM.proposition1", "SCM.finite_canonicalPartition"],
          "`co-lp`: enumeration of R-side response types; explain step `response_types` [E4, A5]", "proved"),
-        ("$|\\nu(R_W)| = c_W^{|\\nu(\\mathrm{Pa}_W)|}$", ["RespFun.card", "RespFun.card_respAssign"],
+        ("$\\lvert\\nu(R_W)\\rvert = c_W^{\\lvert\\nu(\\mathrm{Pa}_W)\\rvert}$", ["RespFun.card", "RespFun.card_respAssign"],
          "`co-model`: `model_size()` (estimate before compiling) [E2]", "proved"),
         ("Discretisation is faithful", ["SCM.eval_eq_evalR"],
          "`co-lp`: justifies compiling to response types; exercised by the differential tests [E4, E6]", "proved"),

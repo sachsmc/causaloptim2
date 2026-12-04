@@ -35,7 +35,7 @@ Lean, but beyond the 2023 paper (Tier A2, or the companion covariate paper). *pl
 | Recursive evaluation $g^*$ (existence, uniqueness) | `SCM.eval`<br>`SCM.eval_eq`<br>`SCM.eval_unique` | `co-lp`: evaluation of a response-type profile; `spec/query-language.md` section 5 [E4] | proved |
 | Response functions $f_W(\cdot, r_W)$ and variables $R_W$ | `RespFun` | `co-lp`: `response_types()` [E4] | proved |
 | **Proposition 1** (canonical partitions) | `SCM.proposition1`<br>`SCM.finite_canonicalPartition` | `co-lp`: enumeration of R-side response types; explain step `response_types` [E4, A5] | proved |
-| $|\nu(R_W)| = c_W^{|\nu(\mathrm{Pa}_W)|}$ | `RespFun.card`<br>`RespFun.card_respAssign` | `co-model`: `model_size()` (estimate before compiling) [E2] | proved |
+| $\lvert\nu(R_W)\rvert = c_W^{\lvert\nu(\mathrm{Pa}_W)\rvert}$ | `RespFun.card`<br>`RespFun.card_respAssign` | `co-model`: `model_size()` (estimate before compiling) [E2] | proved |
 | Discretisation is faithful | `SCM.eval_eq_evalR` | `co-lp`: justifies compiling to response types; exercised by the differential tests [E4, E6] | proved |
 
 ## Paper section 3: linear relations (Conditions 1-4)

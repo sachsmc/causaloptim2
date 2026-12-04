@@ -1,6 +1,4 @@
----
-title: "About this book"
----
+# About this book {.unnumbered}
 
 **causaloptim2** computes *tight symbolic bounds* on causal effects: given a causal DAG over categorical variables and a
 causal query, it returns the lowest and highest values the query can take, as exact expressions in the probabilities of the

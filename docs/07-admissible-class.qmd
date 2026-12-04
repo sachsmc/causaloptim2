@@ -1,6 +1,6 @@
 # The admissible class and its limits {#sec-admissible}
 
-The guarantee of [Chapter @sec-valid-sharp] holds for a *class* of models and queries. This chapter lists the conditions, says
+The guarantee of @sec-valid-sharp holds for a *class* of models and queries. This chapter lists the conditions, says
 what each one is for, shows how the engine checks them, and says what is outside.
 
 ## The six conditions
@@ -29,10 +29,10 @@ bound then is valid but its sharpness is no longer guaranteed (@sec-relaxations)
 ## `OnlyR` replaces Conditions 5--6
 
 Conditions 5--6 are sufficient for the query to be an $\alpha^\top q$, not necessary. causaloptim2 tests the **semantic** condition
-`OnlyR`: the query event is determined by the right-side response functions ([Chapter @sec-queries]). `OnlyR` is checked
+`OnlyR`: the query event is determined by the right-side response functions (@sec-queries). `OnlyR` is checked
 exactly by enumerating the response types (Tier A1), which makes the admissible set of queries larger than the syntactic one,
 with the same theorem (`Bound.proposition4_valid` and `Bound.proposition4_tight` take `Q.OnlyR J` as hypothesis). The two
-1.1.0 failures described in [Chapter @sec-queries] are a different matter: they come from inconsistent path completion, not
+1.1.0 failures described in @sec-queries are a different matter: they come from inconsistent path completion, not
 from the conditions.
 
 ## Choosing the sides
@@ -77,7 +77,7 @@ Familiar problems that satisfy the conditions (with the sides chosen appropriate
   relation of Proposition 2 is not available. The engine either assigns different sides or reports why.
 * **Queries that depend on left-side variation** (`OnlyR` fails), for instance the effect on the treated when the left side is non-empty.
   The engine reports why (Q120). It may enlarge the right side, which gives a valid relaxation, or ask you to; the proposal's
-  Tier B1 would handle them with data-dependent coefficients and is not part of 2.0 ([Chapter @sec-extensions]).
+  Tier B1 would handle them with data-dependent coefficients and is not part of 2.0 (@sec-extensions).
 * **Nonlinear queries**: ratios such as a relative risk or an odds ratio, products of probabilities.
 * **Non-categorical observed variables** without discretization.
 
@@ -85,7 +85,7 @@ The conditions are **sufficient, not necessary**: "we cannot rule out that there
 stated as linear" [@sachs2023jcgs, §7]. Proposition 4 only says what is *guaranteed*. A later paper [@bellot2026] gives necessary and sufficient
 conditions for a larger class (every confounded component with at most two hidden causes) and shows that four small graphs
 are LPs although they lie outside the class of Sachs et al. Its criterion is not part of 2.0 and its proofs are not formalized;
-see [Chapter @sec-extensions].
+see @sec-extensions.
 
 ## Sources {.unnumbered}
 

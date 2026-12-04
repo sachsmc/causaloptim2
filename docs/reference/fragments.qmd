@@ -1,0 +1,40 @@
+---
+title: "Explain-mode fragments"
+---
+
+These are the texts that the app shows in explain mode and next to the guarantee labels. They are included here verbatim from
+`docs/fragments/`, so what you read is what the app shows. The mapping from fragments to steps is in
+`docs/fragments/README.md` and `docs/fragments/index.json`; each fragment cites its source and the Lean theorem, which is
+linked to the Lean site.
+
+## Step 1: response types
+
+{{< include ../fragments/response-types.md >}}
+
+## Step 2: the P matrix
+
+{{< include ../fragments/p-matrix.md >}}
+
+## Step 3: the objective α
+
+{{< include ../fragments/alpha.md >}}
+
+## Step 4: the linear program
+
+{{< include ../fragments/lp.md >}}
+
+## Step 5: dual vertices and bound terms
+
+{{< include ../fragments/dual-vertices-terms.md >}}
+
+## Context: valid versus sharp
+
+{{< include ../fragments/valid-vs-sharp.md >}}
+
+## Context: pointwise versus uniform sharpness
+
+{{< include ../fragments/pointwise-vs-uniform.md >}}
+
+## Context: relaxation (Corollary 2)
+
+{{< include ../fragments/corollary2-relaxation.md >}}

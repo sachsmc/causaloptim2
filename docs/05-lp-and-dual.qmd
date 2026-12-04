@@ -109,9 +109,8 @@ one of the things 2.0 extends to inequalities.
 
 ## Cost
 
-Constructing $P$ and $\alpha$ is polynomial in $\aleph_R$ (@sec-linear-relations). Algorithm 2 contains a subproblem, enumerating
-all topological orderings that end in a given variable, that is NP-hard in the model size, but it is evaluated on small DAGs
-[@sachs2023supp, S3]. Solving the LP is polynomial in $\aleph_R$. The expensive step is **vertex enumeration**: the number of
+Constructing $P$ and $\alpha$ is polynomial in $\aleph_R$ (@sec-linear-relations), except that one subproblem of Algorithm 2,
+enumerating all topological orderings that end in a given variable, is NP-hard [@sachs2023supp, S3]. Solving the LP is polynomial in $\aleph_R$. The expensive step is **vertex enumeration**: the number of
 vertices can be exponential in the size of the LP, which, together with the growth of $\aleph_R$, is why the engine estimates the
 size before computing.
 

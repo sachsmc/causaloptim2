@@ -1,0 +1,111 @@
+{
+  "schema_version": 1,
+  "description": "Maps the shared documentation fragments (docs/fragments/*.md) to the explain-mode steps and contexts of the app (card A5). Human-readable version: README.md. Checked by docs/tools/check_docs.py.",
+  "citation_syntax": "Fragments use pandoc citations, [@key, locator]; keys are those of docs/references.bib. Lean names are written in code font relative to the namespace CausalOptim, as in docs/reference/lean-correspondence.qmd.",
+  "slots": {
+    "explain_step": "the numbered step of explain mode (proposal section 3.5); api_step is the step id of the engine's explain_data request (spec/api.md section 12)",
+    "context": "a place in the app outside the five steps where the fragment is shown on request (an info icon next to the element named by the context)"
+  },
+  "fragments": [
+    {
+      "id": "response-types",
+      "file": "response-types.md",
+      "title": "Response types",
+      "slot": {"kind": "explain_step", "step": 1, "label": "Response types", "api_step": "response_types"},
+      "citations": [
+        {"proposition": "Proposition 1 (canonical partitions)", "theorem": "CausalOptim.SCM.proposition1"}
+      ],
+      "cite_keys": ["sachs2023jcgs", "sachs2023supp"],
+      "lean": ["SCM.proposition1", "RespFun.card"]
+    },
+    {
+      "id": "p-matrix",
+      "file": "p-matrix.md",
+      "title": "The P matrix",
+      "slot": {"kind": "explain_step", "step": 2, "label": "P (heat map)", "api_step": "p_matrix"},
+      "citations": [
+        {"proposition": "Proposition 2 (linear relations)", "theorem": "CausalOptim.LR.condObs_eq_mulVec"},
+        {"proposition": "Proposition 2 (no other constraints)", "theorem": "CausalOptim.LR.condObs_realizable"}
+      ],
+      "cite_keys": ["sachs2023jcgs"],
+      "lean": ["LR.condObs_eq_mulVec", "LR.condObs_realizable"]
+    },
+    {
+      "id": "alpha",
+      "file": "alpha.md",
+      "title": "The objective alpha",
+      "slot": {"kind": "explain_step", "step": 3, "label": "alpha", "api_step": "alpha"},
+      "citations": [
+        {"proposition": "Proposition 3 (atomic queries are alpha^T q)", "theorem": "CausalOptim.Query.AtomicQuery.proposition3"},
+        {"proposition": "Corollary 1 (linear combinations)", "theorem": "CausalOptim.Query.corollary1"}
+      ],
+      "cite_keys": ["sachs2023jcgs"],
+      "lean": ["Query.AtomicQuery.proposition3", "Query.AtomicQuery.OnlyR", "Query.corollary1"]
+    },
+    {
+      "id": "lp",
+      "file": "lp.md",
+      "title": "The linear program",
+      "slot": {"kind": "explain_step", "step": 4, "label": "The LP", "api_step": "lp"},
+      "citations": [
+        {"proposition": "Proposition 4 (valid)", "theorem": "CausalOptim.Bound.proposition4_valid"},
+        {"proposition": "Proposition 4 (tight)", "theorem": "CausalOptim.Bound.proposition4_tight"}
+      ],
+      "cite_keys": ["sachs2023jcgs"],
+      "lean": ["Bound.proposition4_valid", "Bound.proposition4_tight"],
+      "see_also": ["valid-vs-sharp"]
+    },
+    {
+      "id": "dual-vertices-terms",
+      "file": "dual-vertices-terms.md",
+      "title": "Dual vertices and bound terms",
+      "slot": {"kind": "explain_step", "step": 5, "label": "Dual vertices to bound terms", "api_step": ["dual_vertices", "term_map"]},
+      "citations": [
+        {"proposition": "Section 5 (vertex enumeration of the dual); weak duality", "theorem": "CausalOptim.Bound.dual_certificate_le_lowerBound"},
+        {"proposition": "Section 5 (upper bound); weak duality", "theorem": "CausalOptim.Bound.upperBound_le_dual_certificate"}
+      ],
+      "cite_keys": ["sachs2023jcgs"],
+      "lean": ["Bound.dual_certificate_le_lowerBound", "Bound.upperBound_le_dual_certificate"]
+    },
+    {
+      "id": "valid-vs-sharp",
+      "file": "valid-vs-sharp.md",
+      "title": "Valid versus sharp",
+      "slot": {"kind": "context", "context": "results.guarantee_label", "label": "Guarantee label of a bound (sharp / valid, not guaranteed sharp)"},
+      "citations": [
+        {"proposition": "Definitions 1 and 2 (valid, sharp)", "theorem": null},
+        {"proposition": "Proposition 4 (valid)", "theorem": "CausalOptim.Bound.proposition4_valid"},
+        {"proposition": "Proposition 4 (tight)", "theorem": "CausalOptim.Bound.proposition4_tight"}
+      ],
+      "cite_keys": ["jonzon2025covariates", "sachs2023jcgs"],
+      "lean": ["Bound.proposition4_valid", "Bound.proposition4_tight"],
+      "see_also": ["corollary2-relaxation", "pointwise-vs-uniform"]
+    },
+    {
+      "id": "pointwise-vs-uniform",
+      "file": "pointwise-vs-uniform.md",
+      "title": "Pointwise versus uniform sharpness",
+      "slot": {"kind": "context", "context": "covariates.sharpness_audit", "label": "Covariate sharpness audit (ca versus co)"},
+      "citations": [
+        {"proposition": "Definitions 3 to 5 (pointwise valid, pointwise sharp, uniformly sharp)", "theorem": null},
+        {"proposition": "Proposition 1 (averaging preserves validity)", "theorem": "CausalOptim.Covariates.proposition1"},
+        {"proposition": "Proposition 2 (averaged bound sharp iff uniformly sharp; finite S)", "theorem": "CausalOptim.Covariates.proposition2"}
+      ],
+      "cite_keys": ["jonzon2025covariates"],
+      "lean": ["Covariates.proposition1", "Covariates.proposition2", "Covariates.pointwiseSharp_not_uniformlySharp"],
+      "see_also": ["valid-vs-sharp"]
+    },
+    {
+      "id": "corollary2-relaxation",
+      "file": "corollary2-relaxation.md",
+      "title": "Relaxation (Corollary 2)",
+      "slot": {"kind": "context", "context": "model.used_vs_drawn", "label": "Model used versus model drawn; the label valid_not_guaranteed_sharp (reason r_confounding_added)"},
+      "citations": [
+        {"proposition": "Corollary 2 (validity without Condition 4)", "theorem": "CausalOptim.Bound.proposition4_valid"}
+      ],
+      "cite_keys": ["sachs2023jcgs", "sachs2023supp"],
+      "lean": ["Bound.proposition4_valid"],
+      "see_also": ["valid-vs-sharp"]
+    }
+  ]
+}
