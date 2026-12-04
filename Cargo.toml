@@ -1,0 +1,17 @@
+[workspace]
+resolver = "2"
+members = ["crates/*"]
+# co-wasm also builds natively (as a cdylib), so it stays in default-members and is
+# exercised by `cargo test --workspace` and CI. Real wasm32 builds come with F4/A1.
+default-members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+authors = ["Michael C Sachs"]
+repository = "https://github.com/sachsmc/causaloptim2"
+license = "MIT"
+
+[workspace.dependencies]
+clap = { version = "4", features = ["derive"] }

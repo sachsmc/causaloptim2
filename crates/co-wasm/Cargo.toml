@@ -1,0 +1,12 @@
+[package]
+name = "co-wasm"
+description = "causaloptim2: WebAssembly bindings (placeholder)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "rlib"]

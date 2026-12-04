@@ -1,0 +1,9 @@
+[package]
+name = "co-cert"
+description = "causaloptim2: validity and sharpness certificates"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license = "MIT"

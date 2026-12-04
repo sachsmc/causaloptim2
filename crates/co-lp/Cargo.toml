@@ -1,0 +1,9 @@
+[package]
+name = "co-lp"
+description = "causaloptim2: linear-program construction for causal bounds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license = "MIT"
