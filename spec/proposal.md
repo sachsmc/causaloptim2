@@ -524,8 +524,10 @@ Workflow in the app ("Add covariate"):
 > obligations it creates:
 >
 > * the forward-compatible latent-set storage in `.cobound` (§3.1);
-> * Bellot's four "outside the Sachs class" graphs as A4 corpus cases, which must be labelled "valid; sharpness not
->   guaranteed".
+> * Bellot's four "outside the Sachs class" graphs as A4 corpus cases (card X3). Three must be labelled "valid; sharpness
+>   not guaranteed": the mediated chain, Z ↔ X, and the pair chain. Two independent instruments is labelled sharp, because
+>   Corollary 2 concerns Condition 4 (R side) only: L-side confounding does not affect the conditional bounds. *Planner's
+>   reading of JCGS Cor. 2 and Lean `proposition4_tight` (uniform μL); X3 verifies it.*
 
 ### 10.1 What the paper does
 
@@ -755,7 +757,7 @@ complementary rather than competing.
 | B5 | Python package (PyO3/maturin) mirroring B4 | rcoder | B4 | pytest parity with the R API on the corpus; wheels build in CI |
 | X1 | A2: observation regimes (marginal tables, selection S = 1, experimental arms, missing cells) | rcoder | E5 | Outcome-dependent-sampling test reproduced; new corpus cases; links to L1 |
 | X2 | A3: symbolic sensitivity parameters in constraint RHS | rcoder | X1 | δ = 0 reproduces the monotone-IV bounds; exact checks over a δ grid |
-| X3 | A4: relaxation report and sharpness labels (Corollary 2) | rcoder | X2 | Bellot's four outside-class graphs labelled "valid; sharpness not guaranteed", with 1.1.0 intervals |
+| X3 | A4: relaxation report and sharpness labels (Corollary 2: Condition 4 decides) | rcoder | X2 | Bellot's mediated chain, Z ↔ X and pair chain labelled "valid; sharpness not guaranteed"; two independent IVs labelled sharp; 1.1.0 intervals reproduced |
 | V1 | co-cov: conditional bounds, symbolic averaged bound for discrete S, marginal/averaged/optimal comparison, sharpness and validity audits | rcoder | E5, C1 | arXiv:2502.03156 examples reproduced wherever the covariate-optimal bound is admissible in 2.0 |
 | V2 | R/Python averaging for continuous S + bootstrap; simulation-settings a–f vignette | acoder | V1, B4, B5 | Vignette builds; table of which settings are covered |
 | A1 | App scaffold: React + TS + Vite, Tauri 2 shell, mock engine API from schema, project open/save, Playwright | tcoder | F2 | Desktop and web builds start; E2E smoke test |
