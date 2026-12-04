@@ -1,0 +1,38 @@
+[package]
+name = "causaloptim2-app"
+version = "0.1.0"
+description = "causaloptim2 desktop shell (Tauri 2) sharing the web UI"
+authors = ["Michael C Sachs"]
+edition = "2021"
+rust-version = "1.90"
+license = "GPL-2.0-or-later"
+repository = "https://github.com/sachsmc/causaloptim2"
+publish = false
+
+# The shell is its own Cargo workspace: it is not a member of the root `crates/*`
+# workspace (it pulls in the GTK/WebKit stack and is GPL-2.0-or-later).
+[workspace]
+resolver = "3"
+
+[lib]
+name = "causaloptim2_app_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+# B2 (co-tauri-cmds) plugs in here; see src/engine.rs:
+# co-tauri-cmds = { path = "../../crates/co-tauri-cmds" }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
