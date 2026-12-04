@@ -1,6 +1,8 @@
 [workspace]
 resolver = "2"
 members = ["crates/*"]
+# Spikes are standalone throwaway crates (each has its own [workspace] table).
+exclude = ["spikes"]
 # co-wasm also builds natively (as a cdylib), so it stays in default-members and is
 # exercised by `cargo test --workspace` and CI. Real wasm32 builds come with F4/A1.
 default-members = ["crates/*"]

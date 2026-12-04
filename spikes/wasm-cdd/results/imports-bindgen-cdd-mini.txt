@@ -1,0 +1,3 @@
+memory flags 0 min pages 17 max pages null
+./wasm_cdd_spike_bg.js.__wbindgen_init_externref_table
+./wasm_cdd_spike_bg.js.__wbindgen_generic_0000000000000001
