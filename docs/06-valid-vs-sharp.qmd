@@ -1,0 +1,115 @@
+# Valid and sharp, pointwise and uniform {#sec-valid-sharp}
+
+"Valid", "sharp" and "tight" are used loosely in the literature. In causaloptim2 each guarantee label is tied to a definition
+and to a theorem, so this chapter fixes the vocabulary. The definitions are those of @jonzon2025covariates (§3); the
+statements about the LP are Proposition 4 of @sachs2023jcgs.
+
+## Setting
+
+Let $G$ be the **assumed causal model** (a DAG with its structural assumptions, plus any constraints $Bq \ge d$), $\mathcal P$ the set of joint
+distributions $P_V$ of all variables (observed and unobserved) that are compatible with $G$, and $o(P_V)$ the **observed**
+distribution, here $p$. Let $\mathcal O = \{o(P_V) : P_V \in \mathcal P\}$ be the set of observed distributions the model can
+produce, and $\theta(P_V)$ the causal quantity (the query).
+
+## Valid and sharp
+
+> **Definition 1 (valid).** $L$ is a valid lower bound of $\theta$ under $G$ if $L\{o(P_V)\} \le \theta(P_V)$ for all
+> $P_V \in \mathcal P$.
+>
+> **Definition 2 (sharp).** A valid lower bound $L$ is sharp under $G$ if for all $P_O \in \mathcal O$ and every $\varepsilon > 0$
+> there is $P_V \in o^{-1}(P_O)$ with $\theta(P_V) < L(P_O) + \varepsilon$.
+
+[@jonzon2025covariates, Definitions 1--2.] In words: a valid bound is **never wrong**; a sharp bound is also **never
+improvable**: for every observed distribution the model can generate, some model that fits it comes arbitrarily close to the
+bound. "Tight" and "sharp" are used interchangeably in @sachs2023jcgs; the software says *sharp*.
+
+Three things to keep in mind:
+
+1. **Sharpness is relative.** It depends on the assumed model $G$ and on what is observed (the *observation mapping* $o$):
+   with additional assumptions, or with other information, the same expression may no longer be sharp. Ramsahai's "bivariate"
+   observation setting is the example in @jonzon2025covariates. A sharp bound is "the narrowest possible given **all and only**
+   the explicit assumptions" [@sachs2023jcgs, §1].
+2. **Population bounds.** Both definitions are about true probabilities. They say nothing about sampling error. A bound
+   computed from data is an estimate of $L(P_O)$ and has its own uncertainty (bootstrap intervals are provided by the R and
+   Python packages; @sec-limitations).
+3. **The observed distribution can contradict the model.** If $p \notin \mathcal O$ the LP is infeasible and *no* bound exists:
+   that is a test of the model, not a failure of the method.
+
+## What the LP gives
+
+> **Proposition 4** [@sachs2023jcgs, §5; proof @sachs2023supp, S1]. Under Conditions 1--6 and subject to any additional linear
+> constraints $Bq \ge d$, the procedure of @sec-lp-and-dual yields **valid and tight** symbolic bounds for a causal query that is
+> a linear combination of atomic queries.
+
+Both halves are formalized, and the two names are the two guarantee labels' proofs:
+
+* **Validity**: `Bound.proposition4_valid`. For every model compatible with the DAG whose response-function distribution $q$ satisfies the
+  extra constraints, the bound computed from the model's observed $p$ is at most (and for the upper bound, at least) the value
+  of the query. The reason is that the true $q$ is *feasible* in the LP.
+* **Sharpness**: `Bound.proposition4_tight`. For every observed $p$ in the observable set, the LP optimum is **attained** by some
+  compatible model, because the feasible set is compact (the optimum exists, `Bound.isCompact_feasibleSet`) and every feasible $q$ is
+  realizable (`LR.condObs_realizable`). This is *exact attainment*, which implies the definition of sharpness above with
+  $\varepsilon = 0$. No LP duality is used in the proof.
+
+The hypothesis of the Lean theorems on the query is the semantic condition `OnlyR`, not the syntactic Conditions 5--6
+(@sec-queries). The dual certificates (`Bound.dual_certificate_le_lowerBound`) give validity of every printed term; together with
+tightness, the maximum over the terms is the exact lower bound.
+
+## The two labels
+
+The bound-result schema has two labels (`spec/bound-result.schema.json`, `sharpness.label`):
+
+| Label | Meaning | Rests on |
+|---|---|---|
+| `sharp` | Proposition 4 applies to the drawn model as is: Conditions 1--4 hold without adding right-side confounding and the query satisfies `OnlyR`. The bounds are valid and attained. | `Bound.proposition4_valid`, `Bound.proposition4_tight` |
+| `valid_not_guaranteed_sharp` | The engine solved a *relaxation* of the drawn model (for example it merged right-side latent sets that the drawing kept apart). The bounds are valid but may not be attained. | Corollary 2 (@sec-relaxations), `Bound.proposition4_valid` |
+
+Each label comes with machine-readable reasons (for example `r_confounding_added`, `parameters_pointwise`, `regime_linear_map`),
+each with the theorem it rests on. The engine says `sharp` only when Proposition 4 (with the semantic `OnlyR` hypothesis)
+applies to the model as drawn; for anything else it either reports a `valid_not_guaranteed_sharp` relaxation or an error
+(@sec-admissible).
+
+## Pointwise versus uniform sharpness
+
+With a covariate $S$ the situation is subtler. A covariate-conditional bound $L_s$ can be sharp *for each stratum $s$ separately*
+and still the **average** over strata not be sharp, because one underlying distribution would have to attain all strata's bounds
+at once. The definitions of @jonzon2025covariates make this precise. Let $L_s$ and $\theta_s$ be the bound and the quantity
+conditional on $S = s$, with $o_s(P_V) = P_{O|s}$ the conditional observed distribution.
+
+> **Definition 3 (pointwise valid).** $\{L_s\}$ is pointwise valid for $\{\theta_s\}$ under $G$ if for all $P_V \in \mathcal P$ and
+> $P_S$-almost every $s$: $L_s\{o_s(P_V)\} \le \theta_s(P_V)$.
+>
+> **Definition 4 (pointwise sharp).** A pointwise valid $\{L_s\}$ is pointwise sharp if for all $P_{O|s}$ in the image, $P_S$-almost every
+> $s$ and every $\varepsilon_s > 0$ there is a $P_V \in o_s^{-1}(P_{O|s})$ with $\theta_s(P_V) < L_s(P_{O|s}) + \varepsilon_s$.
+>
+> **Definition 5 (uniformly sharp).** A pointwise valid $\{L_s\}$ is uniformly sharp if for all $P_O \in \mathcal O$ and every $\varepsilon > 0$
+> there is **one** $P_V \in o^{-1}(P_O)$ such that, for $P_S$-almost every $s$, $\theta_s(P_V) < L_s(P_{O|s}) + \varepsilon$.
+
+Uniform sharpness is a *global* property (one distribution works for all $s$); pointwise sharpness is a family of local ones
+(possibly a different distribution for each $s$). **Uniform implies pointwise**, not conversely (Lean:
+`Covariates.CovariateSetting.UniformlySharp.pointwiseSharp`, `Covariates.pointwiseSharp_not_uniformlySharp`). The consequence
+for averaged bounds is Proposition 2 of the same paper: the averaged bound is sharp **if and only if** the family is uniformly sharp
+(@sec-covariates).
+
+A small example [@jonzon2025covariates, §4.1]. Take binary $X, Y$ confounded by $U$ (the model of @sec-what-bounds) and add a binary
+covariate $S$. In "$S$ model 1" ($S$ is an extra instrument for $X$) each $L_s = -P(X{=}0,Y{=}1\mid s) - P(X{=}1,Y{=}0\mid s)$ is sharp,
+yet the average is not, because the common effect $\theta_0 = \theta_1 = \theta$ cannot attain both stratum bounds when
+$P(X{=}0,Y{=}1\mid S{=}1) = 1$ and $P(X{=}1,Y{=}1\mid S{=}0) = 1$. In "$S$ model 2" the family is both pointwise and uniformly sharp.
+
+## Summary of the vocabulary
+
+| Term | Quantifier structure | Lean |
+|---|---|---|
+| valid | $L(o(P_V)) \le \theta(P_V)$ for all $P_V$ | `Bound.proposition4_valid` |
+| sharp | valid, and for every observed $P_O$ and $\varepsilon$ some $P_V$ with $\theta < L + \varepsilon$ | `Bound.proposition4_tight` (exact attainment) |
+| pointwise valid / sharp | the same, for each stratum $s$ separately | `Covariates.stratified_pointwiseValid` (for the LP) |
+| uniformly sharp | one $P_V$ works for all strata at once | `Covariates.stratified_uniformlySharp` (for the LP) |
+
+## Sources {.unnumbered}
+
+* Definitions 1--5, the covariate example and Figure 2: @jonzon2025covariates §3 and §4.1.
+* Proposition 4, tight versus valid, the conditions for the guarantees: @sachs2023jcgs §5 and §7; proof @sachs2023supp S1.
+* Labels: `spec/bound-result.schema.json`, `spec/proposal.md` §3.1.
+* Lean ([@causaloptimlean]): `Bound.proposition4_valid`, `Bound.proposition4_tight`, `Bound.isCompact_feasibleSet`, `LR.condObs_realizable`,
+  `Bound.dual_certificate_le_lowerBound`, `Covariates.CovariateSetting.UniformlySharp.pointwiseSharp`,
+  `Covariates.pointwiseSharp_not_uniformlySharp`, `Covariates.stratified_pointwiseValid`, `Covariates.stratified_uniformlySharp`.

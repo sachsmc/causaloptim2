@@ -1,0 +1,60 @@
+project:
+  type: book
+  output-dir: _book
+  # Only the book chapters are rendered. docs/fragments/*.md are rendered
+  # *through* reference/fragments.qmd (they are included verbatim), and
+  # docs/README.md and the tools are not part of the book.
+  render:
+    - index.qmd
+    - "[0-9][0-9]-*.qmd"
+    - reference/*.qmd
+    - references.qmd
+
+book:
+  title: "causaloptim2: methods, theory and limits"
+  subtitle: "Tight symbolic bounds on causal effects, and the Lean proofs behind them"
+  author: "The causaloptim2 authors"
+  search: true
+  chapters:
+    - index.qmd
+    - part: "Theory"
+      chapters:
+        - 01-what-bounds-are.qmd
+        - 02-response-functions.qmd
+        - 03-linear-relations.qmd
+        - 04-queries.qmd
+        - 05-lp-and-dual.qmd
+        - 06-valid-vs-sharp.qmd
+        - 07-admissible-class.qmd
+        - 08-relaxations.qmd
+        - 09-covariates.qmd
+        - 10-extensions.qmd
+        - 11-limitations.qmd
+    - part: "Reference"
+      chapters:
+        - reference/lean-correspondence.qmd
+        - reference/fragments.qmd
+        - references.qmd
+
+# Where the Lean development's website (Verso literate book) is published. The default is derived from the git
+# remote of causaloptim-lean, git@github.com:sachsmc/causaloptim-lean.git (a GitHub Pages project site; its workflow,
+# .github/workflows/build_book.yml, deploys on pushes to main). Change it here if the site moves.
+lean-site: "https://sachsmc.github.io/causaloptim-lean/"
+
+bibliography: references.bib
+
+format:
+  html:
+    theme: cosmo
+    toc: true
+    toc-depth: 3
+    number-sections: true
+    code-copy: true
+    filters:
+      - lean-links.lua
+    css: styles.css
+
+# No code is executed by this book: every chapter is static markdown, so `quarto render docs` needs no R, Python or
+# Jupyter. Live-code tutorials belong to card D2.
+execute:
+  enabled: false

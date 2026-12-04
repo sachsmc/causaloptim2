@@ -1,0 +1,113 @@
+# Response functions {#sec-response-functions}
+
+The first step turns a causal model with arbitrary unmeasured causes into one with finitely many unknown probabilities. This
+is possible because the observed variables are categorical.
+
+## The model
+
+Let $W = \{W_1, \dots, W_n\}$ be the vertices of a DAG, all **categorical**. Each $W_i$ is affected by unmeasured causes
+$U_{W_i}$ and by the observed variables $\mathrm{Pa}_{W_i}$ that are its parents. The method uses the nonparametric structural
+equation framework: for every $W_i$ there is a function $F_{W_i}$ with
+
+$$
+w_i = F_{W_i}(\mathrm{pa}_{W_i}, u_{W_i}),
+$$
+
+and **nothing is assumed about $U_{W_i}$**: it may be continuous, multivariate, or anything else. Unmeasured causes shared by two
+variables are what make their $U$'s dependent (confounding) [@sachs2023jcgs, §2]. In Lean the DAG and the model are
+`CausalDAG` and `SCM`; evaluation of a variable from the structural functions is `SCM.eval`, which exists and is unique
+(`SCM.eval_eq`, `SCM.eval_unique`).
+
+## Proposition 1: canonical partitions
+
+For fixed parents $\mathrm{pa}$, the function $u \mapsto F_W(\mathrm{pa}, u)$ takes finitely many values. Hence $W$ can use only
+finitely many *functions of its parents*, whatever $U_W$ is. Grouping the values of $U_W$ according to the function of
+$\mathrm{pa}_W$ they induce gives a finite categorical variable $R_W$.
+
+> **Proposition 1 (canonical partitions)** [@sachs2023jcgs, §2; proof in @sachs2023supp, S1]. Let $G$ be a causal DAG whose
+> vertices are all categorical. For every $W$ there is a categorical variable $R_W$ with finitely many values and a map
+> $f_W : \nu(\mathrm{Pa}_W) \times \nu(R_W) \to \nu(W)$ such that for every value $u_W$ there is a unique $r_W$ with
+> $F_W(\cdot, u_W) = f_W(\cdot, r_W)$.
+
+$f_W$ is the **response function** of $W$, $R_W$ its **response-function variable**, and each value of $R_W$ a **response type**.
+The model is then equivalent to one in which $U_W$ is replaced by $R_W$: the joint distribution of $R = (R_{W_1}, \dots,
+R_{W_n})$ together with the response functions determines the whole model. In Lean: `SCM.proposition1` and
+`SCM.finite_canonicalPartition`, with the faithfulness statement that evaluating through $R$ gives the same values
+(`SCM.eval_eq_evalR`).
+
+## How many response types
+
+If $W_i$ has $c_{W_i}$ levels and its parents have $|\mathrm{Pa}_{W_i}| = \prod_{V \in \mathrm{Pa}_{W_i}} c_V$ joint configurations, a
+function from configurations to levels is chosen in $c_{W_i}^{|\mathrm{Pa}_{W_i}|}$ ways:
+
+$$
+|\nu(R_{W_i})| = c_{W_i}^{\,|\mathrm{Pa}_{W_i}|}
+$$
+
+[@sachs2023jcgs, §2; Lean `RespFun.card`, `RespFun.card_respAssign`]. The model's size is the product over the variables that
+are used (the right side, @sec-linear-relations):
+
+$$
+\aleph_R = \prod_{j \in R} c_{W_j}^{|\mathrm{Pa}_{W_j}|}.
+$$
+
+::: {#tbl-sizes}
+
+| Model (right side) | $\lvert\nu(R_X)\rvert$ | $\lvert\nu(R_Y)\rvert$ | $\aleph_R$ |
+|---|---:|---:|---:|
+| $X \to Y$, both binary, confounded | $2$ | $2^2 = 4$ | $8$ |
+| binary instrument $Z \to X \to Y$ ($Z$ on the left) | $2^2 = 4$ | $4$ | $16$ |
+| ternary $Z$ | $2^3 = 8$ | $4$ | $32$ |
+| ternary $X$ | $3^2 = 9$ | $2^3 = 8$ | $72$ |
+| two binary instruments | $2^4 = 16$ | $4$ | $64$ |
+| ternary $Z$ and $X$ | $3^3 = 27$ | $8$ | $216$ |
+
+The number of right-side response types $\aleph_R$ for some instrumental-variable models, computed from the formula. The values
+$8, 16, 32, 72, 64, 216$ are the numbers of response types that causaloptim 1.1.0 reports for the same models (*measured*,
+`spec/proposal.md` §1.3).
+:::
+
+The number grows **exponentially in the number of parent configurations**, which is the main practical limit of the method
+(@sec-limitations). The engine therefore estimates $\aleph_R$ and the number of observed probabilities *before* compiling
+(`model_size()`).
+
+## Reading a response type
+
+Response types are ordinary, interpretable objects.
+
+* A root variable $X$ with $c$ levels has $c$ response types, one per level: $R_X = x$ means "$X$ is $x$".
+* A binary $Y$ with a binary parent $X$ has $2^2 = 4$ response types: $y = 0$ always, $y = 1$ always, $y = x$, and $y = 1 - x$.
+* In the instrumental-variable model, a binary $X$ with binary parent $Z$ has the four types familiar from the
+  instrumental-variable literature: *never-taker* ($X = 0$ for both values of $Z$), *complier* ($X = Z$), *defier*
+  ($X = 1 - Z$), *always-taker* ($X = 1$) [@balke1997]. The explain mode and `response_types()` show such names where they
+  exist.
+* With a ternary $X$ and binary $Y$ the table of $R_Y$ has $2^3 = 8$ rows, $y = f_Y(x, r_Y)$, one for each pattern of
+  $(y|x{=}0,\ y|x{=}1,\ y|x{=}2)$; it is printed in @sachs2023jcgs §6.1.
+
+A worked three-variable example is Figure 1 of @sachs2023jcgs: with $W_1 \to W_2$, $(W_1, W_2) \to W_3$ all binary,
+$|\nu(R_{W_1})| = 2$, $|\nu(R_{W_2})| = 2^2 = 4$ and $|\nu(R_{W_3})| = 2^4 = 16$, so $2 \cdot 4 \cdot 16 = 128$ response
+profiles. The value of $W_2$ for a profile is obtained by evaluating the response function of $W_2$ on the value that the
+response function of $W_1$ gives $W_1$: this recursive evaluation is $g^*_{W}(r)$ of the paper.
+
+## Restrictions
+
+Assumptions about response functions that cannot be drawn in a DAG, such as monotonicity ("$X(Z{=}1) \ge X(Z{=}0)$": no
+defiers), are expressed as **constraints** that remove response types or restrict their probabilities. The query language and its
+semantics are in @sec-queries. Removing response types shrinks the LP, which is why monotonicity assumptions can tighten
+the bounds.
+
+## What is and is not claimed
+
+* The discretization is **faithful**: nothing about the unmeasured variables is lost, so the bounds are bounds for the
+  original model, not an approximation (`SCM.eval_eq_evalR`).
+* It requires that all **observed** variables are categorical. Continuous observed variables must be discretized first, and the
+  effect of that on the bounds "has not been well studied" [@sachs2023jcgs, §7].
+* The distribution $q$ of the response types is **never identified**. The whole method is about the set of $q$ that are
+  consistent with the data (@sec-linear-relations).
+
+## Sources {.unnumbered}
+
+* Proposition 1, the formula for $|\nu(R_W)|$, the recursive evaluation, Figure 1: @sachs2023jcgs §2; proof @sachs2023supp S1.
+* Instrumental-variable types: @balke1997. Software: @jonzon2023rj (1.x), size table: `spec/proposal.md` §1.3.
+* Lean ([@causaloptimlean]): `CausalDAG`, `SCM`, `SCM.eval`, `SCM.eval_eq`, `SCM.eval_unique`, `RespFun`, `SCM.proposition1`,
+  `SCM.finite_canonicalPartition`, `RespFun.card`, `RespFun.card_respAssign`, `SCM.eval_eq_evalR`.

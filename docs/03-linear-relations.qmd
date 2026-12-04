@@ -1,0 +1,91 @@
+# Linear relations between observed and unobserved distributions {#sec-linear-relations}
+
+After [response functions](02-response-functions.qmd) the unknown is a finite probability vector $q$. This chapter says how
+the observed distribution is linked to it, and for which DAGs the link is **linear**.
+
+## Left and right sides
+
+Variables that share no unmeasured cause with another group of variables, such as instruments, are separated out. The
+variables are split into two groups $W = \{W_L, W_R\}$, ordered so that $L = \{1, \dots, \lambda\}$ and $R = \{\lambda + 1,
+\dots, n\}$, where $\lambda$ may be $0$. "Left" and "right" refer to the direction of the causal paths. The unknown $q$ is the
+joint distribution of the **right-side** response-function variables $R_R$, with $\aleph_R = |\nu(R_R)|$ entries
+[@sachs2023jcgs, §3].
+
+Let $B = |\nu(W)|$, and enumerate $\nu(W)$ so that left coordinates come before right coordinates. Two vectors in $[0,1]^B$ are
+used:
+
+* $p^*_b = p\{W = w_b\}$: the **joint** distribution of all observed variables;
+* $p_b = p\{W_R = w_{b,R} \mid W_L = w_{b,L}\}$: the **conditional** distribution of the right side given the left side.
+
+The bounds are written in terms of $p$ (and are valid for the true $p$). By Proposition 2 below only $p$ is needed.
+
+## Conditions 1--4 and Proposition 2
+
+The linear structure holds for DAGs that satisfy four conditions [@sachs2023jcgs, §3].
+
+1. Any edge between a left-side variable and a right-side variable is directed from left to right.
+2. No unmeasured variable has children on both sides: the two sides share no common cause.
+3. There is an unmeasured $U_L$ that is a parent of every left-side variable: *the left side is confounded as much as it can
+   be.*
+4. There is an unmeasured $U_R$ that is a parent of every right-side variable: *the right side is confounded as much as it can
+   be.*
+
+> **Proposition 2** [@sachs2023jcgs, §3; proof @sachs2023supp, S1]. Let $G$ satisfy Conditions 1--2. Then there are matrices
+> $P \in \{0,1\}^{B \times \aleph_R}$, $P^* \in [0,1]^{B \times \aleph_R}$ and a diagonal $\Lambda \in [0,1]^{B \times B}$ with
+> nonzero diagonal such that
+> $$ p = P q, \qquad p^* = P^* q, \qquad \Lambda P = P^*, \qquad p^* = \Lambda p . $$
+> If moreover Conditions 3--4 hold, there are no other constraints on the distribution of the response-function variables
+> that are not redundant with these.
+
+$P_{b\gamma} = 1$ exactly when the response profile $r_\gamma$, evaluated with the left-side values $w_{b,L}$, produces
+the right-side values $w_{b,R}$; $\Lambda_{bb} = p\{W_L = w_{b,L}\}$ (Algorithm 1 of @sachs2023jcgs). So each observed conditional
+probability is a **sum of entries of $q$**: that is what "linear" means here. The matrix $P$ is exactly what the app's second
+explain step draws as a heat map.
+
+In Lean ([@causaloptimlean]): $p^* = P^*q$ is `LR.obs_spliceDist_eq_mulVec`, $p = Pq$ is `LR.condObs_eq_mulVec`,
+$\Lambda P = P^*$ is `LR.lamMat_mul_pMat`, and invertibility of $\Lambda$ is `LR.isUnit_lamMat`.
+
+### What "no other constraints" means
+
+Conditions 3--4 describe the **worst case of confounding** on each side. Under them the distribution of the response-function
+variables on a side is arbitrary, so the set of observed distributions that the model can produce is exactly
+$\{Pq : q \ge 0,\ \mathbf 1^\top q = 1\}$. The Lean development formalizes this as *realizability*: every $q$ is produced by
+some model that is compatible with the DAG (`LR.condObs_realizable`); and the worst-case conditions as a quantification over all
+joint distributions of each side's response variables (`Bound.Compatible`, see the Lean README, "Formalization design notes").
+
+This matters in two ways.
+
+* **Testable implications.** Because the observable set is a polytope, it has a description by linear inequalities in $p$: the
+  *observable constraints* of the model, for example the instrumental inequalities of @ramsahai2012. The engine derives
+  them by a vertex-to-facet conversion ($V \to H$), as 1.x does, and `check_observable_constraints()` flags data that violate
+  them. They are the model's testable implications [@jonzon2023rj].
+* **Why the conditions are needed.** If an arrow from $U_R$ to a right-side variable is missing (Condition 4 fails), the right-side
+  response variables are partly independent, which is an *additional, nonlinear* constraint that the LP does not use. A concrete
+  case is unconfounded outcome-dependent sampling [@gabriel2022ods; @sachs2023jcgs, §3]. What happens then is the subject of
+  @sec-relaxations.
+
+## Edges within the left side do not matter
+
+Since all bounds are conditional on $W_L$, the directions of the edges *among left-side variables* cannot influence them, unless
+the query intervenes on those variables. All DAGs that differ only by such edges give the same bounds
+[@sachs2023jcgs, §5, Figure 3]. The engine uses this when it assigns the sides automatically (@sec-admissible).
+
+## The positivity this needs
+
+$\Lambda$ has a nonzero diagonal, that is, **every left-side cell has positive probability**: $p\{W_L = w_L\} > 0$. The bounds are
+conditional distributions given $W_L$, which are undefined for empty cells.
+
+## Size and cost
+
+Constructing $P$, $P^*$ and $\Lambda$ costs $O(B \cdot \aleph_R \cdot |R|)$ time (one response-function evaluation per
+cell and response profile), with space $O(B \cdot \aleph_R)$ [@sachs2023supp, S3]. Because $\aleph_R$ is exponential in the
+parent configurations (@sec-response-functions), $\aleph_R$ determines the cost. The engine merges identical
+columns of $P$ (the 1.x `reduce.sets`) before solving, which does not change the bounds.
+
+## Sources {.unnumbered}
+
+* Conditions 1--4, Proposition 2, Algorithm 1, equivalence class of left-side DAGs: @sachs2023jcgs §3 and §5.
+* Proof and complexity: @sachs2023supp S1, S3. Observable constraints: @ramsahai2012; 1.x implementation @jonzon2023rj.
+* Outcome-dependent sampling: @gabriel2022ods.
+* Lean ([@causaloptimlean]): `LR.obs_spliceDist_eq_mulVec`, `LR.condObs_eq_mulVec`, `LR.lamMat_mul_pMat`, `LR.isUnit_lamMat`,
+  `LR.condObs_realizable`, `Bound.Compatible`.

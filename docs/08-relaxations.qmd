@@ -1,0 +1,64 @@
+# Relaxations: what happens outside the class (Corollary 2) {#sec-relaxations}
+
+Real models rarely satisfy Condition 4 literally: the analyst often knows that some right-side variables are **not** confounded
+with each other. The method still returns an answer, and this chapter says what that answer is worth.
+
+## Corollary 2
+
+> **Corollary 2** [@sachs2023jcgs, §5; proof @sachs2023supp, S1]. If Condition 4 does not hold, the bounds derived using the above
+> procedure are still **valid**.
+
+The argument is containment. Conditions 3--4 impose *worst-case* confounding: the response-function variables of a side are
+allowed to have an arbitrary joint distribution. A model that asserts less confounding on the right side implies that some of the
+$R_R$ are independent, an extra (nonlinear) constraint on $q$. So the *true* feasible set of $q$ is smaller than the set the LP
+uses, but completely inside it ("the true feasible space may be smaller than the one considered in our algorithm, but completely
+contained inside it", @sachs2023jcgs §5). The true $q$ is therefore still feasible for the LP, the true query value is between
+the LP's minimum and maximum, and **validity is preserved**. What is lost is **sharpness**: values at the end of the LP's range
+may only be reachable by a $q$ that the true (more restricted) model excludes.
+
+In Lean the validity direction is the statement that every compatible model's $q$ is feasible (`Bound.Compatible.feasible`) and that
+the bound is valid for it (`Bound.proposition4_valid`); the Lean README lists Corollary 2 under that theorem. The formalization quantifies over *all* joint
+distributions of a side's response variables, so a model that asserts less confounding is one of the models it covers.
+
+## What this does and does not give
+
+* **Valid, not necessarily tight.** The bounds may be informative and narrow, "while not necessarily tight"
+  [@sachs2023jcgs, §5]. The tight bounds for restricted settings are also how others build narrow valid bounds outside the class
+  [@jonzon2023rj, §6; @cai2007].
+* **Only Condition 4 is covered by the published corollary.** It says nothing about failures of Conditions 1, 2, 5 or 6. For those the
+  guarantee is not available and the engine does not claim validity: it assigns different sides or reports the problem
+  ([Chapter @sec-admissible]).
+* **Conditions 3 and 4 differ in their effect on sharpness.** The proposal's reading of Corollary 2 and of the Lean tightness
+  theorem (which fixes one left-side distribution) is that missing confounding on the *left* side does not affect the
+  conditional bounds, because they are conditional on $W_L$. The engine records it as the reason `l_confounding_added` ("no effect on sharpness").
+  This is the planner's reading; it is to be verified by card X3 and is **not** a published statement.
+
+## What the engine does (Tier A4)
+
+Instead of silently relaxing, the engine reports the relaxation.
+
+1. **Model used versus model drawn** (`model_used()`): which latent sets were merged, which confounding was added, and the
+   sharpness consequence. The app shows the added confounding as "assumptions not used" on the graph.
+2. **A guarantee label** with reasons: `sharp`, or `valid_not_guaranteed_sharp` with a reason such as `r_confounding_added` (Corollary 2).
+   Each reason names the theorem it rests on (`spec/bound-result.schema.json`).
+3. **No silent upgrade.** A bound produced from a relaxation is never labelled `sharp`, even if it happens to be.
+
+An example shows why it matters: for the mediated chain used as an example in @bellot2026, relaxing to one worst-case latent gives
+$[-0.48, 0.52]$ for the average effect, while the sharp bound that uses the unconfounded outcome is $[-0.08, 0.12]$, about five times
+narrower (*measured* with exact arithmetic, `spec/evidence/bellot_check.R`; `spec/proposal.md` §10.1). A valid relaxation can be
+very wide, which is why the label and the report matter.
+
+## Relaxing by enlarging the right side
+
+A second kind of relaxation concerns **queries** rather than confounding. If `OnlyR` fails for the right side that the automatic
+assignment chose, the engine may enlarge the right side, which weakens the model and, by the planner's derivation, is a valid relaxation
+(`spec/proposal.md` §3.3). The result is labelled `valid_not_guaranteed_sharp` and the diagnostic names the enlarged variables. Formal
+proof of "enlarging $R$ is valid and gives nested bounds" is card L3 and is not yet available.
+
+## Sources {.unnumbered}
+
+* Corollary 2 and its explanation: @sachs2023jcgs §5; proof @sachs2023supp S1.
+* Using tight bounds for valid, narrower bounds outside the class: @jonzon2023rj §6; @cai2007.
+* The relaxation report, labels and reasons: `spec/proposal.md` §3.1, §3.3, A4; `spec/bound-result.schema.json`.
+* Mediated-chain numbers: @bellot2026; check script `spec/evidence/bellot_check.R`.
+* Lean ([@causaloptimlean]): `Bound.proposition4_valid`, `Bound.Compatible`, `Bound.Compatible.feasible`.

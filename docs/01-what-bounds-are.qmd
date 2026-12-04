@@ -1,0 +1,107 @@
+# What bounds are and when to use them {#sec-what-bounds}
+
+## The problem
+
+A causal query, say the average effect of $X$ on $Y$, is **identified** if it is a function of the distribution of the observed
+variables. When the exposure and the outcome share an unmeasured common cause, and nothing else is assumed, it usually is not:
+many different underlying causal models produce the same observed distribution, and they disagree about the query. No estimator
+can resolve that, however large the sample [@sachs2023jcgs, §1].
+
+What remains is a **bound**: an interval $[L, U]$, computed from the observed distribution, that contains the value of the
+query under every causal model that is compatible with the assumptions *and* with the observed distribution. Two properties
+matter (defined precisely in @sec-valid-sharp):
+
+* **valid**: the true value is never outside $[L, U]$;
+* **sharp** (also called *tight*): no narrower interval is valid under the same assumptions and the same observations.
+
+Arbitrarily wide bounds are trivial to write down, so validity alone is not worth much. Sharpness is what makes a bound the
+complete summary of what the assumptions and the data say [@sachs2023jcgs, §1].
+
+## Symbolic bounds
+
+A **numeric** bound is computed from one data set [e.g. @duarte2021], and has to be recomputed for the next one. A **symbolic**
+bound is a closed-form expression in the probabilities of the observed variables. It can be
+
+* read, to see which observed quantities drive the width and in which direction;
+* evaluated on any data set, or in any stratum, without recomputation;
+* examined *without data*, to judge a study design: which variables must be measured for the bound to be informative
+  [@sachs2023jcgs, abstract and §1].
+
+causaloptim2 produces symbolic bounds, in exact rational arithmetic, together with the numeric evaluation on data.
+
+## A first example
+
+Let $X$ and $Y$ be binary and confounded by an unmeasured $U$, and assume nothing else. Write $p_{xy} = P(X = x, Y = y)$. For the
+average causal effect $\theta = P(Y(X{=}1) = 1) - P(Y(X{=}0) = 1)$ the bounds are
+
+$$
+-p_{10} - p_{01} \;\le\; \theta \;\le\; 1 - p_{10} - p_{01}.
+$$
+
+The lower bound is the one stated in @jonzon2025covariates [§4.1] as "well-known to be sharp [@robins1989]"; the pair of bounds is the
+no-assumptions bound of @manski1990 for a binary outcome. The derivation is two lines: $P(Y(1){=}1) \in [p_{11},\ p_{11} + P(X{=}0)]$
+and $P(Y(0){=}1) \in [p_{01},\ p_{01} + P(X{=}1)]$, because the outcome of the units not observed under a treatment can be anything.
+
+With $p_{00} = 0.4,\ p_{01} = 0.1,\ p_{10} = 0.2,\ p_{11} = 0.3$ the interval is $[-0.3,\ 0.7]$. Its width is $1$ for **every** data set,
+which is half of the a-priori range $[-1, 1]$ and always contains $0$: with no further assumption this design can never
+establish the sign of the effect. That is the kind of conclusion a symbolic bound gives directly, and it is why the more
+interesting cases add structure: an instrument [@balke1997], a mediator, a monotonicity assumption, or covariates.
+
+The same problem with a ternary exposure is the worked example of the paper (§6.1), and its bounds are proved equal to the
+LP optima in Lean (`Example.riskDifference_bounds`).
+
+## When to use bounds
+
+The method fits when:
+
+1. **the variables you reason about are categorical** (or can be discretized; the information lost by discretizing has not
+   been studied, @sachs2023jcgs §7);
+2. **you can draw the DAG** and are willing to say which variables share unmeasured causes, but **not** willing to assume
+   anything about the unmeasured variables themselves: they may be continuous, high-dimensional, anything
+   [@sachs2023jcgs, §2];
+3. **the query is a probability, or a linear combination of probabilities, of counterfactual events**: risk differences, the
+   probability of necessity and sufficiency, controlled and natural direct effects, effects in compliers, and so on
+   [@sachs2023jcgs, §4; @jonzon2023rj];
+4. **you can accept an interval as the answer**.
+
+Problems in which this has been used include instrumental variables with several instruments (Mendelian randomization,
+@didelez2007), mediation (@cai2008, @sjolander2009 for the special cases; @jonzon2023rj for the general computation),
+outcome-dependent sampling [@gabriel2022ods], and measurement error in the outcome [@sachs2023jcgs, §6.3].
+
+It is the wrong tool when the query is not linear in counterfactual probabilities (a relative risk or an odds ratio; see
+[Limitations](11-limitations.qmd)), when the variables are continuous and cannot be discretized, or when the model is so large
+that the number of response types is out of reach (@sec-response-functions). If your query is identified, the bounds
+collapse to a point, which is a useful check.
+
+## How the engine gets there
+
+The method has the same five steps for every model, and the book follows them in order.
+
+```
+DAG + query + constraints
+   │  Ch. 2   response functions        one categorical variable R_W per variable
+   ▼
+response types  q                       unknown probabilities of the R-side response patterns
+   │  Ch. 3   linear relations          p = P q          (Proposition 2)
+   │  Ch. 4   queries                   query = αᵀ q     (Proposition 3, Corollary 1)
+   ▼
+linear program  min / max  αᵀq   s.t.   P q = p,  B q ≥ d,  q ≥ 0,  1ᵀq = 1
+   │  Ch. 5   dual + vertex enumeration
+   ▼
+bounds: max (or min) of a finite list of expressions in the observed p
+   │  Ch. 6   valid and sharp           (Proposition 4)
+   ▼
+evaluate on data, check the observable constraints, export
+```
+
+The result is a *bound object*: lower and upper terms with exact rational coefficients, the dictionary of the observed
+quantities they use, a **guarantee label** (`sharp` or `valid_not_guaranteed_sharp`), certificates and provenance
+(`spec/bound-result.schema.json`). The label links to the theorem that justifies it.
+
+## Sources {.unnumbered}
+
+* Method, definitions, example: @sachs2023jcgs §1--2, §6; proofs: @sachs2023supp.
+* Usage and the 1.x interface: @jonzon2023rj.
+* Valid/sharp wording and the binary example: @jonzon2025covariates §3, §4.1; @robins1989; @manski1990.
+* Numeric alternative: @duarte2021. Instrumental-variable bounds: @balke1997; @swanson2018.
+* Lean: `Example.riskDifference_bounds` in @causaloptimlean.

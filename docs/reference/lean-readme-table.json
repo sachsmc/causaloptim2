@@ -1,0 +1,218 @@
+{
+  "lean_repo_commit": "90fa828",
+  "source": "README.md, section 'Correspondence between the paper and the Lean code'",
+  "rows": [
+    {
+      "paper": "DAG over categorical variables (topologically ordered)",
+      "lean": [
+        "CausalDAG"
+      ],
+      "file": "CausalOptim/SCM/Basic.lean"
+    },
+    {
+      "paper": "NPSEM `w_i = F_{W_i}(pa_{W_i}, u_{W_i})`",
+      "lean": [
+        "SCM"
+      ],
+      "file": "CausalOptim/SCM/Basic.lean"
+    },
+    {
+      "paper": "Recursive evaluation `g*` (existence/uniqueness)",
+      "lean": [
+        "SCM.eval",
+        "SCM.eval_eq",
+        "SCM.eval_unique"
+      ],
+      "file": "CausalOptim/SCM/Basic.lean"
+    },
+    {
+      "paper": "Response functions `f_W(·, r_W)`, variables `R_W`",
+      "lean": [
+        "RespFun"
+      ],
+      "file": "CausalOptim/SCM/ResponseFunction.lean"
+    },
+    {
+      "paper": "**Proposition 1** (canonical partitions)",
+      "lean": [
+        "SCM.proposition1",
+        "SCM.finite_canonicalPartition"
+      ],
+      "file": "CausalOptim/SCM/ResponseFunction.lean"
+    },
+    {
+      "paper": "`\\|ν(R_W)\\| = c_W^{\\|ν(Pa_W)\\|}`",
+      "lean": [
+        "RespFun.card",
+        "RespFun.card_respAssign"
+      ],
+      "file": "CausalOptim/SCM/ResponseFunction.lean"
+    },
+    {
+      "paper": "Discretisation is faithful",
+      "lean": [
+        "SCM.eval_eq_evalR"
+      ],
+      "file": "CausalOptim/SCM/ResponseFunction.lean"
+    },
+    {
+      "paper": "**Proposition 2** (`p* = P*q`, `p = Pq`, `ΛP = P*`)",
+      "lean": [
+        "LR.obs_spliceDist_eq_mulVec",
+        "LR.condObs_eq_mulVec",
+        "LR.lamMat_mul_pMat",
+        "LR.isUnit_lamMat"
+      ],
+      "file": "CausalOptim/LinearRelations.lean"
+    },
+    {
+      "paper": "Prop. 2, \"no other constraints\" (completeness)",
+      "lean": [
+        "LR.condObs_realizable"
+      ],
+      "file": "CausalOptim/LinearRelations.lean"
+    },
+    {
+      "paper": "**Proposition 3** (atomic queries are `αᵀq`, binary `α`)",
+      "lean": [
+        "Query.AtomicQuery.proposition3",
+        "Query.alphaR_mem_binary"
+      ],
+      "file": "CausalOptim/Queries.lean"
+    },
+    {
+      "paper": "**Corollary 1** (linear combinations of atomic queries)",
+      "lean": [
+        "Query.corollary1"
+      ],
+      "file": "CausalOptim/Queries.lean"
+    },
+    {
+      "paper": "LP feasible set is compact",
+      "lean": [
+        "Bound.isCompact_feasibleSet"
+      ],
+      "file": "CausalOptim/Bounds.lean"
+    },
+    {
+      "paper": "**Proposition 4**, validity (and **Corollary 2**)",
+      "lean": [
+        "Bound.proposition4_valid"
+      ],
+      "file": "CausalOptim/Bounds.lean"
+    },
+    {
+      "paper": "**Proposition 4**, tightness",
+      "lean": [
+        "Bound.proposition4_tight"
+      ],
+      "file": "CausalOptim/Bounds.lean"
+    },
+    {
+      "paper": "Symbolic bounds via dual vertices (weak duality)",
+      "lean": [
+        "Bound.dual_certificate_le_lowerBound",
+        "Bound.upperBound_le_dual_certificate"
+      ],
+      "file": "CausalOptim/Bounds.lean"
+    },
+    {
+      "paper": "**Section 6.1** worked example (ternary `X → Y`, confounded): the LP optima equal the published closed-form bounds",
+      "lean": [
+        "Example.lowerBound_eq",
+        "Example.upperBound_eq",
+        "Example.riskDifference_bounds"
+      ],
+      "file": "CausalOptim/Examples/ConfoundedTernary.lean"
+    },
+    {
+      "paper": "*Extension (not in the paper): Tier A2* — Proposition 4 for linear observation maps `m = K p` (missing cells, marginal tables) and for fused observational + experimental data (`Q_j.prob = e_j` as extra rows `α_j ⬝ q = e_j`): compactness, validity, tightness, certificates linear in `(m, d)` / `(m, d, e)`; `K = 1` recovers Proposition 4",
+      "lean": [
+        "Bound.isCompact_feasibleSetObs",
+        "Bound.proposition4Obs_valid",
+        "Bound.proposition4Obs_tight",
+        "Bound.dual_certificate_le_lowerBoundObs",
+        "Bound.upperBoundObs_le_dual_certificate",
+        "Bound.feasibleSetObs_one",
+        "Bound.compatibleObs_one_iff",
+        "Bound.compatibleFused_iff",
+        "Bound.proposition4Fused_valid",
+        "Bound.proposition4Fused_tight",
+        "Bound.dual_certificate_le_lowerBoundFused",
+        "Bound.upperBoundFused_le_dual_certificate"
+      ],
+      "file": "CausalOptim/Observation.lean"
+    },
+    {
+      "paper": "*Companion result: arXiv:2502.03156 Props 1–2, finite S* (Jonzon, Gabriel, Sjölander & Sachs, *Adding covariates to bounds*). **Prop. 1**: pointwise-valid conditional bounds average to a valid bound. **Prop. 2**: the averaged bound is sharp ⇔ the conditional bounds are uniformly sharp. This needs pointwise validity, `P_S` and `P_{O\\|s}` as functions of `P_O`, and finite `S`. Finiteness is necessary: \"sharp ⇒ uniformly sharp\" fails for countably infinite `S`, and finiteness also repairs a gap in the published proof. Also: uniform ⇒ pointwise sharp, counterexamples for the converse, for dropping pointwise validity and for countably infinite `S`, and stratified LP bounds (Prop. 4 per stratum, unrestricted strata) are pointwise valid and uniformly sharp, so their average is valid and sharp",
+      "lean": [
+        "Covariates.proposition1",
+        "Covariates.proposition2",
+        "Covariates.sharp_avgBound_of_uniformlySharp",
+        "Covariates.uniformlySharp_of_sharp_avgBound",
+        "Covariates.CovariateSetting.UniformlySharp.pointwiseSharp",
+        "Covariates.pointwiseSharp_not_uniformlySharp",
+        "Covariates.proposition2_needs_pointwiseValid",
+        "Covariates.proposition2_forward_fails_countable",
+        "Covariates.stratified_pointwiseValid",
+        "Covariates.stratified_avg_valid",
+        "Covariates.stratified_uniformlySharp",
+        "Covariates.stratified_avg_sharp"
+      ],
+      "file": "CausalOptim/Covariates.lean"
+    }
+  ],
+  "names": [
+    "Bound.compatibleFused_iff",
+    "Bound.compatibleObs_one_iff",
+    "Bound.dual_certificate_le_lowerBound",
+    "Bound.dual_certificate_le_lowerBoundFused",
+    "Bound.dual_certificate_le_lowerBoundObs",
+    "Bound.feasibleSetObs_one",
+    "Bound.isCompact_feasibleSet",
+    "Bound.isCompact_feasibleSetObs",
+    "Bound.proposition4Fused_tight",
+    "Bound.proposition4Fused_valid",
+    "Bound.proposition4Obs_tight",
+    "Bound.proposition4Obs_valid",
+    "Bound.proposition4_tight",
+    "Bound.proposition4_valid",
+    "Bound.upperBoundFused_le_dual_certificate",
+    "Bound.upperBoundObs_le_dual_certificate",
+    "Bound.upperBound_le_dual_certificate",
+    "CausalDAG",
+    "Covariates.CovariateSetting.UniformlySharp.pointwiseSharp",
+    "Covariates.pointwiseSharp_not_uniformlySharp",
+    "Covariates.proposition1",
+    "Covariates.proposition2",
+    "Covariates.proposition2_forward_fails_countable",
+    "Covariates.proposition2_needs_pointwiseValid",
+    "Covariates.sharp_avgBound_of_uniformlySharp",
+    "Covariates.stratified_avg_sharp",
+    "Covariates.stratified_avg_valid",
+    "Covariates.stratified_pointwiseValid",
+    "Covariates.stratified_uniformlySharp",
+    "Covariates.uniformlySharp_of_sharp_avgBound",
+    "Example.lowerBound_eq",
+    "Example.riskDifference_bounds",
+    "Example.upperBound_eq",
+    "LR.condObs_eq_mulVec",
+    "LR.condObs_realizable",
+    "LR.isUnit_lamMat",
+    "LR.lamMat_mul_pMat",
+    "LR.obs_spliceDist_eq_mulVec",
+    "Query.AtomicQuery.proposition3",
+    "Query.alphaR_mem_binary",
+    "Query.corollary1",
+    "RespFun",
+    "RespFun.card",
+    "RespFun.card_respAssign",
+    "SCM",
+    "SCM.eval",
+    "SCM.eval_eq",
+    "SCM.eval_eq_evalR",
+    "SCM.eval_unique",
+    "SCM.finite_canonicalPartition",
+    "SCM.proposition1"
+  ]
+}
