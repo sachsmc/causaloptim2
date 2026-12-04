@@ -1,5 +1,7 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Background, Controls, MarkerType, ReactFlow, type Edge, type Node } from '@xyflow/react';
+import { AutoFit } from './AutoFit';
+import { nodeTypes } from './nodes';
 import '@xyflow/react/dist/style.css';
 import { Pane } from '../layout/Pane';
 import { useProject } from '../project/store';
@@ -8,6 +10,7 @@ import { graphOf } from './layout';
 /** Read-only drawing of the model. Editing (nodes, edges, latent sets) arrives with card A2. */
 export function GraphPane() {
   const doc = useProject((s) => s.doc);
+  const canvas = useRef<HTMLDivElement>(null);
 
   const { nodes, edges, summary } = useMemo(() => {
     if (!doc) return { nodes: [] as Node[], edges: [] as Edge[], summary: [] as string[] };
@@ -18,21 +21,14 @@ export function GraphPane() {
       data: { label: n.label },
       draggable: false,
       connectable: false,
-      style:
-        n.kind === 'latent'
-          ? {
-              borderStyle: 'dashed',
-              borderColor: 'var(--graph-latent)',
-              color: 'var(--graph-latent)',
-              borderRadius: 999,
-              background: 'transparent',
-            }
-          : { background: 'var(--graph-node)', color: 'var(--text)', borderColor: 'var(--border)' },
+      type: n.kind,
     }));
     const edges: Edge[] = g.edges.map((e) => ({
       id: e.id,
       source: e.source,
       target: e.target,
+      sourceHandle: e.kind === 'directed' ? 'out' : e.bidirected ? 'top' : 'bottom',
+      targetHandle: e.kind === 'directed' ? 'in' : 'top-in',
       animated: false,
       style:
         e.kind === 'latent'
@@ -67,11 +63,13 @@ export function GraphPane() {
           <div
             className="graph-canvas"
             data-testid="graph-canvas"
+            ref={canvas}
             role="group"
             aria-label="Graph drawing"
           >
             <ReactFlow
               nodes={nodes}
+              nodeTypes={nodeTypes}
               edges={edges}
               fitView
               fitViewOptions={{ padding: 0.3 }}
@@ -82,6 +80,7 @@ export function GraphPane() {
             >
               <Background />
               <Controls showInteractive={false} />
+              <AutoFit target={canvas} />
             </ReactFlow>
           </div>
         </>

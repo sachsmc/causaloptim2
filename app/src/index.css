@@ -163,7 +163,7 @@ input {
   min-height: 0;
 }
 .workspace.with-drawer {
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(300px, 0.8fr);
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(340px, 1fr);
   grid-template-areas:
     'graph query explain'
     'constraints results explain';
@@ -406,4 +406,29 @@ table.data td {
   --xy-controls-button-background-color-hover: var(--border);
   --xy-controls-button-color: var(--text);
   --xy-controls-button-border-color: var(--border);
+}
+
+.pane code {
+  overflow-wrap: anywhere;
+}
+
+.graph-node {
+  min-width: 44px;
+  padding: 6px 14px;
+  text-align: center;
+  font-weight: 600;
+  border: 1.5px solid var(--border);
+  border-radius: 8px;
+  background: var(--graph-node);
+  color: var(--text);
+}
+.graph-node-latent {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--graph-latent);
+  border-radius: 999px;
+  color: var(--graph-latent);
+}
+.graph-node .react-flow__handle {
+  opacity: 0;
 }

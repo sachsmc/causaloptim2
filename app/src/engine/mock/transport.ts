@@ -265,20 +265,20 @@ function explain(model: Cobound): EngineResponse<ExplainData> {
   ];
   const rows: (string | number)[][] = [];
   const labels: (string | null)[] = [];
-  const xNames = ['never-taker', 'complier-down', 'complier', 'always-taker'];
+  const xNames = ['never-taker', 'complier', 'defier', 'always-taker'];
   fns.forEach((fx, i) =>
-    fns.forEach((fy, j) => {
-      rows.push([
-        rows.length,
-        `X(Z=0)=${fx[0]},X(Z=1)=${fx[1]}`,
-        `Y(X=0)=${fy[0]},Y(X=1)=${fy[1]}`,
-      ]);
-      labels.push(j === 2 ? (xNames[i] ?? null) : null);
+    fns.forEach((fy) => {
+      rows.push([rows.length, `(${fx[0]}, ${fx[1]})`, `(${fy[0]}, ${fy[1]})`]);
+      labels.push(xNames[i] ?? null);
     }),
   );
   return ok(
     {
-      response_types: { columns: ['q', 'R_X', 'R_Y'], rows, labels },
+      response_types: {
+        columns: ['q', 'R_X = (X(Z=0), X(Z=1))', 'R_Y = (Y(X=0), Y(X=1))'],
+        rows,
+        labels,
+      },
       citations: [
         {
           step: 'response_types',
