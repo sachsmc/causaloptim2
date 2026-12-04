@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Instrumental variable with monotonicity (no defiers)",
+    "description": "Balke-Pearl IV plus X(Z = 1) >= X(Z = 0). 1.1.0 gives max{p[X=0,Y=0|Z=0] - p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=1]} <= ATE <= min{1 - p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=1]}. The same restriction can be written as \"monotone_edges\": [{\"from\": \"Z\", \"to\": \"X\"}]. The query uses the ATE shorthand.",
+    "citation": "causaloptim tests/testthat/test-known-bounds.R:81-90."
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "Z", "to": "X"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"]}
+  ],
+  "constraints": ["X(Z = 1) >= X(Z = 0)"],
+  "query": "ATE(X -> Y)"
+}

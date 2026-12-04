@@ -1,0 +1,19 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Confounded exposure and outcome",
+    "description": "X -> Y with unmeasured confounding of X and Y (1.x: Ur -> X, Ur -> Y). Natural bounds on the ATE; 1.1.0 gives -p[X=0,Y=1] - p[X=1,Y=0] <= ATE <= 1 - p[X=0,Y=1] - p[X=1,Y=0].",
+    "citation": "Robins (1989); Manski (1990). causaloptim tests/testthat/test-known-bounds.R:20-45."
+  },
+  "variables": [
+    {"name": "X", "levels": 2, "role": "exposure"},
+    {"name": "Y", "levels": 2, "role": "outcome"}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"]}
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

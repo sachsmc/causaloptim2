@@ -1,0 +1,241 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:causaloptim2:spec:cobound:1",
+  "title": "causaloptim2 project file (.cobound), schema version 1",
+  "description": "A causal model (DAG over observed categorical variables, latent confounding, response-type restrictions, observation regime), the constraints and the query of one bounding problem. JSON, UTF-8. Strings in `constraints` and `query` follow spec/query-grammar.ebnf (semantics: spec/query-language.md). Fields `metadata`, `layout` and `extensions` never affect results and are excluded from the model hash (spec/README.md §4). Checks that JSON Schema cannot express (unique variable names, edges between declared variables, acyclicity, label counts, side partitions, parameter ranges) are normative too and are performed by spec/tools/validate.py.",
+  "type": "object",
+  "required": ["schema_version", "variables", "edges"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "description": "Optional pointer to this schema, for editors.",
+      "type": "string"
+    },
+    "schema_version": {
+      "description": "Semantic version of the .cobound format; this schema is 1.0.0. Minor versions only add optional fields or `observation` regimes; a reader implementing 1.m accepts 1.m'.x for m' <= m and rejects newer minor versions with an 'upgrade causaloptim2' diagnostic (it would not know their fields: unknown fields are rejected except inside `metadata`, `layout` and `extensions`). A major version change is a breaking change.",
+      "type": "string",
+      "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "metadata": {
+      "description": "Descriptive information. Free-form beyond the listed keys. Not part of the model hash.",
+      "type": "object",
+      "properties": {
+        "title": {"type": "string"},
+        "description": {"type": "string"},
+        "citation": {
+          "description": "How to cite the model or the bounds (free text, e.g. 'Balke and Pearl (1997), JASA 92:1171-1176').",
+          "type": "string"
+        },
+        "doi": {"type": "string"},
+        "url": {"type": "string"},
+        "authors": {"type": "array", "items": {"type": "string"}},
+        "keywords": {"type": "array", "items": {"type": "string"}},
+        "created": {"type": "string", "format": "date-time"},
+        "modified": {"type": "string", "format": "date-time"}
+      },
+      "additionalProperties": true
+    },
+    "variables": {
+      "description": "Observed categorical variables. Order is not significant (canonical order is ASCII order of names). Names must be unique (checked by validate.py).",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/variable"}
+    },
+    "edges": {
+      "description": "Directed edges between observed variables. The graph must be acyclic and every endpoint declared (checked by validate.py). Latent confounding is NOT written as edges: use `latent_sets`.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/edge"}
+    },
+    "latent_sets": {
+      "description": "Latent confounding stored as explicit latent sets (hyperedges): each set is the set of observed children of one unmeasured common cause. A bidirected arc X <-> Y is the set {X, Y}. Distinct sets are distinct latents in the stored model (forward-compatible with the future Bellot (2026) project, proposal §10). SEMANTICS IN 2.0 (Sachs et al. Conditions 3-4): after side assignment, all confounding within a side is merged into one worst-case latent per side (U_L for the left side, U_R for the right side), and a latent set that spans both sides violates Condition 2 (diagnostic, no bounds). Wherever the merged model asserts more R-side confounding than the drawn sets, the result is labelled `valid_not_guaranteed_sharp` (Corollary 2; proposal A4); added L-side confounding does not affect sharpness. Order of sets and of members is not significant.",
+      "type": "array",
+      "items": {"$ref": "#/$defs/latent_set"},
+      "default": []
+    },
+    "sides": {
+      "description": "Optional override of the automatic side assignment (proposal §3.3). When present, `left` and `right` must partition `variables` (checked by validate.py); the engine then checks Conditions 1-4 for this partition instead of choosing one. Absent = automatic (the smallest admissible right side).",
+      "type": "object",
+      "required": ["left", "right"],
+      "additionalProperties": false,
+      "properties": {
+        "left": {"$ref": "#/$defs/name_set"},
+        "right": {"$ref": "#/$defs/name_set"}
+      }
+    },
+    "monotone_edges": {
+      "description": "Edges whose effect is monotone non-decreasing: for X -> Y, Y(X = a, rest) >= Y(X = b, rest) for all levels a > b and every level combination of Y's other parents (1.x edge.monotone; query-language.md §6.2). Each must also be listed in `edges`.",
+      "type": "array",
+      "uniqueItems": true,
+      "items": {"$ref": "#/$defs/monotone_edge"},
+      "default": []
+    },
+    "observation": {"$ref": "#/$defs/observation"},
+    "constraints": {
+      "description": "Constraints, one string each, start symbol `constraint` of spec/query-grammar.ebnf: response-type restrictions such as 'X(Z = 1) >= X(Z = 0)', or (Tier A3, card X2) linear constraints on counterfactual probabilities that may use `parameters`. Order is not significant.",
+      "type": "array",
+      "items": {"type": "string", "minLength": 1},
+      "default": []
+    },
+    "query": {
+      "description": "The target functional, start symbol `query` of spec/query-grammar.ebnf, e.g. 'p{Y(X = 1) = 1} - p{Y(X = 0) = 1}' or 'ATE(X -> Y)'. Optional so that drafts can be saved; required to solve.",
+      "type": "string",
+      "minLength": 1
+    },
+    "parameters": {
+      "description": "Named symbolic sensitivity parameters with their ranges (Tier A3; placeholder until card X2). They may appear only in `prob_constraint` constraints, linearly. Names must be unique, must not clash with variable names or reserved words, and lower <= default <= upper (checked by validate.py).",
+      "type": "array",
+      "items": {"$ref": "#/$defs/parameter"},
+      "default": []
+    },
+    "layout": {
+      "description": "UI state (node positions etc.). Free-form; never affects results; not part of the model hash.",
+      "type": "object",
+      "properties": {
+        "nodes": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "properties": {"x": {"type": "number"}, "y": {"type": "number"}},
+            "required": ["x", "y"]
+          }
+        }
+      },
+      "additionalProperties": true
+    },
+    "extensions": {
+      "description": "Namespaced experimental data (keys like 'x-myproject'). Readers must preserve and otherwise ignore it. Not part of the model hash; anything that changes results must become a real field in a later minor version.",
+      "type": "object",
+      "propertyNames": {"pattern": "^x-[a-z0-9][a-z0-9-]*$"},
+      "additionalProperties": true
+    }
+  },
+  "$defs": {
+    "name": {
+      "description": "Variable name: grammar IDENT, minus the reserved words.",
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9]*$",
+      "maxLength": 64,
+      "not": {"enum": ["p", "ATE", "CDE", "NDE", "NIE", "PNS", "via"]}
+    },
+    "name_set": {
+      "type": "array",
+      "items": {"$ref": "#/$defs/name"},
+      "uniqueItems": true
+    },
+    "level": {"type": "integer", "minimum": 0},
+    "rational": {
+      "description": "Exact rational: canonical reduced string 'p/q' with q >= 2, or an integer without '/1'. Reducedness (gcd(p, q) = 1) is checked by validate.py.",
+      "type": "string",
+      "pattern": "^(0|-?[1-9][0-9]*(/([2-9]|[1-9][0-9]+))?)$"
+    },
+    "variable": {
+      "type": "object",
+      "required": ["name", "levels"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "levels": {
+          "description": "Number of categories (>= 2). Levels are the integers 0 .. levels-1.",
+          "type": "integer",
+          "minimum": 2
+        },
+        "labels": {
+          "description": "Optional display labels for levels 0 .. levels-1 (length must equal `levels`; checked by validate.py). Display only: never used in query strings and not part of the model hash.",
+          "type": "array",
+          "items": {"type": "string"}
+        },
+        "description": {"type": "string"},
+        "role": {
+          "description": "Optional UI hint used to propose a default query (1.x exposure/outcome attributes). No effect on results.",
+          "enum": ["exposure", "outcome"]
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref": "#/$defs/name"},
+        "to": {"$ref": "#/$defs/name"}
+      }
+    },
+    "monotone_edge": {
+      "type": "object",
+      "required": ["from", "to"],
+      "additionalProperties": false,
+      "properties": {
+        "from": {"$ref": "#/$defs/name"},
+        "to": {"$ref": "#/$defs/name"},
+        "direction": {
+          "description": "Only 'increasing' (non-decreasing) in schema 1.0; reserved for later variants.",
+          "const": "increasing",
+          "default": "increasing"
+        }
+      }
+    },
+    "latent_set": {
+      "type": "object",
+      "required": ["members"],
+      "additionalProperties": false,
+      "properties": {
+        "members": {
+          "type": "array",
+          "items": {"$ref": "#/$defs/name"},
+          "minItems": 2,
+          "uniqueItems": true
+        },
+        "name": {"description": "Optional display name of the latent (e.g. 'U1').", "type": "string"},
+        "description": {"type": "string"}
+      }
+    },
+    "parameter": {
+      "type": "object",
+      "required": ["name", "lower", "upper"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {"$ref": "#/$defs/name"},
+        "lower": {"$ref": "#/$defs/rational"},
+        "upper": {"$ref": "#/$defs/rational"},
+        "default": {"$ref": "#/$defs/rational"},
+        "description": {"type": "string"}
+      }
+    },
+    "observation": {
+      "description": "Observation regime: which functionals of the observed distribution are available. Default {\"regime\": \"joint\"}: the full joint distribution of all observed variables (equivalently p(W_R | W_L) per Sachs et al. Prop. 2). The object is extensible: card X1 (Tier A2) adds regimes as new `regime` values with their own fields, as a minor schema version. Engines must reject a regime they do not implement with a clear diagnostic. Defined here: 'joint' (normative) and 'selection' (provisional shape, finalized by X1). Reserved names: 'marginal', 'experimental', 'missing', 'fusion'.",
+      "type": "object",
+      "required": ["regime"],
+      "properties": {
+        "regime": {"type": "string", "pattern": "^[a-z][a-z_]*$", "default": "joint"},
+        "description": {"type": "string"}
+      },
+      "additionalProperties": true,
+      "default": {"regime": "joint"},
+      "allOf": [
+        {
+          "if": {"properties": {"regime": {"const": "joint"}}},
+          "then": {"properties": {"regime": true, "description": true}, "additionalProperties": false}
+        },
+        {
+          "if": {"properties": {"regime": {"const": "selection"}}},
+          "then": {
+            "description": "PROVISIONAL (card X1): only units with the given selection-variable levels are observed, e.g. outcome-dependent sampling with condition {\"S\": 1}. The observables are the joint cells with the condition (causaloptim 1.1.0 test 'IV with outcome dependent sampling': p.vals restricted to S = 1).",
+            "required": ["condition"],
+            "properties": {
+              "regime": true,
+              "description": true,
+              "condition": {
+                "type": "object",
+                "minProperties": 1,
+                "propertyNames": {"$ref": "#/$defs/name"},
+                "additionalProperties": {"$ref": "#/$defs/level"}
+              }
+            },
+            "additionalProperties": false
+          }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Balke-Pearl instrumental variable",
+    "description": "Binary instrument Z -> X -> Y, X and Y confounded (1.x: Ul -> Z, Ur -> X, Ur -> Y). Sharp bounds on the ATE: 8 lower and 8 upper terms, and 4 testable IV inequalities. Expected result: balke-pearl.bound.json.",
+    "citation": "Balke and Pearl (1997), JASA 92:1171-1176. causaloptim tests/testthat/test-known-bounds.R:49-79.",
+    "keywords": ["instrumental variable", "ATE"]
+  },
+  "variables": [
+    {"name": "Z", "levels": 2, "description": "instrument"},
+    {"name": "X", "levels": 2, "role": "exposure", "labels": ["untreated", "treated"]},
+    {"name": "Y", "levels": 2, "role": "outcome", "labels": ["no event", "event"]}
+  ],
+  "edges": [
+    {"from": "Z", "to": "X"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "U"}
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "layout": {
+    "nodes": {
+      "Z": {"x": 0, "y": 0},
+      "X": {"x": 150, "y": 0},
+      "Y": {"x": 300, "y": 0}
+    }
+  }
+}

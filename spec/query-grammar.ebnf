@@ -1,0 +1,183 @@
+/*
+ * causaloptim2 query and constraint grammar
+ * spec version 1.0.0 (card F2)
+ *
+ * Normative semantics (name resolution, the path-completion rule, shorthand
+ * expansions, constraint meaning, canonical printing): spec/query-language.md.
+ * Inventory of every 1.x string and the production that covers it:
+ * spec/syntax-inventory.md. The reference recogniser spec/tools/ebnf.py reads
+ * THIS file directly, so the inventory is checked against the grammar as written.
+ *
+ * Notation (W3C XML-style EBNF):
+ *   name ::= expr       a production; a new production starts at "name ::="
+ *   "abc"               a literal terminal
+ *   [a-z0-9]            one character from a class
+ *   e1 e2               sequence;   e1 | e2  alternation;  ( e )  grouping
+ *   e?  e*  e+          optional, zero or more, one or more
+ *
+ * Tokens and whitespace:
+ *   - Productions whose names are UPPER_CASE are LEXICAL: no whitespace is
+ *     allowed inside them.
+ *   - In all other (syntactic) productions, optional whitespace (space, tab,
+ *     CR, LF) may precede every literal terminal, every character class and
+ *     every reference to a lexical production. Whitespace is never significant.
+ *     (1.x deleted all whitespace before parsing; every 1.x string with
+ *     whitespace only between tokens therefore parses here.)
+ *   - A literal made only of letters (e.g. "p", "via", "ATE", "treat") is a
+ *     keyword: it must not be followed directly by [A-Za-z0-9].
+ *
+ * Start symbols:
+ *   query       the target functional (1.x `effectt`)
+ *   constraint  one constraint (1.x `constraints`, one string per element)
+ *
+ * Relation to 1.x (causaloptim 1.1.0, R/text-parsing.R):
+ *   superset of parse_effect (+/- combinations of p{...}; ';' joint events;
+ *   nested counterfactuals; factual events) and of parse_constraints
+ *   (V(args) op V(args), V(args) op level, level-quantifier `V = W`).
+ *   Additions: rational/decimal coefficients, a leading sign, constants,
+ *   parenthesised groups, shorthands ATE/CDE/NDE/NIE/PNS, linear constraints
+ *   on probabilities with named parameters (Tier A3, card X2), and the
+ *   typeset relations U+2265 / U+2264.
+ *   One narrowing: variable names are [A-Za-z][A-Za-z0-9]* (1.x accepted any
+ *   R name, e.g. with "_" or "."). No string in the 1.x tests, vignettes, R
+ *   sources or RJ paper uses such a name; from_causaloptim() renames them.
+ *
+ * Path completion (summary; normative text in spec/query-language.md, section 5):
+ *   An assignment `W = w` written in the argument list of a counterfactual term
+ *   V(...) applies to every directed path from W to V whose interior avoids the
+ *   other variables assigned in that same argument list; a nested argument
+ *   W(...) replaces W by its own counterfactual, evaluated with its own argument
+ *   list. Every variable not reached that way keeps its natural value
+ *   (standard do()-semantics of nested counterfactuals). This defines the
+ *   path-indexed interventional matrix A of Sachs et al. (2023) section 4 /
+ *   Lean `CausalOptim.Query.Intervention`, evaluated by `Query.hEval`.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Start symbols                                                       */
+/* ------------------------------------------------------------------ */
+
+query           ::= lin_expr
+
+constraint      ::= rt_constraint | prob_constraint
+
+/* ------------------------------------------------------------------ */
+/* Linear expressions                                                  */
+/* ------------------------------------------------------------------ */
+
+lin_expr        ::= first_term ( add_op term )*
+
+first_term      ::= sign? term
+
+add_op          ::= "+" | "-"
+
+sign            ::= "+" | "-"
+
+/* "2 p{...}", "2*p{...}", "1/2 p{...}", "0.5*p{...}", "p{...}", "1", "delta" */
+term            ::= coefficient "*"? factor | factor | constant
+
+coefficient     ::= NUMBER
+
+constant        ::= NUMBER
+
+factor          ::= prob | shorthand | group | parameter
+
+group           ::= "(" lin_expr ")"
+
+/* Named sensitivity parameter (cobound `parameters`). Allowed only inside a
+   prob_constraint; a parameter in a query is a semantic error. */
+parameter       ::= IDENT
+
+/* ------------------------------------------------------------------ */
+/* Probabilities of events                                             */
+/* ------------------------------------------------------------------ */
+
+/* p{ e1; e2; ... } is the probability of the conjunction (joint event). */
+prob            ::= "p" "{" event ( ";" event )* "}"
+
+event           ::= cf_event | obs_event
+
+/* potential-outcome statement  h^A(R, V) = level */
+cf_event        ::= cf_term "=" LEVEL
+
+/* factual statement  g_V(R) = level  (no intervention) */
+obs_event       ::= IDENT "=" LEVEL
+
+/* V(args): the counterfactual of V under the argument list */
+cf_term         ::= IDENT "(" cf_arg ( "," cf_arg )* ")"
+
+cf_arg          ::= set_arg | nested_arg
+
+/* W = w : W is set to level w (on the paths given by the completion rule) */
+set_arg         ::= IDENT "=" LEVEL
+
+/* W(...) : W is replaced by its own counterfactual W(...) */
+nested_arg      ::= cf_term
+
+/* ------------------------------------------------------------------ */
+/* Named shorthands (expanded before path completion; see               */
+/* spec/query-language.md section 4 for the exact expansions)           */
+/* ------------------------------------------------------------------ */
+
+shorthand       ::= ate | cde | nde | nie | pns
+
+ate             ::= "ATE" "(" effect_spec sh_options? ")"
+
+cde             ::= "CDE" "(" effect_spec "|" set_arg ( "," set_arg )* sh_options? ")"
+
+nde             ::= "NDE" "(" effect_spec "via" IDENT ( "," IDENT )* sh_options? ")"
+
+nie             ::= "NIE" "(" effect_spec "via" IDENT ( "," IDENT )* sh_options? ")"
+
+pns             ::= "PNS" "(" effect_spec sh_options? ")"
+
+effect_spec     ::= IDENT "->" IDENT
+
+sh_options      ::= ";" sh_option ( "," sh_option )*
+
+sh_option       ::= OPTION_NAME "=" LEVEL
+
+/* ------------------------------------------------------------------ */
+/* Constraints                                                         */
+/* ------------------------------------------------------------------ */
+
+/* Response-type restriction, e.g. X(Z = 1) >= X(Z = 0), Y(X = 1) == 0.
+   Removes every response-type profile for which the relation fails. */
+rt_constraint   ::= rt_term REL rt_rhs
+
+rt_rhs          ::= rt_term | rt_level
+
+rt_level        ::= LEVEL
+
+rt_term         ::= IDENT "(" rt_arg ( "," rt_arg )* ")"
+
+rt_arg          ::= set_arg | forall_arg | rt_nested
+
+rt_nested       ::= rt_term
+
+/* W = V (V a variable name, in 1.x always W = W): universally quantified
+   level; the constraint is instantiated for every level of V. */
+forall_arg      ::= IDENT "=" IDENT
+
+/* Linear constraint on counterfactual probabilities (Tier A3, card X2),
+   e.g. p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta. */
+prob_constraint ::= lin_expr REL lin_expr
+
+/* ------------------------------------------------------------------ */
+/* Lexical productions                                                 */
+/* ------------------------------------------------------------------ */
+
+IDENT           ::= [A-Za-z] [A-Za-z0-9]*
+
+/* level index 0 .. levels-1 (decimal; leading zeros tolerated) */
+LEVEL           ::= [0-9]+
+
+/* exact rational literal: integer, finite decimal, or a/b. Never a float:
+   0.1 means exactly 1/10. */
+NUMBER          ::= DECIMAL ( "/" [0-9]+ )?
+
+DECIMAL         ::= [0-9]+ ( "." [0-9]+ )? | "." [0-9]+
+
+REL             ::= ">=" | "<=" | "==" | "=" | ">" | "<" | "≥" | "≤"
+
+OPTION_NAME     ::= "treat" | "control" | "level0" | "level" | "ref"
