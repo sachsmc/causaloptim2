@@ -1,0 +1,10 @@
+[package]
+name = "co-poly"
+description = "causaloptim2: exact LP and vertex enumeration backends"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+# Decision D2: this crate will vendor cddlib, so it is GPL-2.0-or-later (the rest of the core is MIT).
+license = "GPL-2.0-or-later"

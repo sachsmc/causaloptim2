@@ -1,0 +1,9 @@
+[package]
+name = "co-cov"
+description = "causaloptim2: covariate-conditional and averaged bounds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license = "MIT"

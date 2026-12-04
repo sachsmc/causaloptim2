@@ -3,3 +3,5 @@ refs/
 target/
 node_modules/
 .DS_Store
+.venv/
+dist/
