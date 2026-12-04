@@ -1,0 +1,2 @@
+# build artefacts, downloaded sources, GMP wasm build, outputs
+.cache/

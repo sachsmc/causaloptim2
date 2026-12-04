@@ -1,0 +1,41 @@
+# F4 WASM spike: Rust calling cddlib / lrslib with exact arithmetic, native and wasm32.
+# Standalone: NOT a member of the causaloptim2 workspace (see the empty [workspace] table
+# below and `exclude` in the root Cargo.toml). Throwaway code; conclusions live in
+# spec/decisions/wasm.md. GPL-2.0-or-later because it statically links cddlib/lrslib.
+[package]
+name = "wasm-cdd-spike"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-2.0-or-later"
+publish = false
+
+[workspace]
+
+[features]
+# Exactly one backend feature per build (build.rs enforces this).
+cdd-mini = []   # cddlib (GMPRATIONAL) + mini-gmp/mini-mpq compiled from source
+cdd-gmp = []    # cddlib (GMPRATIONAL) + full GMP (system libgmp natively, wasi build for wasm)
+lrs-gmp = []    # lrslib hybrid arithmetic: 64-bit -> 128-bit -> GMP on overflow
+lrs-mini = []   # lrslib hybrid arithmetic: 64-bit -> 128-bit -> mini-gmp on overflow
+# wasm-bindgen export (wasm32-unknown-unknown + cdd-*): the browser/Web Worker path of B2.
+bindgen = ["dep:wasm-bindgen"]
+
+[dependencies]
+wasm-bindgen = { version = "=0.2.130", optional = true }
+
+[lib]
+# rlib for the CLI binaries; cdylib for the wasm32-unknown-unknown (browser ABI) check.
+crate-type = ["rlib", "cdylib"]
+
+[[bin]]
+name = "spike"
+path = "src/main.rs"
+
+[build-dependencies]
+cc = "1.2"
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1
+panic = "abort"
