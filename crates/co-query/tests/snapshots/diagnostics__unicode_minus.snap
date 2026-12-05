@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y = 1} − p{Y = 0}\")"
+---
+query: "p{Y = 1} − p{Y = 0}"
+---- rendered
+error[Q001]: unexpected character `−`
+  | p{Y = 1} − p{Y = 0}
+  |          ^
+  = help: use the ASCII minus sign `-`
+---- json
+[
+  {
+    "code": "Q001",
+    "severity": "error",
+    "message": "unexpected character `−`",
+    "span": {
+      "start": 9,
+      "end": 12
+    },
+    "suggestion": {
+      "message": "use the ASCII minus sign `-`",
+      "edit": {
+        "span": {
+          "start": 9,
+          "end": 12
+        },
+        "text": "-"
+      }
+    }
+  }
+]

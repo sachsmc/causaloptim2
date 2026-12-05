@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y = 99999999999}\")"
+---
+query: "p{Y = 99999999999}"
+---- rendered
+error[Q006]: level `99999999999` is too large
+  | p{Y = 99999999999}
+  |       ^^^^^^^^^^^
+---- json
+[
+  {
+    "code": "Q006",
+    "severity": "error",
+    "message": "level `99999999999` is too large",
+    "span": {
+      "start": 6,
+      "end": 17
+    }
+  }
+]

@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(Y = 1) = 1}\")"
+---
+query: "p{Y(Y = 1) = 1}"
+---- rendered
+error[Q104]: the argument `Y = 1` names the outcome `Y` of its own term
+  | p{Y(Y = 1) = 1}
+  |     ^^^^^
+  = help: a variable cannot be intervened on in its own counterfactual
+---- json
+[
+  {
+    "code": "Q104",
+    "severity": "error",
+    "message": "the argument `Y = 1` names the outcome `Y` of its own term",
+    "span": {
+      "start": 4,
+      "end": 9
+    },
+    "suggestion": {
+      "message": "a variable cannot be intervened on in its own counterfactual"
+    }
+  }
+]

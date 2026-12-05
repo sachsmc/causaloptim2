@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 1) = 1, X(Z = 1) = 0}\")"
+---
+query: "p{Y(X = 1) = 1, X(Z = 1) = 0}"
+---- rendered
+error[Q003]: expected `;` or `}`, found `,`
+  | p{Y(X = 1) = 1, X(Z = 1) = 0}
+  |               ^
+  = help: join events with `;`
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "expected `;` or `}`, found `,`",
+    "span": {
+      "start": 14,
+      "end": 15
+    },
+    "suggestion": {
+      "message": "join events with `;`",
+      "edit": {
+        "span": {
+          "start": 14,
+          "end": 15
+        },
+        "text": ";"
+      }
+    }
+  }
+]

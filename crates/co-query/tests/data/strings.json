@@ -1,0 +1,2054 @@
+[
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1)=1} - p{Y(X = 0)=1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1}-p{Y(X=0)=1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 2) = 1} - p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 2) = 1} - p{Y(X = 1) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{X(Z = 1) = 1; X(Z = 0) = 0}",
+  "start": "query",
+  "canonical": "p{X(Z = 1) = 1; X(Z = 0) = 0}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}",
+  "start": "query",
+  "canonical": "p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 0, X = 1) = 1} - p{Y(M = 0, X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 0, X = 1) = 1} - p{Y(M = 0, X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 1, X = 1) = 1} - p{Y(M = 1, X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 1, X = 1) = 1} - p{Y(M = 1, X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 0, X = 1) = 1}- p{Y(M = 0, X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 0, X = 1) = 1} - p{Y(M = 0, X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 1, X = 1) = 1}- p{Y(M = 1, X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 1, X = 1) = 1} - p{Y(M = 1, X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(Z(X = 1), X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(Z(X = 1), X = 1) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1, Z(X = 1)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z(X = 1)) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1, M1 = 1, M2(X = 1, M1 = 1)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, M1 = 1, M2(X = 1, M1 = 1)) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X = 1, M1 = 1, M2(X = 1, M1(X = 1))) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, M1 = 1, M2(X = 1, M1(X = 1))) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{X3(X2 = 1) = 1}",
+  "start": "query",
+  "canonical": "p{X3(X2 = 1) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} - p{Y(X=0)=2} + p{Y(X=1)=2} - p{Y(X=0)=2} ",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1} + p{Y(X = 1) = 2} - p{Y(X = 0) = 2} + p{Y(X = 1) = 2} - p{Y(X = 0) = 2}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1} + p{Y(X=1)=2} + p{Y(X=1)=2} - p{Y(X=0)=1} - p{Y(X=0)=2} - p{Y(X=0)=2} ",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} + p{Y(X = 1) = 2} + p{Y(X = 1) = 2} - p{Y(X = 0) = 1} - p{Y(X = 0) = 2} - p{Y(X = 0) = 2}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} + p{Y(X=1)=2} - p{Y(X=0)=2} - p{Y(X=0)=2} ",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1} + p{Y(X = 1) = 2} + p{Y(X = 1) = 2} - p{Y(X = 0) = 2} - p{Y(X = 0) = 2}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y = 1}",
+  "start": "query",
+  "canonical": "p{Y = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{{bad_query=+(()}",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X(Z=3,A(B=5))) = 12;C=5;C(B=6)=7} - p{Y(X = 0)=1} + p{A=4;B(C=5)=0}",
+  "start": "query",
+  "canonical": "p{Y(X(Z = 3, A(B = 5))) = 12; C = 5; C(B = 6) = 7} - p{Y(X = 0) = 1} + p{A = 4; B(C = 5) = 0}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X = 1, X = 1))=1} - p{Y(M(X = 0, X = 0))=1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 1, X = 1)) = 1} - p{Y(M(X = 0, X = 0)) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 1)=1} - p{Y(M = 0)=1}",
+  "start": "query",
+  "canonical": "p{Y(M = 1) = 1} - p{Y(M = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X(Z2(Z1 = 1, X(Z1 = 1))))=1} - p{Y(X(Z2(Z1 = 0, X(Z1 = 0))))=1}",
+  "start": "query",
+  "canonical": "p{Y(X(Z2(Z1 = 1, X(Z1 = 1)))) = 1} - p{Y(X(Z2(Z1 = 0, X(Z1 = 0)))) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{X(Z2(Z1 = 1, Z1 = 1))=1} - p{X(Z2(Z1 = 0, Z1 = 0))=1}",
+  "start": "query",
+  "canonical": "p{X(Z2(Z1 = 1, Z1 = 1)) = 1} - p{X(Z2(Z1 = 0, Z1 = 0)) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X(Z2 = 1))=1} - p{Y(X(Z2 = 0))=1}",
+  "start": "query",
+  "canonical": "p{Y(X(Z2 = 1)) = 1} - p{Y(X(Z2 = 0)) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{X(Z2 = 1)=1} - p{X(Z2 = 0)=1}",
+  "start": "query",
+  "canonical": "p{X(Z2 = 1) = 1} - p{X(Z2 = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{V11(X=0)=0; V12(X=0)=1} + p{V21(X=1)=0; V22(X=2)=1} - p{V31(X=0)=1}",
+  "start": "query",
+  "canonical": "p{V11(X = 0) = 0; V12(X = 0) = 1} + p{V21(X = 1) = 0; V22(X = 2) = 1} - p{V31(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X = 1), X = 1)=1} - p{Y(M(X = 0), X = 0)=1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "{Y (X = 1) = 1}",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "inventory",
+  "text": "X(Z = 1) >= X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) >= X(Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Z(X = 1) >= Z(X = 0)",
+  "start": "constraint",
+  "canonical": "Z(X = 1) >= Z(X = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Z(X=0)<=Z(X=1)",
+  "start": "constraint",
+  "canonical": "Z(X = 0) <= Z(X = 1)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Y(X = 1, Z = 0) >= Y(X = 0, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 0) >= Y(X = 0, Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Y(X = 1, Z = 1) >= Y(X = 0, Z = 1)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 1) >= Y(X = 0, Z = 1)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Y(X = 0, Z = 1) >= Y(X = 0, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 0, Z = 1) >= Y(X = 0, Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Y(X = 1, Z = 1) >= Y(X = 1, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 1) >= Y(X = 1, Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "Y2(Y = 1) >= Y2(Y = 0)",
+  "start": "constraint",
+  "canonical": "Y2(Y = 1) >= Y2(Y = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "X(Z = 1) >= X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) >= X(Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "V2(V1 = 1) >= V2(V1 = 0)",
+  "start": "constraint",
+  "canonical": "V2(V1 = 1) >= V2(V1 = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "this is not a valid constraint",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "inventory",
+  "text": "X(() = 1) >= X(Z = 0)",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "inventory",
+  "text": "X(Q = 1) >= A(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Q = 1) >= A(Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "X(Z = 1) != X(Z = 0)",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1}-p{Y(X=0)=1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "X(Z=0) <= X(Z=1)",
+  "start": "constraint",
+  "canonical": "X(Z = 0) <= X(Z = 1)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=0)=1}",
+  "start": "query",
+  "canonical": "p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "X(Z = 1) ≥ X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) >= X(Z = 0)",
+  "expect": "constraint"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X=0),X=1)= 1}-p{Y(M(X=0),X=0)=1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(X=1)=1}-p{Y(X=0)=1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 0,X = 1) = 1} - p{Y(M = 0,X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 0, X = 1) = 1} - p{Y(M = 0, X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M = 1,X = 1) = 1} - p{Y(M = 1,X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 1, X = 1) = 1} - p{Y(M = 1, X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X = 0),X = 1) = 1} - p{Y(M(X = 0),X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p{Y(M(X = 1),X = 1) = 1} - p{Y(M(X = 1),X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}",
+  "expect": "query"
+ },
+ {
+  "source": "inventory",
+  "text": "p(Y10 = 1 \\mid Y19 = 0) = 1",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "inventory",
+  "text": "N2(-1) = N2(+1)",
+  "start": "reject",
+  "canonical": null,
+  "expect": "reject"
+ },
+ {
+  "source": "corpus/confounded_x3_1v0/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    3
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/confounded_x3_2v0/query",
+  "text": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    3
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/confounded_x3_2v1/query",
+  "text": "p{Y(X = 2) = 1} - p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 2) = 1} - p{Y(X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    3
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/confounded_xy/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/hyperarc_iv/query",
+  "text": "p{X3(X2 = 1) = 1}",
+  "start": "query",
+  "canonical": "p{X3(X2 = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X1",
+    2
+   ],
+   [
+    "X2",
+    2
+   ],
+   [
+    "X3",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/interventional_direct/query",
+  "text": "p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "A",
+    2
+   ],
+   [
+    "M",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "Am",
+    2
+   ],
+   [
+    "Ay",
+    2
+   ],
+   [
+    "Ul",
+    2
+   ],
+   [
+    "Ur",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_ate/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_complier_defier/query",
+  "text": "p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}",
+  "start": "query",
+  "canonical": "p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_contaminated/query",
+  "text": "p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_med_explicit/query",
+  "text": "p{Y(M(X = 1), X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 1), X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "M",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_med_implicit/query",
+  "text": "p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "M",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_monotone/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_monotone/constraints/0",
+  "text": "X(Z = 1) >= X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) >= X(Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_single_z1/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z1",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_treated_nonlinear/query",
+  "text": "p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_y3_eff1/query",
+  "text": "p{Y(X=1)=1} + p{Y(X=1)=2} + p{Y(X=1)=2} - p{Y(X=0)=1} - p{Y(X=0)=2} - p{Y(X=0)=2}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} + p{Y(X = 1) = 2} + p{Y(X = 1) = 2} - p{Y(X = 0) = 1} - p{Y(X = 0) = 2} - p{Y(X = 0) = 2}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    3
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_y3_eff2/query",
+  "text": "p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} + p{Y(X=1)=2} - p{Y(X=0)=2} - p{Y(X=0)=2}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1} + p{Y(X = 1) = 2} + p{Y(X = 1) = 2} - p{Y(X = 0) = 2} - p{Y(X = 0) = 2}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    3
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_y3_true/query",
+  "text": "p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} - p{Y(X=0)=2} + p{Y(X=1)=2} - p{Y(X=0)=2}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1} + p{Y(X = 1) = 2} - p{Y(X = 0) = 2} + p{Y(X = 1) = 2} - p{Y(X = 0) = 2}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    3
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_yx_order/query",
+  "text": "p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/iv_z4/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z3",
+    4
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/meas_error_outcome/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y2",
+    2
+   ],
+   [
+    "Ul",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "Ur",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/meas_error_outcome/constraints/0",
+  "text": "Y2(Y = 1) >= Y2(Y = 0)",
+  "start": "constraint",
+  "canonical": "Y2(Y = 1) >= Y2(Y = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y2",
+    2
+   ],
+   [
+    "Ul",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "Ur",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde/query",
+  "text": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde_mono/query",
+  "text": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde_mono/constraints/0",
+  "text": "Z(X = 1) >= Z(X = 0)",
+  "start": "constraint",
+  "canonical": "Z(X = 1) >= Z(X = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde_mono/constraints/1",
+  "text": "Y(X = 1, Z = 0) >= Y(X = 0, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 0) >= Y(X = 0, Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde_mono/constraints/2",
+  "text": "Y(X = 1, Z = 1) >= Y(X = 0, Z = 1)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 1) >= Y(X = 0, Z = 1)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde_mono/constraints/3",
+  "text": "Y(X = 0, Z = 1) >= Y(X = 0, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 0, Z = 1) >= Y(X = 0, Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_cde_mono/constraints/4",
+  "text": "Y(X = 1, Z = 1) >= Y(X = 1, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 1) >= Y(X = 1, Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde/query",
+  "text": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_arvid/query",
+  "text": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_arvid/constraints/0",
+  "text": "Z(X=0)<=Z(X=1)",
+  "start": "constraint",
+  "canonical": "Z(X = 0) <= Z(X = 1)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_mono/query",
+  "text": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_mono/constraints/0",
+  "text": "Z(X = 1) >= Z(X = 0)",
+  "start": "constraint",
+  "canonical": "Z(X = 1) >= Z(X = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_mono/constraints/1",
+  "text": "Y(X = 1, Z = 0) >= Y(X = 0, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 0) >= Y(X = 0, Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_mono/constraints/2",
+  "text": "Y(X = 1, Z = 1) >= Y(X = 0, Z = 1)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 1) >= Y(X = 0, Z = 1)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_mono/constraints/3",
+  "text": "Y(X = 0, Z = 1) >= Y(X = 0, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 0, Z = 1) >= Y(X = 0, Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_nde_mono/constraints/4",
+  "text": "Y(X = 1, Z = 1) >= Y(X = 1, Z = 0)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, Z = 1) >= Y(X = 1, Z = 0)",
+  "expect": "constraint",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_total/query",
+  "text": "p{Y(Z(X = 1), X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(Z(X = 1), X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_total_alt/query",
+  "text": "p{Y(X = 1, Z(X = 1)) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1, Z(X = 1)) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Z",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_xleft_explicit/query",
+  "text": "p{Y(M1(X = 1), X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M1(X = 1), X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "M1",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/med_xleft_implicit/query",
+  "text": "p{Y(X = 1) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "M1",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/mr_ternary_iv/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    3
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/ods_case_control/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "S",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/ods_iv/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "S",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/rj_med_cde0/query",
+  "text": "p{Y(M = 0, X = 1) = 1}- p{Y(M = 0, X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 0, X = 1) = 1} - p{Y(M = 0, X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "M",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/rj_med_cde1/query",
+  "text": "p{Y(M = 1, X = 1) = 1}- p{Y(M = 1, X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M = 1, X = 1) = 1} - p{Y(M = 1, X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "M",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/rj_med_nde0/query",
+  "text": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "M",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/rj_med_nde1/query",
+  "text": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ],
+   [
+    "M",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/two_ivs/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "Z1",
+    2
+   ],
+   [
+    "X",
+    2
+   ],
+   [
+    "Z2",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "corpus/unconfounded_xy/query",
+  "text": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "expect": "query",
+  "vocab": [
+   [
+    "X",
+    2
+   ],
+   [
+    "Y",
+    2
+   ]
+  ]
+ },
+ {
+  "source": "extra",
+  "text": "-p{Y = 1}",
+  "start": "query",
+  "canonical": "-p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "+p{Y = 1}",
+  "start": "query",
+  "canonical": "p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "2 p{Y = 1}",
+  "start": "query",
+  "canonical": "2*p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "2*p{Y = 1}",
+  "start": "query",
+  "canonical": "2*p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "1/2 p{Y = 1} + 0.25*p{Y = 0}",
+  "start": "query",
+  "canonical": "1/2*p{Y = 1} + 1/4*p{Y = 0}"
+ },
+ {
+  "source": "extra",
+  "text": "0.50*p{Y = 1}",
+  "start": "query",
+  "canonical": "1/2*p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": ".5*p{Y = 1} - 3/6",
+  "start": "query",
+  "canonical": "1/2*p{Y = 1} - 1/2"
+ },
+ {
+  "source": "extra",
+  "text": "0.5/2*p{Y=1}",
+  "start": "query",
+  "canonical": "1/4*p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "1*p{Y=1}",
+  "start": "query",
+  "canonical": "p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "007*p{Y=1}",
+  "start": "query",
+  "canonical": "7*p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "1 - p{Y = 1}",
+  "start": "query",
+  "canonical": "1 - p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "1/2*(p{Y(X = 1) = 1} - p{Y(X = 0) = 1})",
+  "start": "query",
+  "canonical": "1/2*(p{Y(X = 1) = 1} - p{Y(X = 0) = 1})"
+ },
+ {
+  "source": "extra",
+  "text": "-(p{Y = 1} + 2*(p{X = 1} - 1))",
+  "start": "query",
+  "canonical": "-(p{Y = 1} + 2*(p{X = 1} - 1))"
+ },
+ {
+  "source": "extra",
+  "text": "p{Y = 01}",
+  "start": "query",
+  "canonical": "p{Y = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X=1)=1}-p{Y(X=0)=1}+p{Y(X=1)=1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1} + p{Y(X = 1) = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "ATE(X -> Y)",
+  "start": "query",
+  "canonical": "ATE(X -> Y)"
+ },
+ {
+  "source": "extra",
+  "text": "ATE(X->Y;treat=2,control=1,level=0)",
+  "start": "query",
+  "canonical": "ATE(X -> Y; treat = 2, control = 1, level = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "2*ATE(X -> Y)",
+  "start": "query",
+  "canonical": "2*ATE(X -> Y)"
+ },
+ {
+  "source": "extra",
+  "text": "CDE(X -> Y | M = 0)",
+  "start": "query",
+  "canonical": "CDE(X -> Y | M = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "CDE(X->Y|M1=0,M2=1;level=1)",
+  "start": "query",
+  "canonical": "CDE(X -> Y | M1 = 0, M2 = 1; level = 1)"
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> Y via M)",
+  "start": "query",
+  "canonical": "NDE(X -> Y via M)"
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> Y via M1, M2; ref = 1)",
+  "start": "query",
+  "canonical": "NDE(X -> Y via M1, M2; ref = 1)"
+ },
+ {
+  "source": "extra",
+  "text": "NIE(X -> Y via M; treat = 2, ref = 0)",
+  "start": "query",
+  "canonical": "NIE(X -> Y via M; treat = 2, ref = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "PNS(X -> Y)",
+  "start": "query",
+  "canonical": "PNS(X -> Y)"
+ },
+ {
+  "source": "extra",
+  "text": "PNS(X -> Y; level = 0, level0 = 1)",
+  "start": "query",
+  "canonical": "PNS(X -> Y; level = 0, level0 = 1)"
+ },
+ {
+  "source": "extra",
+  "text": "ATE(X -> Y) - NDE(X -> Y via M)",
+  "start": "query",
+  "canonical": "ATE(X -> Y) - NDE(X -> Y via M)"
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X->Yvia M)",
+  "start": "query",
+  "canonical": "NDE(X -> Y via M)"
+ },
+ {
+  "source": "extra",
+  "text": "NIE(X -> Yviavia M, N)",
+  "start": "query",
+  "canonical": "NIE(X -> Yvia via M, N)"
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> Y via via, M)",
+  "start": "query",
+  "canonical": "NDE(X -> Y via via, M)"
+ },
+ {
+  "source": "extra",
+  "text": "p{W3(W2(W1 = 0), W1 = 1) = 1; W2(W1 = 1) = 1}",
+  "start": "query",
+  "canonical": "p{W3(W2(W1 = 0), W1 = 1) = 1; W2(W1 = 1) = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1) = 1; X = 1}",
+  "start": "query",
+  "canonical": "p{Y(X = 1) = 1; X = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(M(X(Z = 1)), X = 0) = 1}",
+  "start": "query",
+  "canonical": "p{Y(M(X(Z = 1)), X = 0) = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "p{pX(Z=1)=1}",
+  "start": "query",
+  "canonical": "p{pX(Z = 1) = 1}"
+ },
+ {
+  "source": "extra",
+  "text": "p{Y = 1} - delta",
+  "start": "query",
+  "canonical": "p{Y = 1} - delta"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z = 1) >= X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) >= X(Z = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z = 1) > X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) > X(Z = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z = 1) < X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) < X(Z = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1)=X(Z=0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) == X(Z = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1)==1",
+  "start": "constraint",
+  "canonical": "X(Z = 1) == 1"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z = 1) ≥ X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) >= X(Z = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "X(Z = 1) ≤ X(Z = 0)",
+  "start": "constraint",
+  "canonical": "X(Z = 1) <= X(Z = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "Y(X = 1, M = M) >= Y(X = 0, M = M)",
+  "start": "constraint",
+  "canonical": "Y(X = 1, M = M) >= Y(X = 0, M = M)"
+ },
+ {
+  "source": "extra",
+  "text": "Y(M(X = 1), X = 1) >= Y(M(X = 0), X = 0)",
+  "start": "constraint",
+  "canonical": "Y(M(X = 1), X = 1) >= Y(M(X = 0), X = 0)"
+ },
+ {
+  "source": "extra",
+  "text": "p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta",
+  "start": "constraint",
+  "canonical": "p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta"
+ },
+ {
+  "source": "extra",
+  "text": "p{X(Z=1)=0;X(Z=0)=1}≤1/10",
+  "start": "constraint",
+  "canonical": "p{X(Z = 1) = 0; X(Z = 0) = 1} <= 1/10"
+ },
+ {
+  "source": "extra",
+  "text": "ATE(X -> Y) >= 0",
+  "start": "constraint",
+  "canonical": "ATE(X -> Y) >= 0"
+ },
+ {
+  "source": "extra",
+  "text": "-ATE(X -> Y) <= 1/2*delta + eps - 0.1",
+  "start": "constraint",
+  "canonical": "-ATE(X -> Y) <= 1/2*delta + eps - 1/10"
+ },
+ {
+  "source": "extra",
+  "text": "2*p{Y = 1} = p{Y = 0}",
+  "start": "constraint",
+  "canonical": "2*p{Y = 1} == p{Y = 0}"
+ },
+ {
+  "source": "extra",
+  "text": "p{Y = 1} > delta",
+  "start": "constraint",
+  "canonical": "p{Y = 1} > delta"
+ },
+ {
+  "source": "extra",
+  "text": "",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "   ",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1)}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1) = 1",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1) = 1}}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1) = 1} -",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1) = 1} p{Y = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = -1) = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1.5) = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = M) = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y() = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X == 1) = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y = 1, X = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y_1 = 1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "2*3",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y=1} * p{X=1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "1 / 2 p{Y=1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "1. p{Y=1}",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "Y(X=1)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "ATE(X - > Y)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "ATE(X -> Y; foo = 1)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "CDE(X -> Y via M)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> Y | M = 0)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> via M)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> Y via)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "NDE(X -> YviaM)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1) != X(Z=0)",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1) >= ",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1) >= Y",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1) >= X(Z=0) >= 1",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "X(Z=1) - X(Z=0) >= 0",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y = 1} >= 0 + ",
+  "start": "reject",
+  "canonical": null
+ },
+ {
+  "source": "extra",
+  "text": "p{Y(X = 1) = 1} − p{Y(X = 0) = 1}",
+  "start": "reject",
+  "canonical": null
+ }
+]

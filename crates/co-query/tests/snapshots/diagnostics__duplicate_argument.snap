@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(M(X = 1, X = 1)) = 1}\")"
+---
+query: "p{Y(M(X = 1, X = 1)) = 1}"
+---- rendered
+warning[W106]: duplicate argument `X = 1` in `M(...)` is merged
+  | p{Y(M(X = 1, X = 1)) = 1}
+  |              ^^^^^
+  = help: remove the duplicate
+---- json
+[
+  {
+    "code": "W106",
+    "severity": "warning",
+    "message": "duplicate argument `X = 1` in `M(...)` is merged",
+    "span": {
+      "start": 13,
+      "end": 18
+    },
+    "suggestion": {
+      "message": "remove the duplicate",
+      "edit": {
+        "span": {
+          "start": 11,
+          "end": 18
+        },
+        "text": ""
+      }
+    }
+  }
+]
