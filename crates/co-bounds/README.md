@@ -43,6 +43,10 @@ println!("{}", solved.result.to_json_pretty());                        // bound-
   coefficient and bound 0, without checking the other coefficients (`R/causal-model.R:240`). It therefore hides genuine
   testable implications of monotonicity, e.g. `p[X=1,Y=0|Z=0] ≤ p[X=1,Y=0|Z=1]` in `iv_monotone`. co-bounds lists them
   (3 rows in `iv_monotone`, 1 in `med_cde_mono` and `med_nde_mono`). The full facet sets agree with 1.x on every case.
+* **D4 (path completion, `spec/query-language.md` §5.7).** Queries are completed by Rule P (co-lp). 1.1.0 rejects
+  `p{Y(X = 1) = 1}` in `iv_med_implicit` and `med_xleft_implicit`, and silently mis-completes
+  `interventional_direct` (its upper bound is invalid; `spec/reports/path-completion.md` §6). co-bounds returns the
+  1.1.0 bounds of the explicitly nested query in all three cases; the corpus harness compares them with that reference.
 * **Terms are printed in canonical form.** They read like the 1.x terms when cddlib's representative is the canonical
   one (e.g. Balke–Pearl) and differ only by identities of the domain otherwise; values on the model are identical.
 * **Constraint rows.** 1.x supports only response-type constraints (its `iqR`/`iqb` are never set). Constant
@@ -53,7 +57,8 @@ println!("{}", solved.result.to_json_pretty());                        // bound-
 
 Model (`M…`), query (`Q…`, `W…`) and construction (`L…`) codes come from co-model, co-query and co-lp. co-bounds adds
 `B301` (backend failure), `B302` (a dual polyhedron without vertices), `B303` (no query), `B304` (canonical model not
-buildable) and `B305` (contradictory constraints), and reports `Q121` for parameterised probability constraints.
+buildable), `B305` (contradictory constraints) and `B306` (an invalid hidden variable, `co_bounds::hidden`), and
+reports `Q121` for parameterised probability constraints.
 
 ## Licensing
 
@@ -62,8 +67,10 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
 
 ## Tests
 
-* `cargo test -p co-bounds --test corpus`: corpus parity (36/36 runnable cases; report in
-  `spec/reports/co-bounds-corpus.md`, regenerated with `CO_BOUNDS_UPDATE_REPORT=1 … --release`).
+* `cargo test -p co-bounds --test corpus`: corpus parity (38/38 cases: 36 from corpus `.cobound` files, 2 with hidden
+  latent variables from fixtures in `tests/data`; report in `spec/reports/co-bounds-corpus.md`, regenerated with
+  `CO_BOUNDS_UPDATE_REPORT=1 … --release`). `tests/data/interventional_direct_explicit.expected.json` is 1.x reference
+  data written by `Rscript corpus/tools/extract_fixtures.R`.
 * `tests/solve.rs`: tightness against the exact primal LP with `≤`, `≥` and `=` constraint rows, validity for random
   response-type distributions, `Q121`/`B305`, merged vs unmerged, serde round trip and the normative checks,
   evaluation from counts/JSON/CSV, the intermediates dump.

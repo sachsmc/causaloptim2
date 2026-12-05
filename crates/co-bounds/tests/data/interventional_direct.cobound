@@ -2,7 +2,7 @@
   "schema_version": "1.0.0",
   "metadata": {
     "title": "Interventional direct effect with latent copies Am = A, Ay = A",
-    "description": "Corpus case 'interventional_direct' (tests/testthat/test-check-linearity.R:39). Am and Ay are latent copies of A (1.x keeps only the identity response function of each). corpus/cases has no .cobound because .cobound v1 declares observed variables only. Here Am and Ay are declared, restricted to the identity, and hidden by the co-bounds harness (extensions.x-hidden, co_bounds::SolveOptions::hidden; provisional until card X1 adds observation regimes)."
+    "description": "Corpus case 'interventional_direct' (tests/testthat/test-check-linearity.R:39). Am and Ay are latent copies of A (1.x keeps only the identity response function of each). corpus/cases has no .cobound because .cobound v1 declares observed variables only. Here Am and Ay are declared, restricted to the identity, and hidden by the co-bounds harness (extensions.x-hidden, co_bounds::SolveOptions::hidden; provisional until card X1 adds observation regimes). 1.1.0 mis-completes this implicit query silently (deviation D4, spec/query-language.md §5.7: M is left at its natural value), so the harness compares it with 1.x on the explicit nesting (interventional_direct_explicit.*) and checks only the lower bound against the corpus data of the implicit query."
   },
   "variables": [
     {"name": "A", "levels": 2},

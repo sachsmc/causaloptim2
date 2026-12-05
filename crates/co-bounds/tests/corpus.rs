@@ -10,6 +10,11 @@
 //! * the two **path-completion** cases (`iv_med_implicit`, `med_xleft_implicit`) succeed and
 //!   equal their explicitly nested equivalents (the explicit case's 1.x data, and the
 //!   explicit case solved by co-bounds);
+//! * `interventional_direct`, which 1.1.0 accepts but completes wrongly (deviation D4,
+//!   `spec/query-language.md` §5.7), is compared in the same way with its explicit nesting
+//!   (1.x data in `tests/data/interventional_direct_explicit.expected.json`, written by
+//!   `corpus/tools/extract_fixtures.R`); against the corpus data of the implicit query only
+//!   the lower bound (terms and 20 points) must agree, since the 1.x upper bound is invalid;
 //! * the other **expected errors** still fail, with a structured diagnostic;
 //! * cases without a `.cobound` (not expressible in `.cobound` v1) are reported, not run.
 //!
@@ -99,13 +104,75 @@ fn q(v: &Value) -> Q {
     num::parse_canonical(v.as_str().expect("rational string")).expect("canonical rational")
 }
 
-/// The nested equivalent of a path-completion case.
-fn explicit_of(id: &str) -> Option<&'static str> {
+/// The nested equivalent of a query that 1.1.0 completes wrongly: the two path-completion cases
+/// (1.x rejects them) and `interventional_direct` (1.x accepts it and silently leaves M natural,
+/// deviation D4). Returns the reference id and whether it is a fixture-only reference
+/// (`tests/data/<id>.{cobound,expected.json}`, written by `corpus/tools/extract_fixtures.R`).
+fn explicit_of(id: &str) -> Option<(&'static str, bool)> {
     match id {
-        "iv_med_implicit" => Some("iv_med_explicit"),
-        "med_xleft_implicit" => Some("med_xleft_explicit"),
+        "iv_med_implicit" => Some(("iv_med_explicit", false)),
+        "med_xleft_implicit" => Some(("med_xleft_explicit", false)),
+        "interventional_direct" => Some(("interventional_direct_explicit", true)),
         _ => None,
     }
+}
+
+/// A fixture-only reference case (1.x data and model in `tests/data`).
+fn load_fixture_reference(id: &str) -> Case {
+    let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let expected: Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.join(format!("{id}.expected.json"))).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(expected["case"].as_str(), Some(id));
+    let model =
+        Model::from_path(dir.join(format!("{id}.cobound"))).unwrap_or_else(|e| panic!("{id}: {e}"));
+    let hidden = model
+        .document()
+        .extensions
+        .as_ref()
+        .and_then(|x| x.get("x-hidden"))
+        .and_then(Value::as_array)
+        .map(|a| a.iter().map(|s| s.as_str().unwrap().to_string()).collect())
+        .unwrap_or_default();
+    Case {
+        id: id.to_string(),
+        status: expected["status"].as_str().unwrap().to_string(),
+        expected,
+        model: Some(model),
+        hidden,
+        fixture: true,
+    }
+}
+
+/// Exact agreement of one side of our bound with 1.x data at its sample points:
+/// (points equal, points).
+fn side_points(s: &Solved, exp: &Value, side: &str) -> (usize, usize) {
+    let params: Vec<String> = exp["parameters"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["symbol"].as_str().unwrap().to_string())
+        .collect();
+    let b = if side == "lower" {
+        &s.result.lower
+    } else {
+        &s.result.upper
+    };
+    let pts = exp["sample_points"].as_array().unwrap();
+    let ok = pts
+        .iter()
+        .filter(|pt| {
+            let p: BTreeMap<String, Q> = params
+                .iter()
+                .cloned()
+                .zip(pt["p"].as_array().unwrap().iter().map(q))
+                .collect();
+            b.eval(&|s: &str| p.get(s).cloned())
+                .is_ok_and(|v| v.value == q(&pt[side]))
+        })
+        .count();
+    (ok, pts.len())
 }
 
 /// Canonical dense terms of 1.x bound terms (`{constant, coefficients}`), sorted.
@@ -506,6 +573,54 @@ fn corpus_parity() {
         let mut out = Outcome::default();
         let kind;
         match (c.status.as_str(), explicit_of(&c.id)) {
+            ("ok", Some((ex, true))) => {
+                // 1.1.0 accepts the implicit query but completes it wrongly (D4): compare with 1.x
+                // on the explicit nesting, and with the explicit nesting solved by co-bounds. The
+                // corpus data of the implicit query are kept: the lower bound must still equal
+                // them exactly (1.x's wrong objective gives the right lower bound here); the
+                // upper bound is reported, not compared (the 1.x upper bound is invalid).
+                kind =
+                    "ok in 1.x but silently mis-completed (D4): compared with the explicit nesting";
+                match &res {
+                    Ok(s) => {
+                        let exc = load_fixture_reference(ex);
+                        compare(s, &exc.expected, &mut out);
+                        let eopts = SolveOptions {
+                            hidden: exc.hidden.clone(),
+                            ..SolveOptions::default()
+                        };
+                        let se = solve(exc.model.as_ref().unwrap(), &eopts, &CddBackend).unwrap();
+                        if !s.result.same_bounds(&se.result) {
+                            out.problems
+                                .push(format!("bounds differ from {ex} solved by co-bounds"));
+                        }
+                        if s.result.observable_constraints != se.result.observable_constraints {
+                            out.problems
+                                .push(format!("observable constraints differ from {ex}"));
+                        }
+                        let (lo_ok, n) = side_points(s, &c.expected, "lower");
+                        let (up_ok, _) = side_points(s, &c.expected, "upper");
+                        if lo_ok != n {
+                            out.problems.push(format!(
+                                "lower bound differs from the 1.x data of the implicit query at {} of {n} points",
+                                n - lo_ok
+                            ));
+                        }
+                        match expected_terms(&s.domain, &c.expected["bounds"]["lower"]["terms"]) {
+                            Ok(e) if as_set(&e) == as_set(&ours(&s.domain, &s.result.lower)) => {}
+                            _ => out.problems.push(
+                                "lower terms differ from the 1.x data of the implicit query".into(),
+                            ),
+                        }
+                        out.terms.push_str(&format!(
+                            " (= `{ex}`; vs 1.x implicit data: lower terms equal, lower {lo_ok}/{n}, upper {up_ok}/{n} points)"
+                        ));
+                    }
+                    Err(e) => out.problems.push(format!("solve failed: {e}")),
+                }
+                out.terms
+                    .push_str(&format!(" (hidden: {})", c.hidden.join(", ")));
+            }
             ("ok", _) => {
                 kind = if c.fixture {
                     "ok; hidden variables (fixture)"
@@ -521,7 +636,7 @@ fn corpus_parity() {
                         .push_str(&format!(" (hidden: {})", c.hidden.join(", ")));
                 }
             }
-            ("expected_error", Some(ex)) => {
+            ("expected_error", Some((ex, _))) => {
                 kind = "path completion: must succeed";
                 match &res {
                     Ok(s) => {
@@ -606,9 +721,14 @@ which `.cobound` v1 cannot declare, so the corpus has no `.cobound` for them. Th
 (`co_bounds::hidden`: a hidden outcome-side variable is marginalised out of `P`; a hidden conditioning-side variable\n\
 must be a deterministic function of the other conditioning variables, and the strata where it disagrees are dropped).\n\
 This is provisional until card X1 adds observation regimes to `.cobound`.\n\n\
+`interventional_direct` is accepted by 1.1.0 but silently mis-completed (deviation D4, `spec/query-language.md` §5.7,\n\
+`spec/reports/path-completion.md` §6; the 1.x upper bound is invalid). Like the two path-completion cases, it is compared\n\
+with 1.1.0 on its explicit nesting (`crates/co-bounds/tests/data/interventional_direct_explicit.expected.json`, from\n\
+`corpus/tools/extract_fixtures.R`; same model and sample points) and with the explicit nesting solved by co-bounds; against\n\
+the corpus data of the implicit query only the lower bound (terms and points) must agree.\n\n\
 * **Terms**: lower / upper term counts of co-bounds, and whether the term sets equal the 1.x terms after canonical\n\
   normalization (both reduced modulo the identities of the observable domain; `co_bounds::Domain`). For the two\n\
-  path-completion cases the reference is the explicitly nested case (1.x data and the co-bounds solve).\n\
+  path-completion cases and `interventional_direct` the reference is the explicitly nested case (1.x data and the co-bounds solve).\n\
 * **Points**: exact equality of the lower and upper bound with the stored rcdd rational values at the 20 sample points\n\
   and the named extra points, and equality of the active term sets (as canonical terms).\n\
 * **Observable constraints**: every facet of the observable polytope (canonical, standard ones included) and the affine\n\
