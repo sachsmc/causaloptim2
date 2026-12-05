@@ -274,7 +274,7 @@ fn iv_ate_matrices() {
     assert!(c.full.p.columns.iter().all(|col| col.len() == 2));
     // Λ: p{Z = z}; P* = Λ P
     let lam = c.full.p.lambda().unwrap();
-    assert_eq!(lam[0].symbol, "p_Z_0");
+    assert_eq!(lam[0].unwrap().symbol, "p_Z_0");
     assert_eq!(c.full.p.rows[0].symbol, "p_X_0_Y_0__Z_0");
     assert_eq!(c.full.p.rows[0].display, "p[X=0,Y=0|Z=0]");
     let alpha = &c.full.objective.as_ref().unwrap().alpha;

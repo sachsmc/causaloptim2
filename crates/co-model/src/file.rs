@@ -1,4 +1,4 @@
-//! Raw `.cobound` document types (spec/cobound.schema.json, schema version 1.0.0).
+//! Raw `.cobound` document types (spec/cobound.schema.json, schema version 1.1.0).
 //!
 //! These mirror the JSON exactly and are what serde reads and writes. Unknown fields are
 //! rejected except inside `metadata`, `layout` and `extensions`, which are preserved verbatim.

@@ -31,10 +31,21 @@ $\alpha_j^\top q = e_j$ for experimental probabilities $e_j$).
     * $K$ acts on the conditional distribution $p(w_R \mid w_L)$.
     * Tables pooled across left-side strata are covered only when the left-side marginal is known, and tightness then does not
       reproduce that marginal.
-    * Selection $S = 1$ (outcome-dependent sampling) is **not** covered by the theorems.
+    * Selection $S = 1$ (outcome-dependent sampling) is **not** covered as such, when the data are known only conditionally on
+      $S = 1$. The engine implements the causaloptim 1.x assumption, under which the selected cells are known population
+      probabilities $p(w_R, S = 1 \mid w_L)$. That is a missing-cells map, which the theorems do cover.
     * Experimental queries must satisfy `OnlyR`.
-* **Engine.** `set_observation(regime = ...)` (cards X1; `spec/api.md` §1), which makes the regime a declared and checked part of the
-  model; today's code handles some of these cases ad hoc.
+* **Engine (card X1).** The `.cobound` field `observation`, schema 1.1 (`spec/observation-regimes.md`). The regimes are
+  `joint`, `selection`, `marginal` (Ramsahai's bivariate tables, latent variables left out of every table) and `missing_cells`,
+  each with optional experimental `arms`, plus `experimental` (arms only).
+    * `co-lp` builds $M$: the rows of the observed tables, then the rows $\alpha_j$ of the arm cells, named
+      `p[Y=1|do(X=1)]`.
+    * Tables that would pool conditioning strata move the pooled variable to the outcome side (`L207`), or are rejected when
+      the sides are fixed (`L209`).
+    * `co-bounds` reports the sharpness reason `regime_linear_map` with `Bound.proposition4Obs_tight` or
+      `Bound.proposition4Fused_tight`.
+    * Corpus cases: `ods_case_control` and `ods_iv` (1.x parity), `iv_bivariate`, `iv_experimental_arm`, `iv_missing_cell`,
+      `iv_missing_x1_z1`. Validity and tightness are tested on 200 random instances per regime.
 
 ### A3: symbolic sensitivity parameters
 

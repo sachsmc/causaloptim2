@@ -43,8 +43,14 @@ pub mod codes {
     pub const BAD_OBSERVATION: &str = "M060";
     /// The observation regime is not implemented by this engine.
     pub const UNSUPPORTED_REGIME: &str = "M061";
-    /// A selection-condition variable is undeclared or its level is out of range.
-    pub const BAD_SELECTION_CONDITION: &str = "M062";
+    /// The observation regime names an undeclared variable or an out-of-range level (selection
+    /// condition, table, missing cell or experimental arm).
+    pub const BAD_OBSERVATION_REFERENCE: &str = "M062";
+    /// Former name of [`BAD_OBSERVATION_REFERENCE`] (schema 1.0: selection conditions only).
+    pub const BAD_SELECTION_CONDITION: &str = BAD_OBSERVATION_REFERENCE;
+    /// The observation regime uses a feature of `.cobound` 1.1 (the regimes `marginal`,
+    /// `missing_cells`, `experimental` or the `arms` field) in a file declaring 1.0.
+    pub const OBSERVATION_NEEDS_1_1: &str = "M063";
     /// Parameter name problems: duplicate, invalid, or clashing with a variable.
     pub const BAD_PARAMETER_NAME: &str = "M070";
     /// A parameter value is not a reduced rational (or is too large to check).

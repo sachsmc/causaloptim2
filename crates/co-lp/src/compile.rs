@@ -2,7 +2,7 @@
 //! sides (relaxing them when `OnlyR` fails and the sides are automatic), enumerate and prune
 //! the response types, decide `OnlyR`, and build `P`, α, `B`/`d` and the merged columns.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use co_model::{Model, ModelUsed, SideAssignment, SideOrigin, VarSet};
 use co_query::{
@@ -14,8 +14,8 @@ use crate::diag::{codes, CompileError, Diagnostic, Severity};
 use crate::eval::ProbProgram;
 use crate::graph::{vocabulary, Dag};
 use crate::matrices::{
-    build_p, combine, indicator, Affine, ConstraintRow, Objective, ObjectiveTerm, Observable,
-    RowRel,
+    build_p, combine, configs, indicator, pooled_left_variables, Affine, ConstraintRow, Objective,
+    ObjectiveTerm, Observable, RowRel,
 };
 use crate::merge::{ColumnMerge, LinearProblem};
 use crate::onlyr::{check_only_r, OnlyRCheck};
@@ -263,6 +263,72 @@ fn type_name(dag: &Dag, funcs: &[VarFunctions], types: &RightTypes, t: usize) ->
         .join(" ")
 }
 
+/// One cell `p{O(V = v) = o}` of an experimental arm.
+struct ArmCell {
+    /// Index of the arm in [`co_model::Observation::arms`].
+    arm: usize,
+    /// The observed levels `o`, by name.
+    event: BTreeMap<String, u32>,
+    /// The intervention `V = v`, by name.
+    intervention: BTreeMap<String, u32>,
+    /// The cell as a resolved probability.
+    query: ResolvedQuery,
+}
+
+/// The cells of every experimental arm, parsed as probabilities `p{O1(V = v) = o1; …}` (path
+/// completion and `OnlyR` then apply as to the query).
+fn arm_cells(
+    model: &Model,
+    dag: &Dag,
+    vocab: &Vocabulary,
+    diags: &mut Vec<Diagnostic>,
+) -> Vec<ArmCell> {
+    let mut out = Vec::new();
+    for (a, arm) in model.observation().arms.iter().enumerate() {
+        let path = format!("/observation/arms/{a}");
+        let obs: Vec<usize> = arm.observe.iter().copied().collect();
+        let (n, _) = configs(&obs, dag);
+        let args = arm
+            .intervention
+            .iter()
+            .map(|(&v, &l)| format!("{} = {l}", dag.names[v]))
+            .collect::<Vec<_>>()
+            .join(", ");
+        let intervention: BTreeMap<String, u32> = arm
+            .intervention
+            .iter()
+            .map(|(&v, &l)| (dag.names[v].clone(), l))
+            .collect();
+        for c in 0..n {
+            let mut x = c;
+            let mut event = BTreeMap::new();
+            let mut parts = Vec::with_capacity(obs.len());
+            for &v in &obs {
+                let lv = (x % dag.levels[v] as usize) as u32;
+                x /= dag.levels[v] as usize;
+                event.insert(dag.names[v].clone(), lv);
+                parts.push(format!("{}({args}) = {lv}", dag.names[v]));
+            }
+            let src = format!("p{{{}}}", parts.join("; "));
+            let an = co_query::analyze_query(&src, Some(vocab));
+            diags.extend(
+                an.diagnostics
+                    .into_iter()
+                    .map(|d| Diagnostic::from_query(d, &path)),
+            );
+            if let Some(query) = an.resolved {
+                out.push(ArmCell {
+                    arm: a,
+                    event,
+                    intervention: intervention.clone(),
+                    query,
+                });
+            }
+        }
+    }
+    out
+}
+
 /// Build the linear program of a model.
 pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, CompileError> {
     let dag = Dag::from_model(model);
@@ -295,6 +361,12 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
             constraints.push((i, c));
         }
     }
+    if diags.iter().any(Diagnostic::is_error) {
+        return Err(fail(diags));
+    }
+
+    // ---- 1b. experimental arms: one probability per cell `p{O(V = v) = o}` ---------------
+    let arm_cells = arm_cells(model, &dag, &vocab, &mut diags);
     if diags.iter().any(Diagnostic::is_error) {
         return Err(fail(diags));
     }
@@ -334,6 +406,17 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
             let path = format!("/constraints/{i}");
             visit_form(lhs, &path, &mut w107);
             visit_form(rhs, &path, &mut w107);
+        }
+    }
+    // one cell per arm suffices: every cell of an arm has the same arguments
+    let mut seen_arm = BTreeSet::new();
+    for c in &arm_cells {
+        if seen_arm.insert(c.arm) {
+            visit_form(
+                &c.query.form,
+                &format!("/observation/arms/{}", c.arm),
+                &mut w107,
+            );
         }
     }
     diags.extend(w107);
@@ -385,6 +468,16 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
                 rt_constraints.push(RtConstraint::compile(&dag, *i, lhs, *rel, rhs));
             }
         }
+    }
+    let n_before_arms = items.len();
+    for (k, c) in arm_cells.iter().enumerate() {
+        let prob = &c.query.form.terms[0].prob;
+        items.push(ProbItem {
+            path: format!("/observation/arms/{}", c.arm),
+            term: k,
+            prob,
+            program: ProbProgram::compile(&dag, prob),
+        });
     }
 
     // ---- 3. per-variable response functions (side-independent pruning) ---------------
@@ -452,6 +545,9 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
     for (_, lhs, _, rhs) in &prob_constraints {
         form_outcomes(lhs, &mut outcomes);
         form_outcomes(rhs, &mut outcomes);
+    }
+    for c in &arm_cells {
+        form_outcomes(&c.query.form, &mut outcomes);
     }
     if outcomes.is_empty() {
         outcomes = model.role_outcomes();
@@ -540,6 +636,51 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
             ).with_nodes(names(&dag, extra.iter().copied())));
             sa = new;
             continue;
+        }
+
+        // observed tables must not pool conditioning strata (proposal A2; Lean L1 scope)
+        let left_now: Vec<usize> = (0..dag.n()).filter(|&v| !is_right[v]).collect();
+        let mut pooled = VarSet::new();
+        for t in &model.observation().tables {
+            pooled.extend(pooled_left_variables(t, &left_now, &funcs));
+        }
+        if !pooled.is_empty() {
+            let pn = names(&dag, pooled.iter().copied());
+            if relaxable {
+                let new = sa.enlarge_right(model, &pooled);
+                diags.push(Diagnostic::new(
+                    codes::RIGHT_SIDE_ENLARGED,
+                    Severity::Info,
+                    format!(
+                        "An observed table omits the conditioning-side variable{} {}, which {} not a deterministic function of the other conditioning-side variables, so its cells would pool strata; the outcome side was enlarged to include {} (a valid relaxation).",
+                        if pn.len() == 1 { "" } else { "s" },
+                        join_names(&pn),
+                        if pn.len() == 1 { "is" } else { "are" },
+                        join_names(&names(&dag, new.right.difference(&sa.right).copied()))
+                    ),
+                ).at("/observation").with_nodes(pn));
+                sa = new;
+                continue;
+            }
+            diags.push(
+                Diagnostic::error(
+                    codes::TABLE_POOLS_STRATA,
+                    format!(
+                        "An observed table omits the conditioning-side variable{} {}, so each of its cells pools several conditioning strata with weights p{{W_L}} that are data, not a linear function of p(W_R | W_L); this is not supported (Lean L1 covers maps within a stratum only).",
+                        if pn.len() == 1 { "" } else { "s" },
+                        join_names(&pn)
+                    ),
+                )
+                .at("/observation")
+                .with_nodes(pn.clone())
+                .with_fix(format!(
+                    "Add {} to the table, move {} to the outcome side (or remove the sides override), or restrict {} to a deterministic function of the other conditioning-side variables.",
+                    join_names(&pn),
+                    join_names(&pn),
+                    join_names(&pn)
+                )),
+            );
+            return Err(fail(diags));
         }
 
         let rvars: Vec<usize> = sa.right.iter().copied().collect();
@@ -659,7 +800,46 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
     // ---- 5. matrices ------------------------------------------------------------------
     let is_right: Vec<bool> = (0..dag.n()).map(|v| sa.right.contains(&v)).collect();
     let left: Vec<usize> = sa.left.iter().copied().collect();
-    let (p, structural_zeros) = build_p(&dag, &funcs, &types, &left, model.observation());
+    for t in &model.observation().tables {
+        if !t.variables.iter().any(|v| is_right[*v]) {
+            let tn = names(&dag, t.variables.iter().copied());
+            diags.push(
+                Diagnostic::new(
+                    codes::TABLE_WITHOUT_OUTCOMES,
+                    Severity::Info,
+                    format!(
+                        "The observed table of {} has no outcome-side variable; it only describes the conditioning side, carries no information about the bounds and is ignored.",
+                        join_names(&tn)
+                    ),
+                )
+                .at("/observation")
+                .with_nodes(tn),
+            );
+        }
+    }
+    let (mut p, mut structural_zeros) = build_p(&dag, &funcs, &types, &left, model.observation());
+    let indicators: Vec<Vec<bool>> = items
+        .iter()
+        .map(|it| indicator(&it.program, &funcs, &types))
+        .collect();
+    // experimental arms: rows α of their cells, with the intervention in the observable
+    if !arm_cells.is_empty() {
+        let mut new_rows = Vec::with_capacity(arm_cells.len());
+        let mut hits: Vec<Vec<u32>> = vec![Vec::new(); types.n_types];
+        for (k, c) in arm_cells.iter().enumerate() {
+            new_rows.push(Observable::with_intervention(
+                c.event.clone(),
+                BTreeMap::new(),
+                c.intervention.clone(),
+            ));
+            for (j, &b) in indicators[n_before_arms + k].iter().enumerate() {
+                if b {
+                    hits[j].push(k as u32);
+                }
+            }
+        }
+        structural_zeros.extend(p.append_rows(new_rows, hits));
+    }
     if !structural_zeros.is_empty() {
         diags.push(Diagnostic::new(
             codes::STRUCTURAL_ZERO,
@@ -681,10 +861,6 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
             ),
         ));
     }
-    let indicators: Vec<Vec<bool>> = items
-        .iter()
-        .map(|it| indicator(&it.program, &funcs, &types))
-        .collect();
     let n = types.n_types;
     let mut cursor = 0usize;
     let objective = query.as_ref().map(|q| {
@@ -793,6 +969,9 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
         .collect();
     if only_r.iter().any(|c| c.check.holds && !c.check.syntactic) {
         sharpness_reasons.push("only_r_holds".to_string());
+    }
+    if !model.observation().is_joint() {
+        sharpness_reasons.push("regime_linear_map".to_string());
     }
     let side_info: Vec<Diagnostic> = model
         .check_sides(&sa)

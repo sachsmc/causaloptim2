@@ -179,7 +179,6 @@ fn cmd_solve(
         },
         observable_constraints: !no_obs,
         created: None,
-        hidden: co_bounds::hidden::from_extensions(&model),
     };
     let s =
         solve(&model, &opts, &CddBackend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;

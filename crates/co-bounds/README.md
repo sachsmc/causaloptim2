@@ -57,8 +57,10 @@ println!("{}", solved.result.to_json_pretty());                        // bound-
 
 Model (`M…`), query (`Q…`, `W…`) and construction (`L…`) codes come from co-model, co-query and co-lp. co-bounds adds
 `B301` (backend failure), `B302` (a dual polyhedron without vertices), `B303` (no query), `B304` (canonical model not
-buildable), `B305` (contradictory constraints) and `B306` (an invalid hidden variable, `co_bounds::hidden`), and
-reports `Q121` for parameterised probability constraints.
+buildable) and `B305` (contradictory constraints), and reports `Q121` for parameterised probability constraints. (`B306`,
+an invalid hidden variable of the provisional `extensions."x-hidden"`, is gone: card X1 replaced that extension by the
+`.cobound` 1.1 observation regimes, whose diagnostics are `M060`–`M063` and `L209`/`L210`;
+`spec/observation-regimes.md`.)
 
 ## Licensing
 
@@ -67,10 +69,14 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
 
 ## Tests
 
-* `cargo test -p co-bounds --test corpus`: corpus parity (38/38 cases: 36 from corpus `.cobound` files, 2 with hidden
-  latent variables from fixtures in `tests/data`; report in `spec/reports/co-bounds-corpus.md`, regenerated with
-  `CO_BOUNDS_UPDATE_REPORT=1 … --release`). `tests/data/interventional_direct_explicit.expected.json` is 1.x reference
-  data written by `Rscript corpus/tools/extract_fixtures.R`.
+* `cargo test -p co-bounds --test corpus`: corpus parity (42/42 cases: 40 from corpus `.cobound` files, including the
+  six observation-regime cases `ods_*` and `iv_bivariate`, `iv_experimental_arm`, `iv_missing_*`; 2 with latent
+  variables from fixtures in `tests/data` that use the `marginal` regime; report in `spec/reports/co-bounds-corpus.md`,
+  regenerated with `CO_BOUNDS_UPDATE_REPORT=1 … --release`). `tests/data/interventional_direct_explicit.expected.json` is
+  1.x reference data written by `Rscript corpus/tools/extract_fixtures.R`.
+* `tests/observation.rs` (card X1): validity and tightness of every observation regime on 200 random instances each
+  (`CO_X1_INSTANCES=<n>`), the semantics of the observation map against the joint model, experimental-arm testable
+  implications, pooled tables (`L207`/`L209`) and `L210`.
 * `tests/solve.rs`: tightness against the exact primal LP with `≤`, `≥` and `=` constraint rows, validity for random
   response-type distributions, `Q121`/`B305`, merged vs unmerged, serde round trip and the normative checks,
   evaluation from counts/JSON/CSV, the intermediates dump.

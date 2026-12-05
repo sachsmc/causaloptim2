@@ -13,7 +13,7 @@ use serde_json::{json, Map, Value};
 
 use crate::ast::{
     Bound, BoundKind, BoundResult, ModelUsed, Observable, ObservableDict, Provenance, Sharpness,
-    SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION,
+    SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION, SCHEMA_VERSION_1_1,
 };
 use crate::backend::{Generators, HMatrix, PolyBackend};
 use crate::dual::{DualProblem, Side};
@@ -38,8 +38,6 @@ pub mod codes {
     /// `B305`: the constraints are contradictory (no response-type distribution satisfies
     /// them).
     pub const INFEASIBLE_CONSTRAINTS: &str = "B305";
-    /// `B306`: an invalid hidden variable ([`crate::hidden`]).
-    pub const INVALID_HIDDEN: &str = crate::hidden::INVALID_HIDDEN;
     /// `Q121`: a probability constraint with symbolic parameters (card X2; the bound-result
     /// schema 1.0 has no parameter coefficients).
     pub const PARAMETERS_UNSUPPORTED: &str = "Q121";
@@ -55,9 +53,6 @@ pub struct SolveOptions {
     /// `provenance.created`, if wanted (RFC 3339 text; omitted by default for reproducible
     /// output).
     pub created: Option<String>,
-    /// Model variables that are not observed (provisional until card X1 adds observation
-    /// regimes to `.cobound`; see [`crate::hidden`]). Recorded in `provenance.options`.
-    pub hidden: Vec<String>,
 }
 
 impl Default for SolveOptions {
@@ -66,7 +61,6 @@ impl Default for SolveOptions {
             compile: CompileOptions::default(),
             observable_constraints: true,
             created: None,
-            hidden: Vec::new(),
         }
     }
 }
@@ -159,11 +153,50 @@ fn theorem(code: &str) -> Option<&'static str> {
     })
 }
 
+/// The sharpness reason of a non-default observation regime (Tier A2): the data are a linear
+/// map `m = K p` (plus experimental rows `α_j q = e_j`), so the feasible set is
+/// `{q ∈ Δ : M q = m}` and Prop. 4 carries over (Lean L1, `CausalOptim/Observation.lean`).
+fn regime_reason(compiled: &Compiled, regime: co_model::Regime) -> SharpnessReason {
+    let p = &compiled.problem().p;
+    let n_arm = p.rows.iter().filter(|o| !o.intervention.is_empty()).count();
+    let n_obs = p.rows.len() - n_arm;
+    let (theorem, what) = if n_arm > 0 {
+        (
+            "CausalOptim.Bound.proposition4Fused_tight",
+            format!(
+                "{n_obs} observational and {n_arm} experimental observables: the observational data are a linear map of p(W_R | W_L) and each experimental cell p{{O(V = v) = o}} is an equality row α_j q = e_j of an OnlyR event (data fusion)"
+            ),
+        )
+    } else {
+        (
+            "CausalOptim.Bound.proposition4Obs_tight",
+            format!(
+                "{n_obs} observables, each a sum of cells of p(W_R | W_L) within one conditioning stratum (a linear observation map m = K p)"
+            ),
+        )
+    };
+    // Selection is covered only through the 1.x assumption that makes it a missing-cells map;
+    // L1 does not cover data known only conditionally on the selection (comment on card X1).
+    let selection = if regime == co_model::Regime::Selection {
+        " Selection follows the causaloptim 1.x assumption: the selected cells p{W_R = w_R, S = s | W_L = w_L} are known as population probabilities, so the regime is the joint table with the unselected cells missing; data known only conditionally on the selection (P(. | S = s) with P(S = s) unknown) are not covered."
+    } else {
+        ""
+    };
+    SharpnessReason {
+        code: "regime_linear_map".into(),
+        message: format!(
+            "Observation regime with {what}. The bounds are the extremes of the query over {{q in the simplex : M q = m}}, valid and attained for every compatible m (Prop. 4 for linear observation maps).{selection}"
+        ),
+        theorem: Some(theorem.to_string()),
+        details: None,
+    }
+}
+
 fn join(v: &[String]) -> String {
     v.join(", ")
 }
 
-fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed) -> Sharpness {
+fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed, regime: co_model::Regime) -> Sharpness {
     let mut reasons = Vec::new();
     let added = |side: co_model::Side| -> Vec<String> {
         mu.latent_sets_added
@@ -181,7 +214,7 @@ fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed) -> Sharpness {
         .sharpness_reasons
         .iter()
         .map(String::as_str)
-        .filter(|c| *c != "only_r_holds")
+        .filter(|c| *c != "only_r_holds" && *c != "regime_linear_map")
         .collect();
     codes.dedup();
     for code in codes {
@@ -218,6 +251,13 @@ fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed) -> Sharpness {
             theorem: theorem("only_r_holds").map(str::to_string),
             details: None,
         });
+    }
+    if compiled
+        .sharpness_reasons
+        .iter()
+        .any(|c| c == "regime_linear_map")
+    {
+        reasons.push(regime_reason(compiled, regime));
     }
     let label = if compiled
         .sharpness_reasons
@@ -344,11 +384,9 @@ pub fn solve(
     let t0 = Instant::now();
     let hash = model_hash(model.document())
         .map_err(|e| SolveError::one(codes::HASH_FAILED, e.to_string()))?;
-    let mut compiled = co_lp::compile(model, &opts.compile).map_err(|e| SolveError {
+    let compiled = co_lp::compile(model, &opts.compile).map_err(|e| SolveError {
         diagnostics: e.diagnostics,
     })?;
-    crate::hidden::hide(&mut compiled, &opts.hidden, opts.compile.merge_columns)
-        .map_err(|diagnostics| SolveError { diagnostics })?;
     let t_compile = t0.elapsed();
     let Some(query) = model.query() else {
         return Err(SolveError::one(
@@ -387,7 +425,7 @@ pub fn solve(
 
     let symbols: Vec<String> = problem.p.rows.iter().map(|o| o.symbol.clone()).collect();
     let domain0 = Domain::from_columns(symbols, &problem.p.columns);
-    let givens: Vec<_> = problem.p.rows.iter().map(|o| o.given.clone()).collect();
+    let givens: Vec<String> = problem.p.rows.iter().map(|o| o.stratum_key()).collect();
     let has_rows = !problem.constraint_rows.is_empty();
     let backend_err = |what: &str, e: crate::backend::BackendError| {
         SolveError::one(
@@ -447,6 +485,7 @@ pub fn solve(
                     Observable {
                         event: o.event.clone(),
                         given: o.given.clone(),
+                        intervention: o.intervention.clone(),
                         display: Some(o.display.clone()),
                     },
                 )
@@ -462,12 +501,14 @@ pub fn solve(
     options.insert("relax_sides".into(), json!(opts.compile.relax_sides));
     options.insert("prune".into(), json!(false));
     options.insert("hyperarc".into(), json!(false));
-    if !opts.hidden.is_empty() {
-        options.insert("hidden".into(), json!(opts.hidden));
-    }
     let result = BoundResult {
         schema: None,
-        schema_version: SCHEMA_VERSION.to_string(),
+        schema_version: if problem.p.rows.iter().any(|o| !o.intervention.is_empty()) {
+            SCHEMA_VERSION_1_1
+        } else {
+            SCHEMA_VERSION
+        }
+        .to_string(),
         query: query.to_string(),
         query_expanded: compiled.query_expanded.clone(),
         constraints: model.constraints().to_vec(),
@@ -478,7 +519,7 @@ pub fn solve(
             .map(|o| o.listed(&domain))
             .unwrap_or_default(),
         observables,
-        sharpness: sharpness(&compiled, &compiled.model_used),
+        sharpness: sharpness(&compiled, &compiled.model_used, model.observation().regime),
         model_used: Some(model_used),
         certificates: None,
         provenance: Provenance {

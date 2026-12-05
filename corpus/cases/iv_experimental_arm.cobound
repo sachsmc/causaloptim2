@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.1.0",
+  "metadata": {
+    "title": "Balke-Pearl IV plus one experimental arm do(X = 1) observing Y (data fusion)",
+    "description": "Corpus case 'iv_experimental_arm' (card X1, observation regime 'joint'), written by corpus/tools/extract_x1.R. Reference data: the causaloptim 1.1.0 engine on the observation map (see the expected.json `reference`).",
+    "citation": "card X1",
+    "corpus": {
+      "case": "iv_experimental_arm",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["X", "Y"]},
+  "observation": {
+    "regime": "joint",
+    "arms": [
+      {"do": {"X": 1}, "observe": ["Y"]}
+    ],
+    "description": "Observational P(X, Y | Z) and the arm P(Y(X = 1) = y); the arm adds the observable constraints linking the two."
+  },
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}
