@@ -11,6 +11,9 @@ fn crate_name_matches_package() {
 
 // ---- helpers ------------------------------------------------------------------------------
 
+/// A small DAG written as `(variable, parents)` pairs.
+type GraphSpec = &'static [(&'static str, &'static [&'static str])];
+
 /// A binary DAG from `(name, parents)` pairs, in the given (declaration) order.
 fn dag(spec: &[(&str, &[&str])]) -> Dag {
     let names: Vec<String> = spec.iter().map(|(n, _)| n.to_string()).collect();
@@ -44,7 +47,9 @@ fn show_term(d: &Dag, t: &RTerm) -> String {
 }
 
 fn all_funcs(d: &Dag) -> Vec<VarFunctions> {
-    (0..d.n()).map(|v| VarFunctions::all(d, v).unwrap()).collect()
+    (0..d.n())
+        .map(|v| VarFunctions::all(d, v).unwrap())
+        .collect()
 }
 
 /// Every full assignment of response functions (small graphs only).
@@ -87,20 +92,24 @@ fn heval(
         .map(|&p| heval(a, d, funcs, assign, p, &p2))
         .collect();
     let vf = &funcs[node];
-    let k: usize = vals.iter().zip(&vf.strides).map(|(&v, &s)| v as usize * s).sum();
+    let k: usize = vals
+        .iter()
+        .zip(&vf.strides)
+        .map(|(&v, &s)| v as usize * s)
+        .sum();
     vf.output(assign[node] as usize, k)
 }
 
-const IV_MED: &[(&str, &[&str])] = &[("Z", &[]), ("X", &["Z"]), ("M", &["X"]), ("Y", &["M", "X"])];
-const MED: &[(&str, &[&str])] = &[("X", &[]), ("M", &["X"]), ("Y", &["M", "X"])];
-const IV: &[(&str, &[&str])] = &[("Z", &[]), ("X", &["Z"]), ("Y", &["X"])];
-const CHAIN: &[(&str, &[&str])] = &[
+const IV_MED: GraphSpec = &[("Z", &[]), ("X", &["Z"]), ("M", &["X"]), ("Y", &["M", "X"])];
+const MED: GraphSpec = &[("X", &[]), ("M", &["X"]), ("Y", &["M", "X"])];
+const IV: GraphSpec = &[("Z", &[]), ("X", &["Z"]), ("Y", &["X"])];
+const CHAIN: GraphSpec = &[
     ("X", &[]),
     ("M1", &["X"]),
     ("M2", &["M1", "X"]),
     ("Y", &["M2", "X"]),
 ];
-const FIG2: &[(&str, &[&str])] = &[("W1", &[]), ("W2", &["W1"]), ("W3", &["W1", "W2"])];
+const FIG2: GraphSpec = &[("W1", &[]), ("W2", &["W1"]), ("W3", &["W1", "W2"])];
 
 // ---- response functions -------------------------------------------------------------------
 
@@ -153,13 +162,17 @@ fn monotone_edges_remove_decreasing_functions() {
 #[test]
 fn pnf_matches_the_spec_table() {
     // spec/query-language.md §5.3 (from spec/tools/complete.py)
-    let cases: &[(&[(&str, &[&str])], &str, &str)] = &[
+    let cases: &[(GraphSpec, &str, &str)] = &[
         (IV, "Y(Z = 1)", "Y(X(Z = 1))"),
         (MED, "Y(X = 1)", "Y(M(X = 1), X = 1)"),
         (MED, "Y(M(X = 0), X = 1)", "Y(M(X = 0), X = 1)"),
         (MED, "Y(M(X = 0))", "Y(M(X = 0))"),
         (CHAIN, "Y(X = 1)", "Y(M2(M1(X = 1), X = 1), X = 1)"),
-        (CHAIN, "Y(M2(X = 0), X = 1)", "Y(M2(M1(X = 0), X = 0), X = 1)"),
+        (
+            CHAIN,
+            "Y(M2(X = 0), X = 1)",
+            "Y(M2(M1(X = 0), X = 0), X = 1)",
+        ),
         (FIG2, "W3(W2(W1 = 0), W1 = 1)", "W3(W1 = 1, W2(W1 = 0))"),
         (IV_MED, "Y(X = 1)", "Y(M(X = 1), X = 1)"),
     ];
@@ -176,7 +189,9 @@ fn interventional_matrix_matches_paper_fig2() {
     // W3(W2(W1 = 0), W1 = 1): A_3(W1, W1→W2→W3) = 0, A_3(W1, W1→W3) = 1
     let a = interventional_matrix(&term(&d, "W3(W2(W1 = 0), W1 = 1)"), &d);
     let want: std::collections::BTreeMap<(usize, Vec<usize>), u32> =
-        [((0, vec![1, 2]), 0), ((0, vec![2]), 1)].into_iter().collect();
+        [((0, vec![1, 2]), 0), ((0, vec![2]), 1)]
+            .into_iter()
+            .collect();
     assert_eq!(a, want);
     // W3(W2 = 0, W1 = 1): A_3(W1, W1→W3) = 1, A_3(W2, W2→W3) = 0
     let a = interventional_matrix(&term(&d, "W3(W2 = 0, W1 = 1)"), &d);
@@ -187,7 +202,7 @@ fn interventional_matrix_matches_paper_fig2() {
 
 #[test]
 fn compiled_evaluation_equals_heval_and_pnf_on_the_worked_examples() {
-    let cases: &[(&[(&str, &[&str])], &str)] = &[
+    let cases: &[(GraphSpec, &str)] = &[
         (IV_MED, "Y(X = 1)"),
         (IV_MED, "Y(M(X = 1), X = 1)"),
         (MED, "Y(X = 1)"),
@@ -249,7 +264,10 @@ fn iv_model(extra: &str) -> Model {
 fn iv_ate_matrices() {
     let m = iv_model(r#", "query": "ATE(X -> Y)""#);
     let c = compile(&m, &CompileOptions::default()).unwrap();
-    assert_eq!(c.sides.right.iter().copied().collect::<Vec<_>>(), vec![1, 2]);
+    assert_eq!(
+        c.sides.right.iter().copied().collect::<Vec<_>>(),
+        vec![1, 2]
+    );
     assert_eq!(c.full.p.n_rows(), 8);
     assert_eq!(c.full.n_cols(), 16);
     // every column has one 1 per value of Z
@@ -307,7 +325,10 @@ fn contaminated_iv_fails_only_r_with_fixed_sides_and_relaxes_otherwise() {
         relax_sides: false,
         ..CompileOptions::default()
     };
-    assert_eq!(compile(&auto, &no_relax).unwrap_err().error_codes(), vec!["Q120"]);
+    assert_eq!(
+        compile(&auto, &no_relax).unwrap_err().error_codes(),
+        vec!["Q120"]
+    );
 }
 
 #[test]
@@ -350,9 +371,45 @@ fn path_completion_cases_expand_and_match_explicit_nesting() {
     };
     let imp = compile(&g("p{Y(X = 1) = 1}"), &CompileOptions::default()).unwrap();
     let exp = compile(&g("p{Y(M1(X = 1), X = 1) = 1}"), &CompileOptions::default()).unwrap();
-    assert_eq!(imp.query_expanded.as_deref(), Some("p{Y(M1(X = 1), X = 1) = 1}"));
+    assert_eq!(
+        imp.query_expanded.as_deref(),
+        Some("p{Y(M1(X = 1), X = 1) = 1}")
+    );
     assert_eq!(imp.full, exp.full);
     assert!(imp.only_r[0].check.syntactic);
+}
+
+#[test]
+fn non_root_base_variable_is_completed_where_1x_silently_was_not() {
+    // spec/reports/path-completion.md, graph `iv_chain`: Z -> X -> M -> Y. causaloptim 1.1.0
+    // accepts p{Y(X = 1) = 1} (check_parents finds X -> M -> Y) but builds c0 without any
+    // completion (find_all_paths finds no path from the non-root X), so its objective differs
+    // from p{Y(M(X = 1)) = 1} in 8 of 64 columns. Rule P gives the explicit nesting.
+    let g = |q: &str| {
+        model(&format!(
+            r#"{{"schema_version": "1.0.0",
+            "variables": [{{"name": "Z", "levels": 2}}, {{"name": "X", "levels": 2}}, {{"name": "M", "levels": 2}}, {{"name": "Y", "levels": 2}}],
+            "edges": [{{"from": "Z", "to": "X"}}, {{"from": "X", "to": "M"}}, {{"from": "M", "to": "Y"}}],
+            "latent_sets": [{{"members": ["X", "M", "Y"]}}],
+            "sides": {{"left": ["Z"], "right": ["X", "M", "Y"]}}, "query": "{q}"}}"#
+        ))
+    };
+    let imp = compile(&g("p{Y(X = 1) = 1}"), &CompileOptions::default()).unwrap();
+    let exp = compile(&g("p{Y(M(X = 1)) = 1}"), &CompileOptions::default()).unwrap();
+    assert_eq!(imp.query_expanded.as_deref(), Some("p{Y(M(X = 1)) = 1}"));
+    assert_eq!(imp.full, exp.full);
+    assert_eq!(imp.full.n_cols(), 64);
+    let ones = imp
+        .full
+        .objective
+        .as_ref()
+        .unwrap()
+        .alpha
+        .iter()
+        .filter(|a| a.is_one())
+        .count();
+    assert_eq!(ones, 32); // 1.x c0 has 36 ones (spec/tools/path_completion_1x.R)
+    assert!(imp.only_r[0].check.holds);
 }
 
 #[test]
@@ -373,7 +430,11 @@ fn structural_zero_rows_are_dropped() {
     );
     let c = compile(&m, &CompileOptions::default()).unwrap();
     assert_eq!(c.full.p.n_rows(), 6);
-    let zeros: Vec<&str> = c.structural_zeros.iter().map(|o| o.symbol.as_str()).collect();
+    let zeros: Vec<&str> = c
+        .structural_zeros
+        .iter()
+        .map(|o| o.symbol.as_str())
+        .collect();
     assert_eq!(zeros, vec!["p_X_0_Y_0__Z_1", "p_X_0_Y_1__Z_1"]);
     assert!(c.diagnostics.iter().any(|d| d.code == "L205"));
 }
@@ -387,9 +448,7 @@ fn joint_restrictions_filter_types_and_monotone_edges_prune_functions() {
     // violated iff X is a complier/defier and Y is monotone decreasing in X the "wrong" way:
     // (complier, Y = 1-X) and (defier, Y = X)
     assert_eq!(c.types.n_types, 14);
-    let m = iv_model(
-        r#", "monotone_edges": [{"from": "Z", "to": "X"}], "query": "ATE(X -> Y)""#,
-    );
+    let m = iv_model(r#", "monotone_edges": [{"from": "Z", "to": "X"}], "query": "ATE(X -> Y)""#);
     let c = compile(&m, &CompileOptions::default()).unwrap();
     assert_eq!(c.functions[1].codes, vec![0, 2, 3]);
     assert_eq!(c.full.n_cols(), 12);
@@ -423,15 +482,23 @@ fn prob_constraints_give_b_and_d() {
     assert_eq!(rows.len(), 2);
     assert_eq!(rows[0].rel, RowRel::Le);
     assert_eq!(rows[0].d.constant, Rational::zero());
-    assert_eq!(rows[0].d.parameters, vec![("delta".to_string(), Rational::one())]);
+    assert_eq!(
+        rows[0].d.parameters,
+        vec![("delta".to_string(), Rational::one())]
+    );
     // the defier indicator: X function code 1, any Y function
-    let ones: Vec<usize> = (0..c.full.n_cols()).filter(|&j| rows[0].b[j].is_one()).collect();
+    let ones: Vec<usize> = (0..c.full.n_cols())
+        .filter(|&j| rows[0].b[j].is_one())
+        .collect();
     assert_eq!(ones.len(), 4);
     assert!(ones.iter().all(|&j| c.types.get(j)[0] == 1));
     // >= is negated: -p{...} <= -1/4
     assert_eq!(rows[1].rel, RowRel::Le);
     assert_eq!(rows[1].d.constant, Rational::new(-1, 4));
-    assert!(rows[1].b.iter().all(|b| b.is_zero() || *b == Rational::from_int(-1)));
+    assert!(rows[1]
+        .b
+        .iter()
+        .all(|b| b.is_zero() || *b == Rational::from_int(-1)));
     // B takes part in column merging
     let merged = c.merged.as_ref().unwrap();
     assert_eq!(merged.constraint_rows.len(), 2);
@@ -471,7 +538,9 @@ fn column_merging_preserves_p_alpha_and_b() {
     };
     assert_eq!(pq(&c.full.p, &qfull), pq(&mp.p, &qm));
     let dot = |a: &[Rational], q: &[Rational]| {
-        a.iter().zip(q).fold(Rational::zero(), |s, (x, y)| &s + &(x * y))
+        a.iter()
+            .zip(q)
+            .fold(Rational::zero(), |s, (x, y)| &s + &(x * y))
     };
     assert_eq!(
         dot(&c.full.objective.as_ref().unwrap().alpha, &qfull),

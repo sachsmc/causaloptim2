@@ -149,12 +149,15 @@ pub fn build_p(
     let right = &types.rvars;
     let (n_l, _) = configs(left, dag);
     let (n_r, r_strides) = configs(right, dag);
-    let rtopo: Vec<usize> = dag.topo.iter().copied().filter(|v| right.contains(v)).collect();
+    let rtopo: Vec<usize> = dag
+        .topo
+        .iter()
+        .copied()
+        .filter(|v| right.contains(v))
+        .collect();
     let cond: Vec<(usize, u32)> = match observation {
         Observation::Joint => Vec::new(),
-        Observation::Selection { condition } => {
-            condition.iter().map(|(&v, &l)| (v, l)).collect()
-        }
+        Observation::Selection { condition } => condition.iter().map(|(&v, &l)| (v, l)).collect(),
     };
     let mut values = vec![0u32; dag.n()];
     let decode = |vars: &[usize], idx: usize, values: &mut [u32]| {

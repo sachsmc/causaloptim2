@@ -83,8 +83,11 @@ impl RtConstraint {
         let mut support = BTreeSet::new();
         let mut cur = vec![0u32; bounds.len()];
         loop {
-            let binding: Vec<(usize, u32)> =
-                bounds.iter().zip(&cur).map(|((b, _), &l)| (*b, l)).collect();
+            let binding: Vec<(usize, u32)> = bounds
+                .iter()
+                .zip(&cur)
+                .map(|((b, _), &l)| (*b, l))
+                .collect();
             let lp = compile_term(dag, &instantiate(lhs, &binding));
             support.extend(lp.consulted());
             let rp = match rhs {
@@ -179,10 +182,7 @@ impl RightTypes {
                 for (i, &v) in rvars.iter().enumerate() {
                     assign[v] = cur[i];
                 }
-                if joint
-                    .iter()
-                    .all(|c| c.holds(funcs, &assign, &mut scratch))
-                {
+                if joint.iter().all(|c| c.holds(funcs, &assign, &mut scratch)) {
                     types.extend_from_slice(&cur);
                     n_types += 1;
                 }

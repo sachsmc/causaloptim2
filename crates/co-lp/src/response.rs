@@ -57,12 +57,10 @@ impl VarFunctions {
         let mut n_configs: usize = 1;
         for &l in &parent_levels {
             strides.push(n_configs);
-            n_configs = n_configs
-                .checked_mul(l as usize)
-                .ok_or(TooManyFunctions {
-                    var: v,
-                    count: None,
-                })?;
+            n_configs = n_configs.checked_mul(l as usize).ok_or(TooManyFunctions {
+                var: v,
+                count: None,
+            })?;
         }
         let levels = dag.levels[v];
         let count = u32::try_from(n_configs)
@@ -70,7 +68,12 @@ impl VarFunctions {
             .and_then(|k| (levels as u64).checked_pow(k));
         let count = match count {
             Some(c) if c <= MAX_FUNCTIONS_PER_VARIABLE => c,
-            other => return Err(TooManyFunctions { var: v, count: other }),
+            other => {
+                return Err(TooManyFunctions {
+                    var: v,
+                    count: other,
+                })
+            }
         };
         let mut table = Vec::with_capacity(count as usize * n_configs);
         for code in 0..count {

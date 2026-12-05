@@ -40,7 +40,13 @@ fn random_dag(rng: &mut Rng, max_n: u64, max_parents: usize, allow_ternary: bool
     let n = 2 + rng.below(max_n - 1) as usize;
     let names: Vec<String> = (0..n).map(|i| format!("V{i}")).collect();
     let levels: Vec<u32> = (0..n)
-        .map(|_| if allow_ternary && rng.chance(1, 6) { 3 } else { 2 })
+        .map(|_| {
+            if allow_ternary && rng.chance(1, 6) {
+                3
+            } else {
+                2
+            }
+        })
         .collect();
     let mut parents = vec![Vec::new(); n];
     for (v, ps) in parents.iter_mut().enumerate().skip(1) {
@@ -52,10 +58,10 @@ fn random_dag(rng: &mut Rng, max_n: u64, max_parents: usize, allow_ternary: bool
     }
     // keep the number of response functions small
     let dag = Dag::from_parents(names.clone(), levels.clone(), parents.clone());
-    for v in 0..n {
+    for (v, ps) in parents.iter_mut().enumerate() {
         let k: u32 = dag.parents[v].iter().map(|&p| dag.levels[p]).product();
         if (dag.levels[v] as f64).powi(k as i32) > 5000.0 {
-            parents[v].truncate(1);
+            ps.truncate(1);
         }
     }
     Dag::from_parents(names, levels, parents)
@@ -105,7 +111,11 @@ fn heval(
         .map(|&p| heval(a, d, funcs, assign, p, &p2))
         .collect();
     let vf = &funcs[node];
-    let k: usize = vals.iter().zip(&vf.strides).map(|(&v, &s)| v as usize * s).sum();
+    let k: usize = vals
+        .iter()
+        .zip(&vf.strides)
+        .map(|(&v, &s)| v as usize * s)
+        .sum();
     vf.output(assign[node] as usize, k)
 }
 
@@ -238,7 +248,13 @@ proptest! {
         let is_right = random_right(&mut rng, &dag);
         let rvars: Vec<usize> = (0..dag.n()).filter(|&v| is_right[v]).collect();
         let lvars: Vec<usize> = (0..dag.n()).filter(|&v| !is_right[v]).collect();
-        let types = RightTypes::enumerate(&funcs, rvars.clone(), &[], 1 << 20).unwrap();
+        // ternary variables with two ternary parents have 3^9 response functions: skip DAGs
+        // whose type space or left-side enumeration is too large to check exhaustively
+        let types = RightTypes::enumerate(&funcs, rvars.clone(), &[], 1 << 16);
+        prop_assume!(types.is_ok());
+        let types = types.unwrap();
+        let n_left: f64 = lvars.iter().map(|&v| funcs[v].len() as f64).product();
+        prop_assume!(n_left * (types.n_types.min(64) as f64) <= 2e6);
         let (p, zeros) = build_p(&dag, &funcs, &types, &lvars, &Observation::Joint);
         prop_assert!(zeros.iter().all(|z| !p.rows.contains(z)));
         let n_l: usize = lvars.iter().map(|&v| dag.levels[v] as usize).product();

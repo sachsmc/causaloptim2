@@ -108,7 +108,11 @@ fn compare_p(c: &Compiled, exp: &Value, r_key: &str) -> Result<(), String> {
         _ => exp["R_matrix"]["rows"].as_array().unwrap().iter().collect(),
     };
     if r_rows.len() != symbols.len() + 1 {
-        return Err(format!("1.x R has {} rows for {} parameters", r_rows.len(), symbols.len()));
+        return Err(format!(
+            "1.x R has {} rows for {} parameters",
+            r_rows.len(),
+            symbols.len()
+        ));
     }
     let my_rows: HashMap<&str, usize> = p
         .rows
@@ -244,7 +248,10 @@ fn corpus_parity_only_r_and_timing() {
                     let exp = &by_id[ex].expected;
                     (compare_p(c, exp, "R"), compare_alpha(c, exp, &exp["c0"]))
                 } else {
-                    (Err("unexpected success".into()), Err("unexpected success".into()))
+                    (
+                        Err("unexpected success".into()),
+                        Err("unexpected success".into()),
+                    )
                 };
                 for (what, r, slot) in [("P", p_res, &mut p_ok), ("alpha", a_res, &mut a_ok)] {
                     match r {
@@ -274,7 +281,6 @@ fn corpus_parity_only_r_and_timing() {
                 false
             }
         };
-        let agree = only_r == onex_linear;
         let verdict = match (onex_linear, only_r) {
             (true, true) => "both linear".to_string(),
             (false, false) => format!("both reject; Q120: {verdict_note}"),
@@ -292,11 +298,12 @@ fn corpus_parity_only_r_and_timing() {
                 "OnlyR rejects, 1.x accepts (UNEXPECTED)".to_string()
             }
         };
-        let _ = agree;
         // timing
         let b = &bench["cases"][id];
         let onex = b["create_causalmodel_s"].as_f64().unwrap_or(f64::NAN)
-            + b["create_linearcausalproblem_s"].as_f64().unwrap_or(f64::NAN);
+            + b["create_linearcausalproblem_s"]
+                .as_f64()
+                .unwrap_or(f64::NAN);
         let ours = time_compile(model);
         let ratio = ours / onex;
         if ratio.is_nan() || ratio > 0.2 {
@@ -333,7 +340,11 @@ fn corpus_parity_only_r_and_timing() {
         report.push_str(REPORT_TAIL);
         std::fs::write(repo_root().join("spec/reports/co-lp-corpus.md"), report).unwrap();
     }
-    assert!(failures.is_empty(), "corpus failures:\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "corpus failures:\n{}",
+        failures.join("\n")
+    );
 }
 
 const REPORT_HEAD: &str = "# co-lp: corpus parity, OnlyR verdicts and construction time (card E4)

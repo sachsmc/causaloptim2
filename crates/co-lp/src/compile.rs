@@ -125,7 +125,11 @@ impl Compiled {
             .rvars
             .iter()
             .zip(self.types.get(t))
-            .map(|(&v, &f)| self.functions[v].index_1x(f as usize, &is_right).to_string())
+            .map(|(&v, &f)| {
+                self.functions[v]
+                    .index_1x(f as usize, &is_right)
+                    .to_string()
+            })
             .collect();
         format!("q{}", idx.join("_"))
     }
@@ -142,7 +146,11 @@ impl Compiled {
                 let vf = &self.functions[v];
                 VariableFunctions {
                     variable: self.dag.names[v].clone(),
-                    parents: vf.parents.iter().map(|&p| self.dag.names[p].clone()).collect(),
+                    parents: vf
+                        .parents
+                        .iter()
+                        .map(|&p| self.dag.names[p].clone())
+                        .collect(),
                     functions: (0..vf.len())
                         .map(|f| vf.function_desc(f, &self.dag, &is_right))
                         .collect(),
@@ -330,13 +338,13 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
     }
     diags.extend(w107);
 
-    let query_expanded = query.as_ref().map(|q| pnf_form(&q.form, &dag).print(&vocab));
+    let query_expanded = query
+        .as_ref()
+        .map(|q| pnf_form(&q.form, &dag).print(&vocab));
     let mut constraints_expanded = Vec::new();
     for (_, c) in &constraints {
         constraints_expanded.push(match c {
-            ResolvedConstraint::Probability {
-                lhs, rel, rhs, ..
-            } => format!(
+            ResolvedConstraint::Probability { lhs, rel, rhs, .. } => format!(
                 "{} {} {}",
                 pnf_form(lhs, &dag).print(&vocab),
                 rel.as_str(),
@@ -474,7 +482,12 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
         let mut extra = VarSet::new();
         let mut errors = Vec::new();
         for c in rt_constraints.iter().filter(|c| c.support.len() > 1) {
-            let lefts: Vec<usize> = c.support.iter().copied().filter(|&v| !is_right[v]).collect();
+            let lefts: Vec<usize> = c
+                .support
+                .iter()
+                .copied()
+                .filter(|&v| !is_right[v])
+                .collect();
             if lefts.is_empty() {
                 joint.push(c);
             } else if relaxable {
@@ -537,7 +550,8 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
                     codes::TOO_LARGE,
                     format!(
                         "The outcome side has {} response types; the limit is {}.",
-                        e.count.map_or_else(|| "more than 2^64".to_string(), |c| c.to_string()),
+                        e.count
+                            .map_or_else(|| "more than 2^64".to_string(), |c| c.to_string()),
                         opts.max_response_types
                     ),
                 ));
@@ -654,7 +668,11 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
                 "{} observable{} cannot occur under the model and {} dropped from P: {}.",
                 structural_zeros.len(),
                 if structural_zeros.len() == 1 { "" } else { "s" },
-                if structural_zeros.len() == 1 { "is" } else { "are" },
+                if structural_zeros.len() == 1 {
+                    "is"
+                } else {
+                    "are"
+                },
                 structural_zeros
                     .iter()
                     .map(|o| o.display.as_str())

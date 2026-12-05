@@ -52,7 +52,11 @@ pub fn check_only_r(
 ) -> OnlyRCheck {
     let left_nonempty = is_right.iter().any(|r| !r);
     let consulted = prog.consulted();
-    let k: Vec<usize> = consulted.iter().copied().filter(|&v| !is_right[v]).collect();
+    let k: Vec<usize> = consulted
+        .iter()
+        .copied()
+        .filter(|&v| !is_right[v])
+        .collect();
     let left_consulted: BTreeSet<usize> = k.iter().copied().collect();
     let outcomes_right = prog.events.iter().all(|e| is_right[e.var]);
     let syntactic = outcomes_right
@@ -60,9 +64,10 @@ pub fn check_only_r(
             || (prog.events.iter().all(|e| !e.factual)
                 && k.is_empty()
                 && prog.events.iter().all(|e| {
-                    e.program.forced().iter().all(|&f| {
-                        is_right[f] || dag.children[f].iter().all(|&c| is_right[c])
-                    })
+                    e.program
+                        .forced()
+                        .iter()
+                        .all(|&f| is_right[f] || dag.children[f].iter().all(|&c| is_right[c]))
                 })));
     if k.is_empty() {
         return OnlyRCheck {

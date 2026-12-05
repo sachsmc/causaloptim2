@@ -28,8 +28,12 @@ impl Dag {
         Dag {
             names: (0..n).map(|v| m.name(v).to_string()).collect(),
             levels: (0..n).map(|v| m.var(v).levels).collect(),
-            parents: (0..n).map(|v| m.parents(v).iter().copied().collect()).collect(),
-            children: (0..n).map(|v| m.children(v).iter().copied().collect()).collect(),
+            parents: (0..n)
+                .map(|v| m.parents(v).iter().copied().collect())
+                .collect(),
+            children: (0..n)
+                .map(|v| m.children(v).iter().copied().collect())
+                .collect(),
             topo: m.topological_order(),
         }
     }

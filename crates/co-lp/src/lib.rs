@@ -42,14 +42,10 @@ pub mod pnf;
 pub mod response;
 pub mod types;
 
-pub use compile::{
-    compile, CompileOptions, Compiled, ProbCheck, ResponseTypeTable, TypeRow,
-};
+pub use compile::{compile, CompileOptions, Compiled, ProbCheck, ResponseTypeTable, TypeRow};
 pub use diag::{codes, CompileError, Diagnostic};
 pub use graph::{vocabulary, Dag};
-pub use matrices::{
-    Affine, ConstraintRow, Objective, ObjectiveTerm, Observable, PMatrix, RowRel,
-};
+pub use matrices::{Affine, ConstraintRow, Objective, ObjectiveTerm, Observable, PMatrix, RowRel};
 pub use merge::{ColumnMerge, LinearProblem};
 pub use onlyr::OnlyRCheck;
 pub use response::VarFunctions;

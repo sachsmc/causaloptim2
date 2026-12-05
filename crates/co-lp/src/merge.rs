@@ -10,6 +10,9 @@ use serde::Serialize;
 
 use crate::matrices::{ConstraintRow, Objective, ObjectiveTerm, PMatrix};
 
+/// The content of one column of `[P; B; α]`: its `P` column, α entry and `B` entries.
+type ColumnKey = (Vec<u32>, Option<Rational>, Vec<Rational>);
+
 /// Groups of identical columns.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 pub struct ColumnMerge {
@@ -42,8 +45,7 @@ impl LinearProblem {
     /// Merge identical columns of `[P; B; α]`. Groups are in order of first occurrence.
     pub fn merge_columns(&self) -> ColumnMerge {
         let n = self.n_cols();
-        let mut key_of: HashMap<(Vec<u32>, Option<Rational>, Vec<Rational>), usize> =
-            HashMap::new();
+        let mut key_of: HashMap<ColumnKey, usize> = HashMap::new();
         let mut groups: Vec<Vec<usize>> = Vec::new();
         let mut column_of = Vec::with_capacity(n);
         for j in 0..n {
