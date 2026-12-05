@@ -206,7 +206,13 @@ def matrix_1x(t: Term, pa) -> dict:
     """A as built by causaloptim 1.1.0 create_effect_vector: explicit paths
     from list_to_path, plus first-occurrence completion of all unlisted paths
     from each base variable to the outcome, triggered only when the outcome
-    has a parent not named at the top level."""
+    has a parent not named at the top level.
+
+    1.1.0's find_all_paths() extends every path from the outcome up to a root
+    and only then keeps the paths that start at `from`, so it finds paths only
+    from base variables that are roots (no observed parents). A base variable
+    with a parent gets no completion at all (spec/reports/path-completion.md,
+    checked against 1.1.0 by spec/tools/path_completion_1x.R)."""
     explicit = []  # ordered (node, path, value)
 
     def lp(term, path):
@@ -223,6 +229,8 @@ def matrix_1x(t: Term, pa) -> dict:
         A.setdefault((v, p), val)
     if set(pa[t.outcome]) - set(t.vars()):
         for base in dict.fromkeys(v for v, _, _ in explicit):
+            if pa[base]:
+                continue  # find_all_paths() returns nothing for a non-root base
             first = next(val for v, _, val in explicit if v == base)
             for path in _all_paths(base, t.outcome, pa):
                 key = (base, tuple(path[1:]))

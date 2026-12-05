@@ -350,8 +350,8 @@ fn render(
     );
     let _ = writeln!(
         r,
-        "* Golden corpus (`corpus/`, card F3): {} `.cobound` files. F3 has not landed yet; `tests/corpus.rs` loads and \
-         checks every `corpus/**/*.cobound` automatically once it does.",
+        "* Golden corpus (`corpus/`, card F3): {} `.cobound` files, all loaded and checked by `tests/corpus.rs` \
+         (table at the end).",
         corpus.len()
     );
     let _ = writeln!(

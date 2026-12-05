@@ -13,7 +13,7 @@ The assignment uses only the outcome variables. Whether every term then satisfie
 * causaloptim 1.1.0 test-suite and vignette models: 20 graphs, 30 (graph, query) cases: **30 equal**, **0 strict subset**, **0 different**.
 * In every case the automatic right side is the unique ⊆-minimal admissible right side found by brute force over all bipartitions (column "BF").
 * `spec/examples/`: 9 files load; all side assignments pass Conditions 1, 2 and 5.
-* Golden corpus (`corpus/`, card F3): 0 `.cobound` files. F3 has not landed yet; `tests/corpus.rs` loads and checks every `corpus/**/*.cobound` automatically once it does.
+* Golden corpus (`corpus/`, card F3): 36 `.cobound` files, all loaded and checked by `tests/corpus.rs` (table at the end).
 * Property tests (`tests/proptest_sides.rs`): 4000 random DAGs with 1–7 variables, up to 3 random latent sets and 1–3 outcomes, plus an exhaustive check of all 14,693 (DAG, district structure, outcome set) combinations with at most 4 variables: the automatic right side is always the unique ⊆-minimal admissible right side, and every admissible right side contains it. **No counterexample found.** (This is what Lean card L3 relies on.)
 
 ## causaloptim 1.1.0 models
@@ -96,4 +96,41 @@ Excluded:
 
 ## Golden corpus (`corpus/`)
 
-No files yet.
+| File | Query | Outcomes | Auto R | R used | Origin | BF | \|q\| / \|p\| | Added |
+|---|---|---|---|---|---|---|---|---|
+| `corpus/cases/confounded_x3_1v0.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 24 / 6 | none |
+| `corpus/cases/confounded_x3_2v0.cobound` | `p{Y(X = 2) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 24 / 6 | none |
+| `corpus/cases/confounded_x3_2v1.cobound` | `p{Y(X = 2) = 1} - p{Y(X = 1) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 24 / 6 | none |
+| `corpus/cases/confounded_xy.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 8 / 4 | none |
+| `corpus/cases/hyperarc_iv.cobound` | `p{X3(X2 = 1) = 1}` | {X3} | {X2, X3} | {X2, X3} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_ate.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_complier_defier.cobound` | `p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}` | {X} | {X, Y} | {X, Y} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_contaminated.cobound` | `p{Y(X = 1) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/iv_med_explicit.cobound` | `p{Y(M(X = 1), X = 1) = 1}` | {Y} | {M, X, Y} | {M, X, Y} | override | yes | 256 / 16 | none |
+| `corpus/cases/iv_med_implicit.cobound` | `p{Y(X = 1) = 1}` | {Y} | {M, X, Y} | {M, X, Y} | override | yes | 256 / 16 | none |
+| `corpus/cases/iv_monotone.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_single_z1.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_treated_nonlinear.cobound` | `p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}` | {X, Y} | {X, Y} | {X, Y} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_y3_eff1.cobound` | `p{Y(X=1)=1} + p{Y(X=1)=2} + p{Y(X=1)=2} - p{Y(X=0)=1} - p{Y(X=0)=2} - p{Y(X=0)=2}` | {Y} | {X, Y} | {X, Y} | override | yes | 36 / 12 | none |
+| `corpus/cases/iv_y3_eff2.cobound` | `p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} + p{Y(X=1)=2} - p{Y(X=0)=2} - p{Y(X=0)=2}` | {Y} | {X, Y} | {X, Y} | override | yes | 36 / 12 | none |
+| `corpus/cases/iv_y3_true.cobound` | `p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} - p{Y(X=0)=2} + p{Y(X=1)=2} - p{Y(X=0)=2}` | {Y} | {X, Y} | {X, Y} | override | yes | 36 / 12 | none |
+| `corpus/cases/iv_yx_order.cobound` | `p{Y(X = 1) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 16 / 8 | none |
+| `corpus/cases/iv_z4.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 64 / 16 | none |
+| `corpus/cases/med_cde.cobound` | `p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_cde_mono.cobound` | `p{Y(X = 1, Z = 0) = 1} - p{Y(X = 0, Z = 0) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_nde.cobound` | `p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_nde_arvid.cobound` | `p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_nde_mono.cobound` | `p{Y(X = 1, Z(X = 0)) = 1} - p{Y(X = 0, Z(X = 0)) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_total.cobound` | `p{Y(Z(X = 1), X = 1) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_total_alt.cobound` | `p{Y(X = 1, Z(X = 1)) = 1}` | {Y} | {Y, Z} | {Y, Z} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_xleft_explicit.cobound` | `p{Y(M1(X = 1), X = 1) = 1}` | {Y} | {M1, Y} | {M1, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/med_xleft_implicit.cobound` | `p{Y(X = 1) = 1}` | {Y} | {M1, Y} | {M1, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/mr_ternary_iv.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 32 / 12 | none |
+| `corpus/cases/ods_case_control.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {S, X, Y} | {S, X, Y} | override | yes | 32 / 4 | none |
+| `corpus/cases/ods_iv.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {S, X, Y} | {S, X, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/rj_med_cde0.cobound` | `p{Y(M = 0, X = 1) = 1}- p{Y(M = 0, X = 0) = 1}` | {Y} | {M, Y} | {M, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/rj_med_cde1.cobound` | `p{Y(M = 1, X = 1) = 1}- p{Y(M = 1, X = 0) = 1}` | {Y} | {M, Y} | {M, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/rj_med_nde0.cobound` | `p{Y(M(X = 0), X = 1) = 1} - p{Y(M(X = 0), X = 0) = 1}` | {Y} | {M, Y} | {M, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/rj_med_nde1.cobound` | `p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}` | {Y} | {M, Y} | {M, Y} | override | yes | 64 / 8 | none |
+| `corpus/cases/two_ivs.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 64 / 16 | none |
+| `corpus/cases/unconfounded_xy.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {Y} | {Y} | override | yes | 4 / 4 | none |

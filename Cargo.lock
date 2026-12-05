@@ -198,6 +198,14 @@ version = "0.1.0"
 [[package]]
 name = "co-lp"
 version = "0.1.0"
+dependencies = [
+ "co-model",
+ "co-query",
+ "num-traits",
+ "proptest",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "co-model"

@@ -253,11 +253,17 @@ Examples (from `python spec/tools/complete.py`):
 
 ### 5.5 The 1.1.0 inconsistency explained
 
-1.1.0 builds `α` in `create_effect_vector`, which completes missing paths with `find_all_paths` (all directed paths from
-each base variable to the outcome). But it checks linearity in `check_linear_objective`, which completes them with
-`check_parents`. `check_parents` stops at the first parent that equals the base variable
-(`else if(from %in% parents) c(from, prev)`). So when X is a direct parent of Y it returns only `X -> Y` and never
-`X -> M -> Y`:
+1.1.0 builds `α` in `create_effect_vector`, which completes missing paths with `find_all_paths`. But it checks linearity
+in `check_linear_objective`, which completes them with `check_parents`. The two path finders disagree, and neither
+returns all directed paths from the base variable to the outcome (details and the R evidence in
+[`reports/path-completion.md`](reports/path-completion.md)):
+
+* `find_all_paths` extends every path from the outcome up to a root before keeping the paths that start at the base
+  variable, so it only finds paths from a base variable that is a **root**; for any other base variable it returns
+  nothing and no path is completed.
+* `check_parents` stops at the first parent that equals the base variable
+  (`else if(from %in% parents) c(from, prev)`). So when X is a direct parent of Y it returns only `X -> Y` and never
+  `X -> M -> Y`:
 
 ```
 > check_parents(list(Z = NULL, X = "Z", M = "X", Y = c("X", "M")), "X", "Y")
@@ -285,15 +291,19 @@ nesting (card E4's acceptance: "the two known 1.1.0 path-completion failures now
 1.1.0's completion works as follows. It takes the explicitly written paths (`list_to_path`). Then, **only if** the
 top-level outcome has a parent that is not named at the top level, it gives every unlisted directed path from each
 "base" variable (any variable with a set argument anywhere in the term) to the top-level outcome the value of that
-variable's **first** occurrence. Rule P differs in three situations; `tools/complete.py` shows the first two:
+variable's **first** occurrence. Its path finder `find_all_paths` only returns paths from a base variable that is a root
+of the graph (§5.5). Rule P differs in four situations; `tools/complete.py` shows D1, D2 and D4:
 
 | | Situation | Example (DAG) | 1.1.0 | Rule P |
 |---|---|---|---|---|
 | D1 | A variable set only inside a nested argument has an unlisted path to the outer outcome | `Y(M(X = 0))` (mediator) | `X -> Y` forced to 0, i.e. `Y(M(X = 0), X = 0)` | X natural on `X -> Y` |
 | D2 | A nested term omits a mediator between its own argument and its outcome, while the top level names all parents | `Y(M2(X = 0), X = 1)` with `X -> M1 -> M2` | M1 natural (no completion is triggered) | `M1(X = 0)` |
 | D3 | A base variable is set to different values in different places, and completion is triggered | `Y(X = 1, M2(X = 0))` plus an omitted parent of Y | depends on the argument order (first occurrence) | order-independent |
+| D4 | Completion is triggered for a base variable that has an observed parent | `Y(X = 1)` with `Z -> X -> M -> Y` | no path is completed: M stays natural, so `α` is not the indicator of `Y(M(X = 1)) = 1`; the linearity check (which uses `check_parents`) still accepts it | `Y(M(X = 1))` |
 
-D2 and D3 contradict 1.x's own documented intent (§5.4, item 2). D1 is the standard reading of `Y(M(X = 0))`.
+D2–D4 contradict 1.x's own documented intent (§5.4, item 2). D1 is the standard reading of `Y(M(X = 0))`. D4 is a silent
+1.1.0 bug when the linearity check passes (`spec/reports/path-completion.md`, graph `iv_chain`); when X is also a
+direct parent of the outcome, 1.1.0 rejects the query instead (§5.6).
 
 Inventory strings affected (the only ones with nested arguments whose meaning changes):
 
@@ -305,14 +315,19 @@ Inventory strings affected (the only ones with nested arguments whose meaning ch
   `p{Y(M(X = 1), X = 1) = 1}`.
 * `p{X(Z2(Z1 = 1, Z1 = 1))=1} - …` (`test-server.R:429`). This is D1, and 1.x rejects the query anyway.
 
-Every other inventory string has the same `A` under both rules. Single-level terms always agree, and the remaining
-nested strings are already complete. Card E6 (differential testing) treats D1–D3 as documented deviations, not bugs.
+Every other inventory string has the same `A` under both rules, except possibly through D4, which depends on the graph
+(a single-level term whose base variable has an observed parent). On the golden corpus (the 1.x test-suite models) D4
+occurs only in the two §5.6 cases, where 1.1.0 rejects the query: on every other corpus case co-lp's `α` equals the 1.x
+`c0` exactly ([`reports/co-lp-corpus.md`](reports/co-lp-corpus.md)). The remaining nested strings are already complete.
+Card E6 (differential testing) treats D1–D4 as documented deviations, not bugs.
 
 **Old analyses re-run unchanged.** Any path-indexed `A` can be written explicitly in nested form: write every
 unforced node on a path as a nested term and every forced node as a set argument. So `from_causaloptim()` converts each
 1.x query into the explicit nested string whose Rule-P meaning equals 1.1.0's completion (`matrix_1x` in
 `tools/complete.py` is the reference). It reports every query whose text changed. D1–D3 therefore never change the
-result of a converted 1.x analysis.
+result of a converted 1.x analysis. D4 is different: when 1.1.0 accepts a D4 query, its `c0` comes from an event that
+depends on the left side (in `iv_chain`, the factual `Y`, which depends on Z), taken over every left-side type, so no
+query string reproduces it. `from_causaloptim()` must report such a query as not convertible instead of converting it.
 
 ## 6. Constraints
 
