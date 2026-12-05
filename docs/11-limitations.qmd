@@ -1,0 +1,100 @@
+# Limitations {#sec-limitations}
+
+This chapter says plainly what causaloptim2 does not do, what it does only under conditions, and where the theory stops. Each item
+gives the reason and, where one exists, what to do instead. Items are grouped by what kind of limit they are.
+
+## Limits of the theory (what is guaranteed)
+
+1. **Only categorical observed variables.** The method discretizes the unmeasured variables exactly, but the observed ones must be
+   categorical. Discretizing a continuous variable gives a reasonable approximation, but "the amount and impact of information lost
+   ... has not been well studied" [@sachs2023jcgs, §7]. *Do:* discretize deliberately and report the sensitivity to the cut points.
+2. **Sharpness needs the class.** Proposition 4 requires Conditions 1--4 and a query satisfying `OnlyR` (@sec-admissible).
+   The conditions are sufficient, not necessary. Outside them the bounds may be valid but not sharp, or no bound is produced
+   (@sec-relaxations). Corollary 2 covers only the failure of Condition 4.
+3. **Sharp means sharp for the stated assumptions.** Weak assumptions give wide bounds; for the confounded binary pair the width is
+   always 1 (@sec-what-bounds). A sharp bound is not a *good* bound, and an assumption you do not state cannot narrow it. An
+   assumption that the DAG cannot express must be added as a constraint ($Bq \ge d$).
+4. **Population-level statements.** Bounds are functions of the true observed probabilities. The software evaluates them at estimated
+   probabilities and provides bootstrap intervals in the R and Python packages. There is no analytic inference and **no
+   influence-function (efficient) estimators** (D5). With small samples the estimated probabilities can also violate the model's
+   observable constraints by chance; the software reports violations rather than hiding them.
+5. **Left-side positivity.** The conditional distribution $p(W_R \mid W_L)$ must be defined, so every left-side cell has positive
+   probability (the diagonal of $\Lambda$ is nonzero, Proposition 2).
+6. **Linear queries only.** Relative risks, odds ratios, products of probabilities and other nonlinear functionals of the
+   counterfactual distribution are not supported. In some cases an equivalent linear problem exists [@sachs2023jcgs, §7], but the
+   software does not look for it.
+7. **No data-weighted objectives in 2.0.** Queries that depend on left-side variation through observed marginals (effects on the
+   treated with a non-empty left side, marginal effects with covariates that have arrows into the right side) fail `OnlyR`; the software
+   reports why (Q120). They are Tier B1 (future work).
+8. **Confounding structures beyond one worst-case latent per side.** Conditions 3--4 merge the confounding of a side into one
+   worst-case latent. A graph that asserts less confounding is still handled but is labelled `valid_not_guaranteed_sharp`
+   (@sec-relaxations). @bellot2026 characterizes a larger class of LPs, with hyperedge-structured confounding, which 2.0 does not
+   use (@sec-extensions).
+
+## Limits of the extensions
+
+9. **Observation maps (Tier A2).** From the formalization: $K$ acts on $p(w_R \mid w_L)$; tables pooled across left-side strata are
+   covered only with a known left-side marginal, and tightness then does not reproduce that marginal; selection $S = 1$ is not covered
+   by the theorems; experimental queries must satisfy `OnlyR` (@sec-extensions).
+10. **Sensitivity parameters (Tier A3)** are sharp *for each fixed value*. The bounds are a sensitivity analysis, not an estimate of the
+    parameter.
+11. **Covariates.**
+    * The theory (Propositions 1--2) is proved for **finite** $S$; for infinite $S$ the "sharp implies uniformly sharp" direction is
+      *false* in general (Lean counterexample). Continuous covariates are handled in R and Python by user-supplied fitted probabilities
+      plus bootstrap, with no sharpness claim.
+    * Averaged bounds are not guaranteed to be narrower than marginal ones outside the conditions of @cai2007 ($S \perp\!\!\!\perp Z$). The
+      proposal records settings (d) and (f) of the paper's simulations as cases where they are wider (`spec/proposal.md` §6; to be
+      re-checked by card V2).
+    * The covariate-optimal bound exists only if the model with $S$ added is admissible. Otherwise it is "not available in 2.0".
+    * Validity for a covariate placed in the DAG is **audited, not guaranteed**: the graphical sufficient criterion is unproved.
+    * The instrumental-variable Propositions 3--4 of @jonzon2025covariates are not formalized.
+
+## Limits of the software
+
+12. **Size.** The number of response types is $\prod c_W^{|\mathrm{Pa}_W|}$ and grows quickly; the number of vertices of the dual can
+    be much larger still. The engine estimates $\aleph_R$ before compiling and warns, offers the hyperarc encoding and an exact numeric
+    mode, and accepts a timeout. Some problems that already take 10 s or more in causaloptim 1.1.0 (the "stretch" suite of
+    `spec/proposal.md` §4.3) may remain out of reach for the symbolic mode.
+13. **Path completion differs from 1.1.0 in three situations** (Rule P, `spec/query-language.md` §5.7: D1--D3). Old analyses are
+    converted by `from_causaloptim()`, which writes the explicit query that has the same meaning as 1.1.0's completion and reports every
+    query it changed. The new rule is the standard meaning of the notation and it accepts cases that 1.1.0 rejected, but it is a
+    different rule.
+14. **Names are narrower.** Variable names are ASCII `[A-Za-z][A-Za-z0-9]*`, with the reserved words `p`, `ATE`, `CDE`, `NDE`, `NIE`,
+    `PNS`, `via`. Observable names change: a 1.x name such as `p10_1` becomes an identifier such as `p_X_1_Y_0__Z_1` (display form
+    `p[X=1,Y=0|Z=1]`), because the 1.x scheme is ambiguous with 10 or more levels. `from_causaloptim()` returns the rename map.
+15. **Certificates cover what they say.** A validity certificate shows that a *printed term* is a valid bound; a sharpness
+    certificate shows that a term is attained at a given $p$. Neither says the *model* is right.
+16. **The engine is a pre-release.** Only the model crate (`co-model`: validation, side assignment, Conditions 1--2 checks, size estimate)
+    is implemented in the repository at the time of writing; the other crates are skeletons. The status column of the
+    [correspondence page](reference/lean-correspondence.qmd) and the card in brackets say which parts are specified but not yet built.
+
+## Limits of the formal verification
+
+17. **What Lean proves.** The mathematical statements of Propositions 1--4 and Corollaries 1--2 for the discrete model, the Tier A2
+    extension, covariate Propositions 1--2 for finite $S$, and the side-partition results (admissible right sides are closed under
+    intersection and have a unique minimal element; nested bounds when the data fit the coarser model), with the standard axioms
+    only (Lean README). Not proved:
+    * that the **optimum is a finite max over vertices** (the engine computes it, and certificates check each term);
+    * that the **engine** (parser, response-type enumeration, vertex enumeration, pruning, side assignment) implements these statements. It is tested
+      against a golden corpus, against causaloptim 1.1.0 at exact rational points, against a brute-force search over partitions, and by validity, tightness and certificate
+      properties on random problems, but it is not verified;
+    * that bounds are **nested for every data set** when $R$ is enlarged. The Lean theorem needs the data to be compatible with the coarser
+      model, shows that this is necessary, and shows that the model classes are not nested; the minimal admissible side equals the
+      least descendant-closed union of districts only when that set satisfies `OnlyR`;
+    * any result of @bellot2026.
+18. **Literature conventions.** The Lean development proves "sharp implies uniformly sharp" only for finite $S$ and records that the
+    published supplement's proof of that direction has a gap, so a citation of Proposition 2 of @jonzon2025covariates in its original
+    generality should be checked against the Lean statement.
+
+## What the software will tell you
+
+Where the theory stops the software is meant to say so: `valid_not_guaranteed_sharp` instead of `sharp`; `Q120` instead of a bound
+for an inadmissible query; "co not available in 2.0"; "checked by audit"; the dropped assumptions in the "model used" report;
+and observable-constraint violations in the data. If a label would be stronger than the theorem behind it, that is a bug.
+
+## Sources {.unnumbered}
+
+* Items 1, 2, 3, 6: @sachs2023jcgs §5--7. Item 4: `spec/proposal.md` D5, @jonzon2023rj. Item 5: @sachs2023jcgs Proposition 2.
+* Items 7--8: @sachs2023jcgs §4 (Condition 6); `spec/proposal.md` §5, §10; @bellot2026.
+* Items 9--11, 17--18: the Lean development @causaloptimlean (README, `Observation.lean`, `Covariates.lean`); @jonzon2025covariates.
+* Items 12--16: `spec/proposal.md` §1.3, §3.3, §4; `spec/query-language.md` §2, §5.7; `spec/observable-naming.md`; `spec/api.md` §11.

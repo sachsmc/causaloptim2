@@ -1,0 +1,119 @@
+# Queries {#sec-queries}
+
+A causal query has to be expressed as a linear function $\alpha^\top q$ of the response-type probabilities. This chapter
+describes which queries can, how $\alpha$ is built, and how the query language of causaloptim2 maps onto it.
+
+## Atomic queries
+
+Potential outcomes are written with brackets: $Y(X{=}1)$ is the value $Y$ would take if $X$ were set to 1, and
+$p\{Y(X{=}1) = 1\}$ its probability. To define nested counterfactuals, such as the natural direct effect, the paper generalizes
+the response-function evaluation of @sec-response-functions to an **interventional functional expression**
+$h^{A_i}_{W_i}(r, j)$. It takes an **interventional matrix** $A_i$ whose entries $a_{lj}$ say, for a variable $l$ and a *path* $j$
+ending at the outcome $W_i$, which value $l$ is forced to along that path, or $\emptyset$ if $l$ is left alone
+[@sachs2023jcgs, §4]. The same variable can be forced to different values along different paths, and that is what the
+cross-world quantities of mediation analysis need (e.g. $p\{W_3(W_2(W_1{=}0), W_1{=}1) = 1\}$, Figure 2 of the paper).
+
+An **atomic query** is a joint probability of potential and factual outcomes,
+$$
+Q = p\{h^{A_{i_1}}_{W_{i_1}}(R, W_{i_1}) = w_{i_1}, \dots,\ g_{W_{j_1}}(R) = w_{j_1}, \dots\},
+$$
+which equals $\sum_{r \in \Gamma(Q)} p\{R = r\}$, the sum of the probabilities of the response profiles $r$ that make all the events
+true [@sachs2023jcgs, §4, Eq. (1)]. In Lean the interventional matrix is `Query.Intervention`, its evaluation `Query.hEval`, and an
+atomic query is `Query.AtomicQuery` (`pot` for counterfactual events and `fact` for factual ones).
+
+## Proposition 3 and Corollary 1
+
+> **Proposition 3** [@sachs2023jcgs, §4; proof @sachs2023supp, S1]. Let $G$ satisfy Conditions 1--2 and let $Q$ be an atomic query
+> satisfying Conditions 5--6 below. Then there is a constant **binary** vector $\alpha \in \{0,1\}^{\aleph_R}$ such that
+> $Q = \alpha^\top q$.
+>
+> 5. all outcome variables of the query are in $W_R$;
+> 6. if $L \neq \emptyset$: (i) none of the variables of $W_L$ that are intervened upon has a child in $W_L$; (ii) all paths from
+>    $W_L$ to $W_R$ are blocked by the intervention set; (iii) the query contains no factual (observational) events.
+
+$\alpha_\gamma = 1$ if and only if the response profile $r_\gamma$ makes the whole event true (Algorithm 2 of the paper): the
+query is *counted* in $q$. In Lean this is `Query.AtomicQuery.proposition3`, together with `Query.alphaR_mem_binary` (the entries are 0/1).
+
+> **Corollary 1.** Under Conditions 1, 2, 5, 6, any real linear combination $Q^*$ of atomic queries (for instance a risk
+> difference) equals $\alpha^{*\top} q$ for some constant $\alpha^* \in \mathbb{R}^{\aleph_R}$.
+
+It follows because linear combinations of linear functions are linear (`Query.corollary1`). Risk differences, the effect of
+treatment on the treated when $L = \emptyset$, and "proportion factually helped" $p\{Y{=}1, Y(X{=}0)=0\}$ are examples
+[@sachs2023jcgs, §4].
+
+## `OnlyR`: the condition the engine actually checks
+
+Conditions 5--6 are *syntactic*. Their purpose is that the query event be determined by the right-side response functions alone
+(when it also depends on the left side's own variation, the coefficients would depend on the unknown left-side distribution and
+the problem would not be linear). The Lean development states Propositions 3 and 4 for exactly that **semantic** condition:
+
+$$
+\texttt{OnlyR}:\quad \text{the query event depends only on the right-side response functions } R_R .
+$$
+
+(`Query.AtomicQuery.OnlyR`; `Query.AtomicQuery.onlyR_of_J_eq_zero` shows that it holds when the left side is empty.) `OnlyR` is
+weaker than Conditions 5--6 (`spec/proposal.md` §1.4). It is also decidable by enumeration over response types, so causaloptim2
+checks it exactly instead of the syntactic conditions (Tier A1, @sec-extensions; design decision D4). A query that fails it is
+reported with an explanation (diagnostic `Q120`), never silently solved.
+
+## The query language of causaloptim2
+
+The engine's query language is a superset of the 1.x syntax (`spec/query-grammar.ebnf`; the semantics are in
+`spec/query-language.md`), parsed to a typed AST; nothing is evaluated as code, and diagnostics carry source spans.
+
+* **Events.** `p{Y(X = 1) = 1}`; several events are joined by `;` (`p{Y(X = 1) = 1; X = 0}`), and a nested argument is written
+  `Y(M(X = 0), X = 1)`.
+* **Linear combinations**, with exact rational coefficients (`1/2*p{...}`, `0.5 p{...}`, constants). Only constant × probability
+  products are accepted, so every expression is linear by construction.
+* **Shorthands**, expanded visibly before anything else (the expansion is stored with the result):
+
+Defaults: treatment level 1, control level 0, outcome level 1 (`spec/query-language.md` §4.3).
+
+* `ATE(X -> Y)` is `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}`.
+* `CDE(X -> Y | M = m)` is `p{Y(X = 1, M = m) = 1} - p{Y(X = 0, M = m) = 1}`.
+* `NDE(X -> Y via M)` is `p{Y(X = 1, M(X = 0)) = 1} - p{Y(X = 0, M(X = 0)) = 1}`.
+* `NIE(X -> Y via M)` is `p{Y(X = 1, M(X = 1)) = 1} - p{Y(X = 1, M(X = 0)) = 1}`.
+* `PNS(X -> Y)` is `p{Y(X = 1) = 1; Y(X = 0) = 0}`.
+
+With these defaults NDE + NIE = ATE.
+
+### Path completion: one rule, always shown
+
+A term such as `Y(X = 1)` in a model with a mediator `M` does not say whether `M` should take its natural value or be forced.
+The paper does not give a rule for turning text into the matrix $A$; causaloptim 1.1.0 has one in one function (to build $\alpha$)
+and a different one in another (to check linearity). **Rule P** is the single replacement:
+
+> **Rule P (do-semantics of nested counterfactuals).** The argument list of a term is an intervention on the model in which the
+> term's outcome is evaluated. A set argument `W = w` fixes `W` to `w`; a nested argument `W(...)` fixes `W` to the value of that
+> counterfactual, evaluated by the same rule; every other variable follows its structural equation under the same
+> intervention.
+
+(`spec/query-language.md` §5; the relation to $A_i$ and `Query.hEval` is in §5.2 there, checked by brute force on the
+paper's two worked examples.) The engine always shows the **expanded form**, in which every argument is a parent of its term's
+outcome: for the mediator model $X \to M \to Y$, $X \to Y$, the query `Y(X = 1)` is shown as `Y(M(X = 1), X = 1)`; for the
+instrument model `Y(Z = 1)` is `Y(X(Z = 1))`.
+
+Rule P resolves a real defect of 1.1.0. For `p{Y(X = 1) = 1}` in the IV-plus-mediator model, and in the mediator model with `X` on
+the left, 1.1.0 stops with "does not imply a linear objective" while accepting the explicit `p{Y(M(X = 1), X = 1) = 1}`
+(*measured*; `spec/query-language.md` §5.5--5.6). Under Rule P the expanded event depends only on $R_M, R_Y$, so `OnlyR` holds.
+Three situations differ from 1.1.0's completion (`spec/query-language.md` §5.7, D1--D3). Old analyses re-run unchanged:
+`from_causaloptim()` converts each 1.x query to the explicit nested string with the same meaning and reports every query whose
+text changed.
+
+## Constraints
+
+* **Response-type restrictions**: `L REL R` between potential outcomes, e.g. `X(Z = 1) >= X(Z = 0)` (no defiers). Every
+  response profile for which the relation fails is removed. Monotone edges are shorthand for such restrictions.
+* **Linear constraints on probabilities**, optionally with symbolic sensitivity parameters (Tier A3):
+  `p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta` (proportion of defiers at most $\delta$). Each `p{...}` must satisfy `OnlyR`.
+
+These are the "$Bq \ge d$" of the LP. They enter the bounds, and they are *assumptions*: the bound is sharp *given* them.
+
+## Sources {.unnumbered}
+
+* Atomic queries, interventional matrices, Proposition 3, Conditions 5--6, Algorithm 2, Corollary 1: @sachs2023jcgs §4;
+  proof @sachs2023supp S1 (complexity of constructing the matrices: S3).
+* 1.x syntax and its limitations: @jonzon2023rj §2.2--2.3 and §3.
+* Specification of the language and Rule P: `spec/query-language.md`, `spec/query-grammar.ebnf`, `spec/syntax-inventory.md`.
+* Lean ([@causaloptimlean]): `Query.Intervention`, `Query.hEval`, `Query.AtomicQuery.proposition3`,
+  `Query.alphaR_mem_binary`, `Query.AtomicQuery.OnlyR`, `Query.AtomicQuery.onlyR_of_J_eq_zero`, `Query.corollary1`.

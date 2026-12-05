@@ -1,0 +1,76 @@
+# About this book {.unnumbered}
+
+**causaloptim2** computes *tight symbolic bounds* on causal effects: given a causal DAG over categorical variables and a
+causal query, it returns the lowest and highest values the query can take, as exact expressions in the probabilities of the
+observed variables. The method is that of @sachs2023jcgs; the reference implementation is the R package
+@causaloptim1x, described for users in @jonzon2023rj. causaloptim2 rebuilds it around an exact-arithmetic engine, and adds
+the extensions of Tier A and the covariate workflow of @jonzon2025covariates.
+
+This book explains **what the method computes, when its guarantees hold, and where they stop**. It is written for two
+readers: the applied researcher who wants to know whether a bound can be trusted, and the methodologist who wants to build on
+the machinery (response types, the matrices $P$ and $\alpha$, the LP and its dual).
+
+## How to read it
+
+| If you want to know ... | Read |
+|---|---|
+| what a bound is and whether you need one | @sec-what-bounds |
+| how the model is turned into a linear problem | Chapters on [response functions](02-response-functions.qmd), [linear relations](03-linear-relations.qmd), [queries](04-queries.qmd), [the LP and its dual](05-lp-and-dual.qmd) |
+| what "valid", "sharp" and "pointwise vs. uniform" mean | [Valid vs. sharp](06-valid-vs-sharp.qmd) |
+| which models and queries are covered, and what happens outside | [The admissible class](07-admissible-class.qmd), [Relaxations](08-relaxations.qmd) |
+| covariates | [Covariates](09-covariates.qmd) |
+| what is beyond the original paper | [Extensions](10-extensions.qmd) |
+| what does **not** work | [Limitations](11-limitations.qmd) |
+| which theorem backs which engine function | [Engine ↔ Lean correspondence](reference/lean-correspondence.qmd) |
+
+## How claims are backed
+
+Every statement of a theorem in this book is tagged with its source:
+
+* a **paper result** (for example "Proposition 4 of @sachs2023jcgs"), with the proof in @sachs2023supp;
+* a **Lean declaration** (for example `Bound.proposition4_valid`) that is checked by Lean's kernel in the development
+  @causaloptimlean. Declaration names in code font are links to the corresponding page of the Lean site,
+  <{{< meta lean-site >}}>;
+* or, where neither exists, an explicit label: **planner's derivation** (a claim of the design document that has no proof
+  yet), **design decision** (a choice, with its number D1--D14 from `spec/proposal.md`), or **measured** (an observation from
+  running causaloptim 1.1.0, with the script that produced it).
+
+The mathematical statements are proved. **The engine is not**: it is tested against a golden corpus and against 1.1.0, and
+each bound it returns carries certificates that can be re-checked exactly (@sec-lp-certificates). The
+[Limitations](11-limitations.qmd) chapter says so again, in detail.
+
+::: {.callout-note}
+## Status of the software
+At the time of writing, the specification (`spec/`) and the Lean development are complete for what this book describes. Of the
+engine, the model crate (`co-model`: validation, automatic side assignment, Conditions 1--2 checks) is implemented and the other crates
+are skeletons. Statements such as "the engine reports ..." describe the specified behaviour, with the card
+that implements it named in the [correspondence table](reference/lean-correspondence.qmd). Statements about causaloptim
+**1.1.0** describe the existing, working package.
+:::
+
+## Notation
+
+| Symbol | Meaning | Source |
+|---|---|---|
+| $W = (W_1, \dots, W_n)$ | the observed categorical variables, vertices of the DAG, in topological order | @sachs2023jcgs §2 |
+| $W_L,\ W_R$ | left side and right side of the variable partition (Conditions 1--4) | @sachs2023jcgs §3 |
+| $R_{W}$ | the response-function variable of $W$ | Prop. 1 |
+| $q$ | joint distribution of the right-side response-function variables $R_R$; $q_\gamma = p\{R_R = r_\gamma\}$ | §3 |
+| $p,\ p^*$ | conditional distribution of $W_R$ given $W_L$; joint distribution of $W$ | §3 |
+| $P,\ P^*,\ \Lambda$ | matrices with $p = Pq$, $p^* = P^*q$, $\Lambda P = P^*$ | Prop. 2 |
+| $\alpha$ | binary vector with query $= \alpha^\top q$ | Prop. 3 |
+| $B q \ge d$ | optional extra linear constraints on $q$ | §5 |
+| $\aleph_R$ | the number of right-side response types, $\prod_{j > \lambda} c_{W_j}^{|\mathrm{Pa}_{W_j}|}$ | §2 |
+
+: Notation {#tbl-notation}
+
+Observable probabilities are written $p\{\cdot\}$ for the paper's notation and `p[X=1,Y=0|Z=1]` (display form) or
+`p_X_1_Y_0__Z_1` (identifier form) for the engine (`spec/observable-naming.md`).
+
+## Where the book is published and how it is built
+
+The book is a Quarto project in `docs/` of the causaloptim2 repository (`quarto render docs`). It runs no code, so rendering
+needs only Quarto. The pages that must stay in step with the app, the short *explain-mode fragments*, live in
+`docs/fragments/` and are included verbatim in the [fragments page](reference/fragments.qmd), so the book and the app cannot
+drift. The Lean correspondence page is generated from the README of the Lean development
+(`docs/tools/gen_lean_docs.py`); `docs/tools/check_docs.py` checks that every Lean declaration listed there is covered.

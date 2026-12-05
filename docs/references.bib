@@ -1,0 +1,240 @@
+% Bibliography for the causaloptim2 book. Entries marked [primary] are the sources
+% the book's theory chapters rest on; the keys are cited from docs/fragments/*.md too
+% (see docs/fragments/index.json), so do not rename them without running
+% `python docs/tools/check_docs.py`.
+
+% ---------- primary sources ----------
+
+@article{sachs2023jcgs,
+  author  = {Sachs, Michael C. and Jonzon, Gustav and Sj{\"o}lander, Arvid and Gabriel, Erin E.},
+  title   = {A General Method for Deriving Tight Symbolic Bounds on Causal Effects},
+  journal = {Journal of Computational and Graphical Statistics},
+  year    = {2023},
+  volume  = {32},
+  number  = {2},
+  pages   = {567--576},
+  doi     = {10.1080/10618600.2022.2071905},
+  note    = {[primary] Propositions 1--4 and Corollaries 1--2. Cited as Sachs et al. (2023)}
+}
+
+@misc{sachs2023supp,
+  author  = {Sachs, Michael C. and Jonzon, Gustav and Sj{\"o}lander, Arvid and Gabriel, Erin E.},
+  title   = {Supplementary materials for ``A General Method for Deriving Tight Symbolic Bounds on Causal Effects''},
+  year    = {2023},
+  note    = {[primary] S1: proofs of Propositions 1--4 and Corollary 2; S2: instrumental-variable simulation; S3: computational complexity. Available from the journal website (supplement.pdf)}
+}
+
+@article{jonzon2023rj,
+  author  = {Jonzon, Gustav and Sachs, Michael C. and Gabriel, Erin E.},
+  title   = {Accessible Computation of Tight Symbolic Bounds on Causal Effects using an Intuitive Graphical Interface},
+  journal = {The R Journal},
+  year    = {2023},
+  volume  = {15},
+  number  = {4},
+  pages   = {53--68},
+  note    = {[primary] Describes causaloptim 1.x (RJ-2023-083): graph interface, effect syntax, mediation and Mendelian-randomization examples}
+}
+
+@misc{jonzon2025covariates,
+  author       = {Jonzon, Gustav and Gabriel, Erin E. and Sj{\"o}lander, Arvid and Sachs, Michael C.},
+  title        = {Adding Covariates to Bounds: What is the Question?},
+  year         = {2025},
+  eprint       = {2502.03156},
+  archivePrefix = {arXiv},
+  primaryClass = {stat.ME},
+  note         = {[primary] Definitions 1--5 (valid, sharp, pointwise valid, pointwise sharp, uniformly sharp); Propositions 1--4; simulation settings (a)--(f). Version 2, 25 March 2025}
+}
+
+@misc{bellot2026,
+  author       = {Bellot, Alexis},
+  title        = {A Graphical Criterion for Linear Causal Bounds},
+  year         = {2026},
+  eprint       = {2611.33950},
+  archivePrefix = {arXiv},
+  primaryClass = {stat.ML},
+  note         = {Version 1 preprint. Future-work reference only: not implemented in causaloptim2 2.0 and not formalized in Lean}
+}
+
+@misc{causaloptimlean,
+  author = {{causaloptim-lean contributors}},
+  title  = {causaloptim-lean: a {Lean} 4 formalization of the main results of {Sachs et al. (2023)}},
+  year   = {2026},
+  url    = {https://github.com/sachsmc/causaloptim-lean},
+  note   = {[primary] Lean 4 / Mathlib development with a Verso website; the README table is reproduced in the correspondence page}
+}
+
+@manual{causaloptim1x,
+  author = {Sachs, Michael C. and Gabriel, Erin E. and Sj{\"o}lander, Arvid and Jonzon, Gustav},
+  title  = {causaloptim: An Interface to Specify Causal Graphs and Compute Bounds on Causal Effects},
+  year   = {2026},
+  note   = {R package, version 1.1.0 (dated 2026-07-01): the reference implementation that causaloptim2 reproduces and is tested against},
+  url    = {https://cran.r-project.org/package=causaloptim}
+}
+
+% ---------- bounds literature ----------
+
+@article{balke1997,
+  author  = {Balke, Alexander and Pearl, Judea},
+  title   = {Bounds on Treatment Effects from Studies with Imperfect Compliance},
+  journal = {Journal of the American Statistical Association},
+  year    = {1997},
+  volume  = {92},
+  number  = {439},
+  pages   = {1171--1176},
+  doi     = {10.1080/01621459.1997.10474074}
+}
+
+@article{manski1990,
+  author  = {Manski, Charles F.},
+  title   = {Nonparametric Bounds on Treatment Effects},
+  journal = {The American Economic Review},
+  year    = {1990},
+  volume  = {80},
+  number  = {2},
+  pages   = {319--323}
+}
+
+@incollection{robins1989,
+  author    = {Robins, James M.},
+  title     = {The Analysis of Randomized and Non-Randomized {AIDS} Treatment Trials Using a New Approach to Causal Inference in Longitudinal Studies},
+  booktitle = {Health Service Research Methodology: A Focus on {AIDS}},
+  editor    = {Sechrest, L. and Freeman, H. and Mulley, A.},
+  publisher = {US Public Health Service, National Center for Health Services Research},
+  year      = {1989},
+  pages     = {113--159}
+}
+
+@article{swanson2018,
+  author  = {Swanson, Sonja A. and Hern{\'a}n, Miguel A. and Miller, Matthew and Robins, James M. and Richardson, Thomas S.},
+  title   = {Partial Identification of the Average Treatment Effect Using Instrumental Variables: Review of Methods for Binary Instruments, Treatments, and Outcomes},
+  journal = {Journal of the American Statistical Association},
+  year    = {2018},
+  volume  = {113},
+  number  = {522},
+  pages   = {933--947},
+  doi     = {10.1080/01621459.2018.1434530}
+}
+
+@article{ramsahai2012,
+  author  = {Ramsahai, Roland R.},
+  title   = {Causal Bounds and Observable Constraints for Non-deterministic Models},
+  journal = {Journal of Machine Learning Research},
+  year    = {2012},
+  volume  = {13},
+  pages   = {829--848}
+}
+
+@article{gabriel2022ods,
+  author  = {Gabriel, Erin E. and Sachs, Michael C. and Sj{\"o}lander, Arvid},
+  title   = {Causal Bounds for Outcome-Dependent Sampling in Observational Studies},
+  journal = {Journal of the American Statistical Association},
+  year    = {2022},
+  volume  = {117},
+  number  = {538},
+  pages   = {939--950}
+}
+
+@article{cai2007,
+  author  = {Cai, Zhihong and Kuroki, Manabu and Sato, Tosiya},
+  title   = {Non-parametric Bounds on Treatment Effects with Non-compliance by Covariate Adjustment},
+  journal = {Statistics in Medicine},
+  year    = {2007},
+  volume  = {26},
+  number  = {16},
+  pages   = {3188--3204},
+  doi     = {10.1002/sim.2766}
+}
+
+@misc{levis2023,
+  author       = {Levis, Alexander W. and Bonvini, Matteo and Zeng, Zhenghao and Keele, Luke and Kennedy, Edward H.},
+  title        = {Covariate-assisted Bounds on Causal Effects with Instrumental Variables},
+  year         = {2023},
+  eprint       = {2301.12106},
+  archivePrefix = {arXiv}
+}
+
+@misc{duarte2021,
+  author       = {Duarte, Guilherme and Finkelstein, Noam and Knox, Dean and Mummolo, Jonathan and Shpitser, Ilya},
+  title        = {An Automated Approach to Causal Inference in Discrete Settings},
+  year         = {2021},
+  eprint       = {2109.13471},
+  archivePrefix = {arXiv}
+}
+
+@article{tian2000,
+  author  = {Tian, Jin and Pearl, Judea},
+  title   = {Probabilities of Causation: Bounds and Identification},
+  journal = {Annals of Mathematics and Artificial Intelligence},
+  year    = {2000},
+  volume  = {28},
+  pages   = {287--313}
+}
+
+@inproceedings{shpitser2007,
+  author    = {Shpitser, Ilya and Pearl, Judea},
+  title     = {What Counterfactuals can be Tested},
+  booktitle = {Proceedings of the Twenty-Third Conference on Uncertainty in Artificial Intelligence},
+  year      = {2007},
+  pages     = {352--359}
+}
+
+@book{pearl2009,
+  author    = {Pearl, Judea},
+  title     = {Causality},
+  edition   = {2},
+  publisher = {Cambridge University Press},
+  address   = {New York},
+  year      = {2009}
+}
+
+@book{dantzig1963,
+  author    = {Dantzig, George B.},
+  title     = {Linear Programming and Extensions},
+  publisher = {Princeton University Press},
+  address   = {Princeton},
+  year      = {1963}
+}
+
+@incollection{motzkin1953,
+  author    = {Motzkin, T. S. and Raiffa, H. and Thompson, G. L. and Thrall, R. M.},
+  title     = {The Double Description Method},
+  booktitle = {Contributions to the Theory of Games},
+  volume    = {2},
+  pages     = {51--73},
+  year      = {1953}
+}
+
+@misc{fukuda2018,
+  author = {Fukuda, Komei},
+  title  = {cdd, cddplus and cddlib homepage},
+  year   = {2018},
+  note   = {Swiss Federal Institute of Technology, Zurich},
+  url    = {https://people.inf.ethz.ch/fukudak/cdd_home/}
+}
+
+@article{didelez2007,
+  author  = {Didelez, Vanessa and Sheehan, Nuala},
+  title   = {Mendelian Randomization as an Instrumental Variable Approach to Causal Inference},
+  journal = {Statistical Methods in Medical Research},
+  year    = {2007},
+  volume  = {16},
+  pages   = {309--330}
+}
+
+@article{cai2008,
+  author  = {Cai, Zhihong and Kuroki, Manabu and Pearl, Judea and Tian, Jin},
+  title   = {Bounds on Direct Effects in the Presence of Confounded Intermediate Variables},
+  journal = {Biometrics},
+  year    = {2008},
+  volume  = {64},
+  pages   = {695--701}
+}
+
+@article{sjolander2009,
+  author  = {Sj{\"o}lander, Arvid},
+  title   = {Bounds on Natural Direct Effects in the Presence of Confounded Intermediate Variables},
+  journal = {Statistics in Medicine},
+  year    = {2009},
+  volume  = {28},
+  pages   = {558--571}
+}

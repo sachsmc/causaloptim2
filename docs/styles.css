@@ -1,0 +1,4 @@
+/* Lean declaration links produced by lean-links.lua */
+a.lean-decl code { color: #6a3fa0; }
+a.lean-decl::after { content: " ⊢"; font-size: 0.75em; color: #6a3fa0; }
+.status-proved { color: #1b7f3b; }

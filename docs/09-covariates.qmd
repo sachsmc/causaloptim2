@@ -1,0 +1,112 @@
+# Covariates {#sec-covariates}
+
+Measured covariates are a common source of confusion for bounds, because "adding a covariate" can mean several things and each
+has a different guarantee. This chapter follows @jonzon2025covariates and the Lean development of its Propositions 1--2.
+
+## Three bounds
+
+Let $S$ be an observed covariate, $L$ a valid lower bound of the query $\theta$ that does not use $S$, and $L_s$ the same bound
+with every observed probability conditioned on $S = s$.
+
+| Name | Definition | Guarantee |
+|---|---|---|
+| **cm**, covariate-marginal | $L(P_O)$: ignore $S$ | valid; its sharpness refers to the model without $S$ |
+| **ca**, covariate-averaged | $\bar L(P_O) = \int L_s(P_{O\mid s})\, dP_S(s)$ | valid if $\{L_s\}$ is pointwise valid; sharp iff $\{L_s\}$ is uniformly sharp |
+| **co**, covariate-optimal | the sharp bound for the model *with $S$ in the DAG* | sharp (when the model with $S$ is admissible) |
+
+: The three covariate bounds [@jonzon2025covariates; `spec/proposal.md` §6] {#tbl-cov}
+
+Computing $L_s$ needs **no new vertex enumeration**: it is the base bound with every observable conditioned on $S = s$. For a discrete
+$S$, $\bar L = \sum_s P(S{=}s)\, L_s$ is a symbolic expression like any other bound. The covariate-optimal bound, when it can be
+computed, is contained in both of the others.
+
+## Proposition 1: averaging preserves validity
+
+> **Proposition 1** [@jonzon2025covariates, §4]. If $\{L_s\}$ is pointwise valid for $\{\theta_s\}$ under $G$, then the covariate-averaged bound
+> $\bar L$ is a valid lower bound of $\theta$ under $G$.
+
+The proof is one line: $L_s(P_{O|s}) \le \theta_s(P_V)$ for every $s$; integrate against $P_S$ and use $\theta = \int \theta_s\, dP_S$.
+Lean: `Covariates.proposition1`, and `Covariates.stratified_avg_valid` for the stratified LP bounds.
+
+## Proposition 2: averaging is sharp exactly when the family is uniformly sharp
+
+> **Proposition 2.** The covariate-averaged lower bound $\bar L$ is sharp for $\theta$ under $G$ if and only if $\{L_s\}$ is uniformly
+> sharp for $\{\theta_s\}$ under $G$.
+
+Pointwise sharpness of each $L_s$ is **not enough** (see @sec-valid-sharp for the definitions). The Lean development proves both
+directions and the examples that show the hypotheses are needed:
+
+* `Covariates.proposition2`, with the two directions `Covariates.sharp_avgBound_of_uniformlySharp` (uniformly sharp implies the averaged
+  bound is sharp) and `Covariates.uniformlySharp_of_sharp_avgBound` (the converse);
+* uniformly sharp implies pointwise sharp (`Covariates.CovariateSetting.UniformlySharp.pointwiseSharp`); the converse fails
+  (`Covariates.pointwiseSharp_not_uniformlySharp`);
+* dropping pointwise validity breaks the "sharp implies uniformly sharp" direction (`Covariates.proposition2_needs_pointwiseValid`);
+* stratified LP bounds (Proposition 4 per stratum, unrestricted strata) are pointwise valid and uniformly sharp, so their average is
+  valid and sharp (`Covariates.stratified_pointwiseValid`, `Covariates.stratified_uniformlySharp`, `Covariates.stratified_avg_valid`,
+  `Covariates.stratified_avg_sharp`).
+
+### Hypotheses that every citation of Proposition 2 must carry
+
+The Lean statement makes explicit what the paper's wording ("Proposition 2 ... applies to all settings") leaves implicit. From the
+card that formalized it (L2) and the Lean README:
+
+* $S$ is **observed**: $P_S$ and $P_{O\mid s}$ are functions of $P_O$, and $P_S$ is a probability vector;
+* $\{L_s\}$ is **pointwise valid** (needed for the "sharp implies uniformly sharp" direction);
+* **$S$ is finite.** Finiteness is *necessary* for "sharp implies uniformly sharp": that direction fails for countably infinite $S$
+  (`Covariates.proposition2_forward_fails_countable`). The Lean README states that finiteness also repairs a gap in the published proof
+  (the supplement's proof of that direction drops a factor $P_S(A)$);
+* "$P_S$-almost every $s$" is formalized as "every $s$ with $P_S(s) > 0$";
+* no infimum has to be attained.
+
+So the engine's claims about covariate averaging are **for finite (discrete) $S$**, which is also what the app supports.
+
+## Examples
+
+Two small illustrations from @jonzon2025covariates (§4.1), binary confounded $X \to Y$ with a binary $S$:
+
+* **$S$ model 1** (Figure 3b of the paper; $S$ is an additional instrument). Each $L_s$ is sharp, the family is **not** uniformly sharp,
+  and the averaged bound is not sharp (the sharp bounds are the Balke--Pearl bounds).
+* **$S$ model 2** (Figure 3c). The family is pointwise and uniformly sharp, and cm = ca = co: averaging is sharp but does not narrow
+  the bound.
+
+In the instrumental-variable setting with the assumptions $Z \perp\!\!\!\perp \{Y(z), X(z)\} \mid S$ and $Y(x,z) = Y(x)$, the
+Balke--Pearl bounds conditional on $S = s$ are pointwise valid (Proposition 3 there), so the averaged bounds are valid (Corollary 1 there);
+@cai2007 showed that they are never wider than the marginal ones when $S \perp\!\!\!\perp Z$. For binary $Z, X, Y, S$ in the model of
+their Figure 5e, the conditional bounds are uniformly sharp (Proposition 4 there), so the averaged bound is sharp. **These two
+instrumental-variable propositions are not formalized in Lean.**
+
+The six simulation settings (a)--(f) of the paper compare cm, ca and co. In (a) and (b) all three coincide. In (c) and (d), where
+$S$ and $Z$ are joint instruments, co is strictly narrower than ca and cm. In (e) ca = co and cm is strictly wider. In (f), which violates
+the conditions of @cai2007 and @levis2023, co is strictly inside ca. The lesson drawn in the paper is that sharpness "is a nuanced concept
+requiring a clear statement of the assumed model".
+
+## The covariate workflow of the software
+
+Planned for causaloptim2 (cards V1--V3, design decision D5; `spec/api.md` §10):
+
+1. The user adds $S$ with a **role**: *ancillary* (position in the DAG unspecified; this is the setting of @levis2023, with
+   assumptions 1--2 only) or *placed in the DAG*.
+2. The engine reports **cm, ca and co side by side**, each with its guarantee label. The covariate-optimal bound is computed only when
+   the model with $S$ added satisfies the admissibility conditions of @sec-admissible (with `OnlyR`); otherwise the software reports
+   "co not available in 2.0" (it would need data-weighted objectives, a future project).
+3. **Sharpness audit** (Proposition 2 made computational): compare ca with co exactly at the data and across sampled distributions, and
+   report either "ca is sharp at these data" or "ca is not sharp: gap = ..." with an exact counterexample distribution.
+4. **Validity audit** for a placed covariate. Pointwise validity requires that the conditional model given $S = s$ satisfy the base
+   model's assumptions. A sufficient graphical criterion (no collider path through $S$ connecting the left-side and right-side latent
+   structure) is the **planner's derivation and is unproved**; the paper's setting (f) is valid in simulation although it violates the
+   criterion, so it can only be sufficient. Until it is proved, validity is reported as "checked by audit", never as guaranteed.
+5. **Continuous or high-dimensional $S$** (R and Python packages): the user provides fitted conditional-probability predictions
+   $\hat p(\cdot\mid S_i)$ from any model, and the package computes $n^{-1}\sum_i L(\hat p(\cdot \mid S_i))$ with bootstrap
+   intervals. The influence-function estimators of @levis2023 are not planned (D5).
+
+## Sources {.unnumbered}
+
+* Definitions, Propositions 1--4, Corollary 1, examples, simulation settings (a)--(f): @jonzon2025covariates.
+* Earlier covariate-averaged IV bounds: @cai2007; @levis2023 (their Theorem 1, restated in pointwise and uniform terms by the above).
+* Workflow, labels, audits: `spec/proposal.md` §6, `spec/api.md` §10.
+* Hypotheses and the finiteness of $S$: the Lean development @causaloptimlean, `Covariates.lean` and its README row.
+* Lean: `Covariates.proposition1`, `Covariates.proposition2`, `Covariates.sharp_avgBound_of_uniformlySharp`,
+  `Covariates.uniformlySharp_of_sharp_avgBound`, `Covariates.CovariateSetting.UniformlySharp.pointwiseSharp`,
+  `Covariates.pointwiseSharp_not_uniformlySharp`, `Covariates.proposition2_needs_pointwiseValid`,
+  `Covariates.proposition2_forward_fails_countable`, `Covariates.stratified_pointwiseValid`, `Covariates.stratified_avg_valid`,
+  `Covariates.stratified_uniformlySharp`, `Covariates.stratified_avg_sharp`.

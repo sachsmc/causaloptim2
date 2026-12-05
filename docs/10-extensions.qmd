@@ -1,0 +1,106 @@
+# Extensions and future work {#sec-extensions}
+
+The method of @sachs2023jcgs has a clear boundary (@sec-admissible). causaloptim2 extends it in four ways that stay
+*inside the linear framework*, so each keeps a theorem behind it (**Tier A**, design decision D4). Everything that would need new
+theory or nonlinear optimization is future work and is **not** part of 2.0.
+
+## Tier A: shipped in 2.0
+
+### A1: semantic query admissibility
+
+The syntactic Conditions 5--6 are replaced by the exactly checkable condition `OnlyR` (@sec-queries).
+
+* **Theory.** Lean's `Bound.proposition4_valid` and `Bound.proposition4_tight` already take `Q.OnlyR J` as hypothesis, so nothing new needs proving.
+* **Gain.** Any query whose event is determined by the right-side response functions gets valid and tight bounds, even if it breaks Conditions 5--6.
+* **Engine.** `check_query()`, diagnostic `Q120` otherwise.
+
+### A2: linear observation maps and data fusion
+
+The observed quantities need not be the full joint table. They may be any **linear functionals of $q$**: marginal tables (the
+"bivariate" observations of Ramsahai, described in @jonzon2025covariates §3), cells that are not observed, experimental-arm data $p(y \mid \mathrm{do}(x))$, possibly
+combined with observational data. The feasible set becomes $\{q \in \Delta : K P q = m\}$ for a known matrix $K$ (and extra rows
+$\alpha_j^\top q = e_j$ for experimental probabilities $e_j$).
+
+* **Theory (Lean, beyond the paper).** Proposition 4 for these maps: compactness `Bound.isCompact_feasibleSetObs`, validity
+  `Bound.proposition4Obs_valid`, tightness `Bound.proposition4Obs_tight`, certificates linear in $(m, d)$
+  (`Bound.dual_certificate_le_lowerBoundObs`, `Bound.upperBoundObs_le_dual_certificate`), the fused observational plus experimental case
+  (`Bound.compatibleFused_iff`, `Bound.proposition4Fused_valid`, `Bound.proposition4Fused_tight`,
+  `Bound.dual_certificate_le_lowerBoundFused`, `Bound.upperBoundFused_le_dual_certificate`), and the recovery of Proposition 4
+  for $K = 1$ (`Bound.feasibleSetObs_one`, `Bound.compatibleObs_one_iff`). The README row is labelled "*Extension (not in the paper): Tier A2*".
+* **Scope, as proved.**
+    * $K$ acts on the conditional distribution $p(w_R \mid w_L)$.
+    * Tables pooled across left-side strata are covered only when the left-side marginal is known, and tightness then does not
+      reproduce that marginal.
+    * Selection $S = 1$ (outcome-dependent sampling) is **not** covered by the theorems.
+    * Experimental queries must satisfy `OnlyR`.
+* **Engine.** `set_observation(regime = ...)` (cards X1; `spec/api.md` §1), which makes the regime a declared and checked part of the
+  model; today's code handles some of these cases ad hoc.
+
+### A3: symbolic sensitivity parameters
+
+Linear constraints with parameters on the right-hand side, for instance "the proportion of defiers is at most $\delta$":
+`p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`.
+
+* **Theory.** The parameters enter the LP's right-hand side, hence the dual objective linearly: the bounds are max/min of affine
+  functions of $(p, \delta)$. For **each fixed $\delta$** the problem is an instance of Proposition 4 with the constraint $Bq \ge d$, so
+  the bounds are valid **and sharp for that $\delta$** (the statement of Proposition 4 allows "any additional linear constraints
+  $Bq \ge d$", and the Lean theorems take `Bmat` and `d` as arguments). The label is `sharp` with the reason `parameters_pointwise`.
+* **What is not claimed.** Sharpness is *for each value* of the parameter, not uniform in $\delta$ in any special sense, and the parameter
+  is a sensitivity analysis, not an estimate.
+* **Engine.** `add_parameter()`; plots of the bounds against $\delta$ in the app. $\delta = 0$ must reproduce the monotone-IV bounds (card X2).
+
+### A4: explicit relaxation
+
+When the drawn model is outside the class, the engine embeds it in the nearest admissible supermodel, reports exactly which
+assumptions were dropped, and labels the result `valid_not_guaranteed_sharp` (@sec-relaxations). Today's software does this silently.
+
+## Future work
+
+### Observed-weight objectives (Tier B1)
+
+Queries whose event depends on left-side variables through observed marginals: marginal effects when a left-side covariate has arrows
+into the right side; effects on the treated with a non-empty left side (Condition 6(iii)). The objective is
+$\sum_s p(s)\, \alpha_s^\top q$, linear in $q$ with data-dependent coefficients.
+
+* **Numerically** (planner's derivation) this is one exact LP per data set and valid and sharp; *symbolically* it is a parametric-objective LP.
+* It is the same problem as the covariate-optimal bound for left-side covariates (@sec-covariates).
+* Not implemented in 2.0: the software reports `OnlyR` failures (Q120) and "co not available" instead.
+
+### Nonlinear models (Tier B2) and critical regions
+
+Independent latent components that cannot be merged without losing assumptions (more than two sides, or downstream districts)
+lead to genuinely nonlinear problems. The route would be polynomial optimization with valid outer bounds and a reported gap
+[in the spirit of @duarte2021], or enumeration of multi-parametric-LP critical regions to avoid enumerating irrelevant dual vertices.
+Both are research projects and out of scope for 2.0.
+
+### Bellot (2026): a graphical criterion for linear bounds
+
+@bellot2026 (arXiv:2611.33950, version 1, a preprint) studies discrete models in which latent confounding is given by **hyperedges**
+(distinct hyperedges carry independent latents) with at most two per c-component. Its main theorem: the sharp bounds are the optimum of one
+LP for every positive observed table **if and only if** three tests hold (every removed c-component is saturated, every remaining one is
+covered, and the objective is linear after reductions). The reductions include *pinning* of unconfounded variables evaluated in
+one world, removal of unread components, and a root-block lemma for two latents. The accompanying Python package `partialid`
+solves such LPs **numerically** and returns `tight = True/False`; the paper states that closed-form symbolic bounds are outside its scope.
+
+Relation to this book:
+
+* The class is strictly larger than that of @sachs2023jcgs: four small graphs (a mediated chain, two independent instruments, an
+  instrument with $Z \leftrightarrow X$, and a pair chain) are LPs under Bellot's criterion but outside Conditions 1--4 as stated
+  (`spec/proposal.md` §10.1).
+* **Not implemented, by decision (D12--D14).** The 2.0 data model stores latent confounding as explicit latent sets, a bidirected arc being a
+  set of size 2, so that the future project needs no schema change, but 2.0 semantics are those of Sachs et al.
+* The four graphs are corpus cases for A4 (card X3). The proposal's expected labels are "valid; sharpness not guaranteed" for the
+  mediated chain, $Z \leftrightarrow X$ and the pair chain, and `sharp` for two independent instruments; the last is the planner's
+  reading of Corollary 2 and is to be verified.
+* None of Bellot's results is formalized in Lean; a refactor from the left/right split to a hyperedge/c-component model would be needed
+  (`spec/proposal.md` §10.6). Its proofs are terse and the paper is a v1 preprint, so labels would rely only on the sufficiency direction.
+
+## Sources {.unnumbered}
+
+* A1: Lean `Bound.proposition4_valid`, `Bound.proposition4_tight`; `spec/proposal.md` §5.
+* A2: Lean `Observation.lean` ([@causaloptimlean]); observation maps: @jonzon2025covariates §3; scope notes from the L1 card.
+* A3: @sachs2023jcgs Proposition 4 ("additional linear constraints"); `spec/query-language.md` §6.3, `spec/proposal.md` §5.
+* A4: @sachs2023jcgs Corollary 2; `spec/bound-result.schema.json`.
+* Future: @bellot2026; `spec/proposal.md` §5 (Tier B), §10; @duarte2021.
+* Lean: `Bound.isCompact_feasibleSetObs`, `Bound.proposition4Obs_valid`, `Bound.proposition4Obs_tight`, `Bound.feasibleSetObs_one`,
+  `Bound.compatibleObs_one_iff`, `Bound.compatibleFused_iff`, `Bound.proposition4Fused_valid`, `Bound.proposition4Fused_tight`.

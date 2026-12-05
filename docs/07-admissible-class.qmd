@@ -1,0 +1,109 @@
+# The admissible class and its limits {#sec-admissible}
+
+The guarantee of @sec-valid-sharp holds for a *class* of models and queries. This chapter lists the conditions, says
+what each one is for, shows how the engine checks them, and says what is outside.
+
+## The six conditions
+
+@sachs2023jcgs state the class as six conditions. The first four concern the DAG, the last two the query. $W_L$ and $W_R$ are the
+two sides of @sec-linear-relations.
+
+| # | Condition | Used for |
+|---|---|---|
+| 1 | Every edge between $W_L$ and $W_R$ is directed from $W_L$ to $W_R$. | Prop. 2 (linear relations) |
+| 2 | No unmeasured variable has children on both sides. | Prop. 2 |
+| 3 | One unmeasured $U_L$ is a parent of all left-side variables (worst-case confounding on the left). | no further constraints (Prop. 2, completeness) |
+| 4 | One unmeasured $U_R$ is a parent of all right-side variables (worst-case confounding on the right). | no further constraints; **sharpness** |
+| 5 | All outcome variables of the query are in $W_R$. | Prop. 3 (query is $\alpha^\top q$) |
+| 6 | If $W_L \ne \emptyset$: intervened left variables have no left children; all paths from $W_L$ to $W_R$ are blocked by the intervention set; the query has no factual events. | Prop. 3 |
+
+: Conditions 1--6 [@sachs2023jcgs, §3--4] {#tbl-conditions}
+
+Propositions use them in this way: Proposition 2 needs 1--2 (3--4 add completeness), Proposition 3 needs 1, 2, 5, 6 and
+Proposition 4 (**valid and tight**) needs all six, plus optional linear constraints $Bq \ge d$.
+
+Conditions 3 and 4 are not restrictions on the *world* but statements about what the method does **not** assume: they say the
+unmeasured variables on a side act as one worst-case common cause. A DAG that shows *less* confounding is still handled; the
+bound then is valid but its sharpness is no longer guaranteed (@sec-relaxations).
+
+## `OnlyR` replaces Conditions 5--6
+
+Conditions 5--6 are sufficient for the query to be an $\alpha^\top q$, not necessary. causaloptim2 tests the **semantic** condition
+`OnlyR`: the query event is determined by the right-side response functions (@sec-queries). `OnlyR` is checked
+exactly by enumerating the response types (Tier A1), which makes the admissible set of queries larger than the syntactic one,
+with the same theorem (`Bound.proposition4_valid` and `Bound.proposition4_tight` take `Q.OnlyR J` as hypothesis). The two
+1.1.0 failures described in @sec-queries are a different matter: they come from inconsistent path completion, not
+from the conditions.
+
+## Choosing the sides
+
+In 1.x the user assigns variables to the left and right box and adds the `Ul`/`Ur` latent variables by hand. In causaloptim2 the
+sides are **derived and shown**, and the user can override them.
+
+* Condition 1 forces the right side to be closed under descendants. Condition 2 forces it to be a union of *districts*
+  (connected components of the graph of unmeasured common causes).
+* So for a query with outcome set $O$ take the right side $R^*$ to be the smallest descendant-closed union of districts that
+  contains $O$, put everything else on the left, and then test `OnlyR`. If that fails, enlarge $R$ (see below).
+* Alternative admissible partitions are listed together with what each costs (the size $\aleph_R$).
+
+::: {.callout-note}
+## What is proved about the side assignment
+The side-assignment rule (`spec/proposal.md` §3.3) is the planner's derivation, and the Lean development (chapter 10,
+`Partition.lean`) now proves part of it. It is an extension beyond the 2023 paper.
+
+* **A unique minimal admissible right side exists.** Admissible right sides (outcomes inside $R$, closed under descendants, a union of districts,
+  and the query satisfies `OnlyR`) are closed under intersection (`Partition.Admissible.inter`, `Partition.onlyRSet_inter`), so there is a
+  smallest one (`Partition.admissible_minAdmissible`, `Partition.minAdmissible_subset`, `Partition.eq_minAdmissible_of_minimal`).
+  It equals the least descendant-closed union of districts $R^*$ **when $R^*$ itself satisfies `OnlyR`**
+  (`Partition.minAdmissible_eq_minGraphAdmissible`). This is the rule the engine applies.
+* **Enlarging $R$ gives nested bounds only if the data fit the coarser model** (`Partition.valueSet_subset`, `Partition.bounds_nested`,
+  `Partition.lp_bounds_nested`). That hypothesis is necessary (`Partition.valueSet_subset_needs_compatibility`,
+  `Partition.counterexample_admissible`), and the two model classes are not nested (`Partition.model_not_mem_coarser`), so a bound
+  from a larger $R$ is not a superset of the smaller one for every data set.
+
+Not proved: that the *engine's implementation* of the rule matches these statements. It is checked against a brute-force search
+over partitions (`admissible_right_sides_brute_force`) and the corpus, and the user can override the assignment.
+:::
+
+The bounds do not depend on the direction of edges *within* the left side, unless the query intervenes on them
+(@sec-linear-relations).
+
+## What is inside
+
+Familiar problems that satisfy the conditions (with the sides chosen appropriately) include
+
+* the confounded exposure--outcome pair with any number of levels (@sachs2023jcgs §6.1);
+* instrumental variables, single or several, including categorical instruments: a single four-level instrument gives exactly the
+  bounds of two binary ones (@sachs2023jcgs §6.2), which is the Mendelian-randomization setting of @didelez2007;
+* mediation with a confounded mediator, including natural direct and indirect effects (`spec/examples/mediator-nde.cobound`,
+  @jonzon2023rj §5.1);
+* measurement error in the outcome with a monotonicity constraint (@sachs2023jcgs §6.3).
+
+## What is outside
+
+* **Missing worst-case confounding** (Condition 4 fails). Example: unconfounded outcome-dependent sampling, where the sampling
+  indicator $S$ has no arrow from $U_R$ [@gabriel2022ods]. The LP bounds are still **valid**
+  (@sec-relaxations) but not guaranteed sharp.
+* **Edges from the right to the left** (Condition 1), or an unmeasured cause shared by both sides (Condition 2). Then the linear
+  relation of Proposition 2 is not available. The engine either assigns different sides or reports why.
+* **Queries that depend on left-side variation** (`OnlyR` fails), for instance the effect on the treated when the left side is non-empty.
+  The engine reports why (Q120). It may enlarge the right side, which gives a valid relaxation, or ask you to; the proposal's
+  Tier B1 would handle them with data-dependent coefficients and is not part of 2.0 (@sec-extensions).
+* **Nonlinear queries**: ratios such as a relative risk or an odds ratio, products of probabilities.
+* **Non-categorical observed variables** without discretization.
+
+The conditions are **sufficient, not necessary**: "we cannot rule out that there exist problems outside of our class that can be
+stated as linear" [@sachs2023jcgs, §7]. Proposition 4 only says what is *guaranteed*. A later paper [@bellot2026] gives necessary and sufficient
+conditions for a larger class (every confounded component with at most two hidden causes) and shows that four small graphs
+are LPs although they lie outside the class of Sachs et al. Its criterion is not part of 2.0 and its proofs are not formalized;
+see @sec-extensions.
+
+## Sources {.unnumbered}
+
+* Conditions 1--6, Propositions 2--4, Figure 3: @sachs2023jcgs §3--5, §7; proofs @sachs2023supp S1.
+* Examples: @sachs2023jcgs §6; @jonzon2023rj §5; @gabriel2022ods for outcome-dependent sampling.
+* Side assignment, `OnlyR` check, A1: `spec/proposal.md` §3.3, §5; `spec/query-language.md` §3, §7.
+* Beyond the class: @bellot2026 (summary in `spec/proposal.md` §10, not implemented).
+* Lean ([@causaloptimlean]): `Bound.proposition4_valid`, `Bound.proposition4_tight`, `Query.AtomicQuery.OnlyR`,
+  `Bound.Compatible`, `Partition.admissible_minAdmissible`, `Partition.minAdmissible_eq_minGraphAdmissible`,
+  `Partition.valueSet_subset_needs_compatibility` (side partition, extension, Lean chapter 10).

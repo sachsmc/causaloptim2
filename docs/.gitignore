@@ -1,0 +1,9 @@
+_book/
+.quarto/
+/.jupyter_cache/
+*_files/
+site_libs/
+
+/.quarto/
+**/*.quarto_ipynb
+__pycache__/
