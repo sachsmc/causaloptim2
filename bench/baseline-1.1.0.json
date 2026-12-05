@@ -14,7 +14,7 @@
     "rcdd": "1.6.1",
     "igraph": "2.1.4"
   },
-  "generated": "2026-12-05 00:26:09 CET",
+  "generated": "2026-12-05 08:11:52 CET",
   "cases": {
     "unconfounded_xy": {
       "status": "ok",
@@ -22,13 +22,13 @@
       "n_p": 4,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.013,
-      "create_linearcausalproblem_s": 0.007,
-      "optimize_effect_2_s": 0.001,
-      "scdd_min_s": 0,
+      "create_causalmodel_s": 0.018,
+      "create_linearcausalproblem_s": 0.01,
+      "optimize_effect_2_s": 0.002,
+      "scdd_min_s": 0.001,
       "scdd_max_s": 0.001,
-      "scdd_s": 0.001,
-      "total_s": 0.021
+      "scdd_s": 0.002,
+      "total_s": 0.03
     },
     "confounded_xy": {
       "status": "ok",
@@ -36,13 +36,13 @@
       "n_p": 4,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.013,
-      "create_linearcausalproblem_s": 0.006,
+      "create_causalmodel_s": 0.016,
+      "create_linearcausalproblem_s": 0.01,
       "optimize_effect_2_s": 0.002,
       "scdd_min_s": 0.001,
       "scdd_max_s": 0.001,
       "scdd_s": 0.002,
-      "total_s": 0.021
+      "total_s": 0.028
     },
     "confounded_x3_2v0": {
       "status": "ok",
@@ -50,13 +50,13 @@
       "n_p": 6,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.022,
-      "create_linearcausalproblem_s": 0.014,
+      "create_causalmodel_s": 0.03,
+      "create_linearcausalproblem_s": 0.017,
       "optimize_effect_2_s": 0.005,
       "scdd_min_s": 0.002,
       "scdd_max_s": 0.002,
       "scdd_s": 0.004,
-      "total_s": 0.041
+      "total_s": 0.052
     },
     "confounded_x3_1v0": {
       "status": "ok",
@@ -64,13 +64,13 @@
       "n_p": 6,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.023,
-      "create_linearcausalproblem_s": 0.014,
-      "optimize_effect_2_s": 0.004,
+      "create_causalmodel_s": 0.029,
+      "create_linearcausalproblem_s": 0.019,
+      "optimize_effect_2_s": 0.005,
       "scdd_min_s": 0.002,
       "scdd_max_s": 0.002,
       "scdd_s": 0.004,
-      "total_s": 0.041
+      "total_s": 0.053
     },
     "confounded_x3_2v1": {
       "status": "ok",
@@ -78,13 +78,13 @@
       "n_p": 6,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.023,
-      "create_linearcausalproblem_s": 0.015,
-      "optimize_effect_2_s": 0.004,
+      "create_causalmodel_s": 0.027,
+      "create_linearcausalproblem_s": 0.017,
+      "optimize_effect_2_s": 0.005,
       "scdd_min_s": 0.002,
       "scdd_max_s": 0.002,
       "scdd_s": 0.004,
-      "total_s": 0.042
+      "total_s": 0.049
     },
     "iv_ate": {
       "status": "ok",
@@ -92,13 +92,13 @@
       "n_p": 8,
       "terms_lower": 8,
       "terms_upper": 8,
-      "create_causalmodel_s": 0.039,
-      "create_linearcausalproblem_s": 0.03,
-      "optimize_effect_2_s": 0.006,
-      "scdd_min_s": 0.002,
+      "create_causalmodel_s": 0.048,
+      "create_linearcausalproblem_s": 0.037,
+      "optimize_effect_2_s": 0.007,
+      "scdd_min_s": 0.003,
       "scdd_max_s": 0.002,
-      "scdd_s": 0.004,
-      "total_s": 0.075
+      "scdd_s": 0.005,
+      "total_s": 0.092
     },
     "iv_monotone": {
       "status": "ok",
@@ -106,13 +106,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.033,
-      "create_linearcausalproblem_s": 0.023,
-      "optimize_effect_2_s": 0.003,
-      "scdd_min_s": 0.001,
-      "scdd_max_s": 0.001,
-      "scdd_s": 0.002,
-      "total_s": 0.059
+      "create_causalmodel_s": 0.042,
+      "create_linearcausalproblem_s": 0.029,
+      "optimize_effect_2_s": 0.004,
+      "scdd_min_s": 0.002,
+      "scdd_max_s": 0.002,
+      "scdd_s": 0.004,
+      "total_s": 0.075
     },
     "iv_complier_defier": {
       "status": "ok",
@@ -120,13 +120,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.039,
-      "create_linearcausalproblem_s": 0.063,
-      "optimize_effect_2_s": 0.005,
+      "create_causalmodel_s": 0.047,
+      "create_linearcausalproblem_s": 0.074,
+      "optimize_effect_2_s": 0.006,
       "scdd_min_s": 0.002,
       "scdd_max_s": 0.002,
       "scdd_s": 0.004,
-      "total_s": 0.107
+      "total_s": 0.127
     },
     "iv_treated_nonlinear": {
       "status": "expected_error",
@@ -134,9 +134,9 @@
       "n_p": 8,
       "terms_lower": null,
       "terms_upper": null,
-      "create_causalmodel_s": 0.039,
-      "create_linearcausalproblem_s": 0.02,
-      "total_s": 0.059
+      "create_causalmodel_s": 0.048,
+      "create_linearcausalproblem_s": 0.023,
+      "total_s": 0.071
     },
     "med_total": {
       "status": "ok",
@@ -144,13 +144,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.118,
-      "create_linearcausalproblem_s": 0.068,
+      "create_causalmodel_s": 0.138,
+      "create_linearcausalproblem_s": 0.083,
       "optimize_effect_2_s": 0.015,
       "scdd_min_s": 0.007,
       "scdd_max_s": 0.007,
       "scdd_s": 0.014,
-      "total_s": 0.201
+      "total_s": 0.236
     },
     "med_total_alt": {
       "status": "ok",
@@ -158,13 +158,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.116,
-      "create_linearcausalproblem_s": 0.069,
-      "optimize_effect_2_s": 0.014,
+      "create_causalmodel_s": 0.138,
+      "create_linearcausalproblem_s": 0.08,
+      "optimize_effect_2_s": 0.016,
       "scdd_min_s": 0.007,
-      "scdd_max_s": 0.007,
-      "scdd_s": 0.014,
-      "total_s": 0.199
+      "scdd_max_s": 0.008,
+      "scdd_s": 0.015,
+      "total_s": 0.234
     },
     "med_cde": {
       "status": "ok",
@@ -172,13 +172,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.117,
-      "create_linearcausalproblem_s": 0.12,
-      "optimize_effect_2_s": 0.014,
-      "scdd_min_s": 0.007,
-      "scdd_max_s": 0.006,
-      "scdd_s": 0.013,
-      "total_s": 0.251
+      "create_causalmodel_s": 0.138,
+      "create_linearcausalproblem_s": 0.153,
+      "optimize_effect_2_s": 0.017,
+      "scdd_min_s": 0.008,
+      "scdd_max_s": 0.007,
+      "scdd_s": 0.015,
+      "total_s": 0.308
     },
     "med_cde_mono": {
       "status": "ok",
@@ -186,13 +186,13 @@
       "n_p": 8,
       "terms_lower": 2,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.05,
-      "create_linearcausalproblem_s": 0.035,
-      "optimize_effect_2_s": 0.005,
+      "create_causalmodel_s": 0.053,
+      "create_linearcausalproblem_s": 0.038,
+      "optimize_effect_2_s": 0.006,
       "scdd_min_s": 0.002,
       "scdd_max_s": 0.002,
       "scdd_s": 0.004,
-      "total_s": 0.09
+      "total_s": 0.097
     },
     "med_nde": {
       "status": "ok",
@@ -200,13 +200,13 @@
       "n_p": 8,
       "terms_lower": 3,
       "terms_upper": 3,
-      "create_causalmodel_s": 0.116,
-      "create_linearcausalproblem_s": 0.129,
-      "optimize_effect_2_s": 0.015,
-      "scdd_min_s": 0.007,
-      "scdd_max_s": 0.006,
-      "scdd_s": 0.013,
-      "total_s": 0.26
+      "create_causalmodel_s": 0.131,
+      "create_linearcausalproblem_s": 0.16,
+      "optimize_effect_2_s": 0.017,
+      "scdd_min_s": 0.008,
+      "scdd_max_s": 0.008,
+      "scdd_s": 0.016,
+      "total_s": 0.308
     },
     "med_nde_mono": {
       "status": "ok",
@@ -214,13 +214,13 @@
       "n_p": 8,
       "terms_lower": 4,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.051,
-      "create_linearcausalproblem_s": 0.038,
-      "optimize_effect_2_s": 0.005,
+      "create_causalmodel_s": 0.06,
+      "create_linearcausalproblem_s": 0.047,
+      "optimize_effect_2_s": 0.006,
       "scdd_min_s": 0.002,
-      "scdd_max_s": 0.002,
-      "scdd_s": 0.004,
-      "total_s": 0.094
+      "scdd_max_s": 0.003,
+      "scdd_s": 0.005,
+      "total_s": 0.113
     },
     "med_nde_arvid": {
       "status": "ok",
@@ -228,13 +228,13 @@
       "n_p": 8,
       "terms_lower": 2,
       "terms_upper": 2,
-      "create_causalmodel_s": 0.094,
-      "create_linearcausalproblem_s": 0.099,
-      "optimize_effect_2_s": 0.012,
+      "create_causalmodel_s": 0.112,
+      "create_linearcausalproblem_s": 0.133,
+      "optimize_effect_2_s": 0.014,
       "scdd_min_s": 0.005,
       "scdd_max_s": 0.005,
       "scdd_s": 0.01,
-      "total_s": 0.205
+      "total_s": 0.259
     },
     "two_ivs": {
       "status": "ok",
@@ -242,13 +242,13 @@
       "n_p": 16,
       "terms_lower": 112,
       "terms_upper": 112,
-      "create_causalmodel_s": 0.905,
-      "create_linearcausalproblem_s": 0.739,
-      "optimize_effect_2_s": 0.352,
-      "scdd_min_s": 0.188,
-      "scdd_max_s": 0.148,
-      "scdd_s": 0.336,
-      "total_s": 1.996
+      "create_causalmodel_s": 0.973,
+      "create_linearcausalproblem_s": 0.765,
+      "optimize_effect_2_s": 0.354,
+      "scdd_min_s": 0.186,
+      "scdd_max_s": 0.147,
+      "scdd_s": 0.333,
+      "total_s": 2.092
     },
     "ods_case_control": {
       "status": "ok",
@@ -258,11 +258,11 @@
       "terms_upper": 1,
       "create_causalmodel_s": 0.026,
       "create_linearcausalproblem_s": 0.032,
-      "optimize_effect_2_s": 0.003,
-      "scdd_min_s": 0.001,
+      "optimize_effect_2_s": 0.004,
+      "scdd_min_s": 0.002,
       "scdd_max_s": 0.001,
-      "scdd_s": 0.002,
-      "total_s": 0.061
+      "scdd_s": 0.003,
+      "total_s": 0.062
     },
     "ods_iv": {
       "status": "ok",
@@ -270,13 +270,13 @@
       "n_p": 8,
       "terms_lower": 10,
       "terms_upper": 10,
-      "create_causalmodel_s": 0.143,
-      "create_linearcausalproblem_s": 0.188,
+      "create_causalmodel_s": 0.146,
+      "create_linearcausalproblem_s": 0.19,
       "optimize_effect_2_s": 0.019,
       "scdd_min_s": 0.01,
       "scdd_max_s": 0.007,
       "scdd_s": 0.017,
-      "total_s": 0.35
+      "total_s": 0.355
     },
     "iv_y3_true": {
       "status": "ok",
@@ -284,13 +284,13 @@
       "n_p": 12,
       "terms_lower": 52,
       "terms_upper": 52,
-      "create_causalmodel_s": 0.094,
-      "create_linearcausalproblem_s": 0.195,
-      "optimize_effect_2_s": 0.042,
-      "scdd_min_s": 0.019,
+      "create_causalmodel_s": 0.097,
+      "create_linearcausalproblem_s": 0.217,
+      "optimize_effect_2_s": 0.046,
+      "scdd_min_s": 0.02,
       "scdd_max_s": 0.015,
-      "scdd_s": 0.034,
-      "total_s": 0.331
+      "scdd_s": 0.035,
+      "total_s": 0.36
     },
     "iv_y3_eff1": {
       "status": "ok",
@@ -298,13 +298,13 @@
       "n_p": 12,
       "terms_lower": 52,
       "terms_upper": 52,
-      "create_causalmodel_s": 0.094,
-      "create_linearcausalproblem_s": 0.196,
-      "optimize_effect_2_s": 0.042,
-      "scdd_min_s": 0.019,
+      "create_causalmodel_s": 0.107,
+      "create_linearcausalproblem_s": 0.215,
+      "optimize_effect_2_s": 0.044,
+      "scdd_min_s": 0.02,
       "scdd_max_s": 0.015,
-      "scdd_s": 0.034,
-      "total_s": 0.332
+      "scdd_s": 0.035,
+      "total_s": 0.366
     },
     "iv_y3_eff2": {
       "status": "ok",
@@ -312,13 +312,13 @@
       "n_p": 12,
       "terms_lower": 52,
       "terms_upper": 52,
-      "create_causalmodel_s": 0.094,
-      "create_linearcausalproblem_s": 0.195,
-      "optimize_effect_2_s": 0.042,
+      "create_causalmodel_s": 0.133,
+      "create_linearcausalproblem_s": 0.201,
+      "optimize_effect_2_s": 0.044,
       "scdd_min_s": 0.02,
-      "scdd_max_s": 0.015,
-      "scdd_s": 0.035,
-      "total_s": 0.331
+      "scdd_max_s": 0.016,
+      "scdd_s": 0.036,
+      "total_s": 0.378
     },
     "iv_contaminated": {
       "status": "expected_error",
@@ -326,9 +326,9 @@
       "n_p": 8,
       "terms_lower": null,
       "terms_upper": null,
-      "create_causalmodel_s": 0.115,
-      "create_linearcausalproblem_s": 0.03,
-      "total_s": 0.145
+      "create_causalmodel_s": 0.132,
+      "create_linearcausalproblem_s": 0.031,
+      "total_s": 0.163
     },
     "iv_yx_order": {
       "status": "ok",
@@ -336,13 +336,13 @@
       "n_p": 8,
       "terms_lower": 4,
       "terms_upper": 4,
-      "create_causalmodel_s": 0.037,
-      "create_linearcausalproblem_s": 0.016,
-      "optimize_effect_2_s": 0.005,
+      "create_causalmodel_s": 0.118,
+      "create_linearcausalproblem_s": 0.042,
+      "optimize_effect_2_s": 0.007,
       "scdd_min_s": 0.002,
       "scdd_max_s": 0.002,
       "scdd_s": 0.004,
-      "total_s": 0.058
+      "total_s": 0.167
     },
     "interventional_direct": {
       "status": "ok",
@@ -350,13 +350,13 @@
       "n_p": 8,
       "terms_lower": 3,
       "terms_upper": 3,
-      "create_causalmodel_s": 0.152,
-      "create_linearcausalproblem_s": 0.259,
-      "optimize_effect_2_s": 0.015,
-      "scdd_min_s": 0.007,
+      "create_causalmodel_s": 0.172,
+      "create_linearcausalproblem_s": 0.275,
+      "optimize_effect_2_s": 0.017,
+      "scdd_min_s": 0.008,
       "scdd_max_s": 0.007,
-      "scdd_s": 0.014,
-      "total_s": 0.426
+      "scdd_s": 0.015,
+      "total_s": 0.464
     },
     "mr_ternary_iv": {
       "status": "ok",
@@ -364,13 +364,13 @@
       "n_p": 12,
       "terms_lower": 39,
       "terms_upper": 39,
-      "create_causalmodel_s": 0.12,
-      "create_linearcausalproblem_s": 0.088,
-      "optimize_effect_2_s": 0.036,
-      "scdd_min_s": 0.017,
+      "create_causalmodel_s": 0.134,
+      "create_linearcausalproblem_s": 0.093,
+      "optimize_effect_2_s": 0.037,
+      "scdd_min_s": 0.018,
       "scdd_max_s": 0.013,
-      "scdd_s": 0.03,
-      "total_s": 0.244
+      "scdd_s": 0.031,
+      "total_s": 0.264
     },
     "rj_med_cde0": {
       "status": "ok",
@@ -378,13 +378,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.117,
-      "create_linearcausalproblem_s": 0.12,
-      "optimize_effect_2_s": 0.013,
-      "scdd_min_s": 0.007,
+      "create_causalmodel_s": 0.151,
+      "create_linearcausalproblem_s": 0.121,
+      "optimize_effect_2_s": 0.014,
+      "scdd_min_s": 0.006,
       "scdd_max_s": 0.006,
-      "scdd_s": 0.013,
-      "total_s": 0.25
+      "scdd_s": 0.012,
+      "total_s": 0.286
     },
     "rj_med_cde1": {
       "status": "ok",
@@ -392,13 +392,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.117,
-      "create_linearcausalproblem_s": 0.12,
+      "create_causalmodel_s": 0.12,
+      "create_linearcausalproblem_s": 0.122,
       "optimize_effect_2_s": 0.014,
       "scdd_min_s": 0.006,
-      "scdd_max_s": 0.007,
-      "scdd_s": 0.013,
-      "total_s": 0.251
+      "scdd_max_s": 0.006,
+      "scdd_s": 0.012,
+      "total_s": 0.256
     },
     "rj_med_nde0": {
       "status": "ok",
@@ -406,13 +406,13 @@
       "n_p": 8,
       "terms_lower": 3,
       "terms_upper": 3,
-      "create_causalmodel_s": 0.117,
-      "create_linearcausalproblem_s": 0.13,
-      "optimize_effect_2_s": 0.014,
-      "scdd_min_s": 0.007,
+      "create_causalmodel_s": 0.12,
+      "create_linearcausalproblem_s": 0.131,
+      "optimize_effect_2_s": 0.015,
+      "scdd_min_s": 0.006,
       "scdd_max_s": 0.006,
-      "scdd_s": 0.013,
-      "total_s": 0.261
+      "scdd_s": 0.012,
+      "total_s": 0.266
     },
     "rj_med_nde1": {
       "status": "ok",
@@ -420,13 +420,13 @@
       "n_p": 8,
       "terms_lower": 3,
       "terms_upper": 3,
-      "create_causalmodel_s": 0.117,
-      "create_linearcausalproblem_s": 0.13,
-      "optimize_effect_2_s": 0.014,
+      "create_causalmodel_s": 0.118,
+      "create_linearcausalproblem_s": 0.133,
+      "optimize_effect_2_s": 0.015,
       "scdd_min_s": 0.007,
-      "scdd_max_s": 0.006,
-      "scdd_s": 0.013,
-      "total_s": 0.261
+      "scdd_max_s": 0.007,
+      "scdd_s": 0.014,
+      "total_s": 0.266
     },
     "hyperarc_iv": {
       "status": "ok",
@@ -448,13 +448,13 @@
       "n_p": 16,
       "terms_lower": 112,
       "terms_upper": 112,
-      "create_causalmodel_s": 0.381,
-      "create_linearcausalproblem_s": 0.229,
-      "optimize_effect_2_s": 0.35,
-      "scdd_min_s": 0.188,
-      "scdd_max_s": 0.148,
-      "scdd_s": 0.336,
-      "total_s": 0.96
+      "create_causalmodel_s": 0.388,
+      "create_linearcausalproblem_s": 0.235,
+      "optimize_effect_2_s": 0.355,
+      "scdd_min_s": 0.19,
+      "scdd_max_s": 0.152,
+      "scdd_s": 0.342,
+      "total_s": 0.978
     },
     "iv_single_z1": {
       "status": "ok",
@@ -462,13 +462,13 @@
       "n_p": 8,
       "terms_lower": 8,
       "terms_upper": 8,
-      "create_causalmodel_s": 0.039,
+      "create_causalmodel_s": 0.042,
       "create_linearcausalproblem_s": 0.03,
       "optimize_effect_2_s": 0.006,
-      "scdd_min_s": 0.002,
+      "scdd_min_s": 0.003,
       "scdd_max_s": 0.002,
-      "scdd_s": 0.004,
-      "total_s": 0.075
+      "scdd_s": 0.005,
+      "total_s": 0.078
     },
     "meas_error_outcome": {
       "status": "ok",
@@ -478,11 +478,11 @@
       "terms_upper": 2,
       "create_causalmodel_s": 0.024,
       "create_linearcausalproblem_s": 0.025,
-      "optimize_effect_2_s": 0.002,
+      "optimize_effect_2_s": 0.003,
       "scdd_min_s": 0.001,
-      "scdd_max_s": 0,
-      "scdd_s": 0.001,
-      "total_s": 0.051
+      "scdd_max_s": 0.001,
+      "scdd_s": 0.002,
+      "total_s": 0.052
     },
     "iv_med_implicit": {
       "status": "expected_error",
@@ -490,9 +490,9 @@
       "n_p": 16,
       "terms_lower": null,
       "terms_upper": null,
-      "create_causalmodel_s": 0.884,
-      "create_linearcausalproblem_s": 0.209,
-      "total_s": 1.093
+      "create_causalmodel_s": 0.932,
+      "create_linearcausalproblem_s": 0.211,
+      "total_s": 1.143
     },
     "iv_med_explicit": {
       "status": "ok",
@@ -500,13 +500,13 @@
       "n_p": 16,
       "terms_lower": 18,
       "terms_upper": 18,
-      "create_causalmodel_s": 0.888,
-      "create_linearcausalproblem_s": 0.385,
-      "optimize_effect_2_s": 0.288,
-      "scdd_min_s": 0.134,
-      "scdd_max_s": 0.147,
-      "scdd_s": 0.281,
-      "total_s": 1.561
+      "create_causalmodel_s": 0.908,
+      "create_linearcausalproblem_s": 0.389,
+      "optimize_effect_2_s": 0.294,
+      "scdd_min_s": 0.136,
+      "scdd_max_s": 0.15,
+      "scdd_s": 0.286,
+      "total_s": 1.591
     },
     "med_xleft_implicit": {
       "status": "expected_error",
@@ -514,9 +514,9 @@
       "n_p": 8,
       "terms_lower": null,
       "terms_upper": null,
-      "create_causalmodel_s": 0.118,
-      "create_linearcausalproblem_s": 0.033,
-      "total_s": 0.151
+      "create_causalmodel_s": 0.121,
+      "create_linearcausalproblem_s": 0.034,
+      "total_s": 0.155
     },
     "med_xleft_explicit": {
       "status": "ok",
@@ -524,13 +524,13 @@
       "n_p": 8,
       "terms_lower": 1,
       "terms_upper": 1,
-      "create_causalmodel_s": 0.117,
-      "create_linearcausalproblem_s": 0.068,
-      "optimize_effect_2_s": 0.015,
+      "create_causalmodel_s": 0.122,
+      "create_linearcausalproblem_s": 0.086,
+      "optimize_effect_2_s": 0.017,
       "scdd_min_s": 0.007,
-      "scdd_max_s": 0.007,
-      "scdd_s": 0.014,
-      "total_s": 0.2
+      "scdd_max_s": 0.008,
+      "scdd_s": 0.015,
+      "total_s": 0.225
     }
   }
 }

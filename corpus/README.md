@@ -56,44 +56,44 @@ time = 1.1.0 `create_causalmodel` + `create_linearcausalproblem` + `optimize_eff
 <!-- cases-table:begin -->
 | id | source | \|q\| | \|p\| | terms L / U | time (ms) | status |
 |---|---|---|---|---|---|---|
-| `unconfounded_xy` | `tests/testthat/test-known-bounds.R:8` | 4 | 4 | 1 / 1 | 21 | ok |
-| `confounded_xy` | `tests/testthat/test-known-bounds.R:26`<br>`tests/testthat/test-certification.R:42`<br>`tests/testthat/test-inequalities.R:18`<br>`vignettes/example-code.Rmd:30`<br>`vignettes/certification.Rmd:90` | 8 | 4 | 1 / 1 | 21 | ok |
-| `confounded_x3_2v0` | `tests/testthat/test-known-bounds.R:40`<br>`tests/testthat/test-certification.R:86`<br>`tests/testthat/test-processing.R:11`<br>`vignettes/example-code.Rmd:34` | 24 | 6 | 1 / 1 | 41 | ok |
-| `confounded_x3_1v0` | `vignettes/example-code.Rmd:30` | 24 | 6 | 1 / 1 | 41 | ok |
-| `confounded_x3_2v1` | `vignettes/example-code.Rmd:38` | 24 | 6 | 1 / 1 | 42 | ok |
-| `iv_ate` | `tests/testthat/test-known-bounds.R:59`<br>`tests/testthat/test-certification.R:107`<br>`tests/testthat/test-certification.R:166`<br>`tests/testthat/test-inequalities.R:8`<br>`vignettes/certification.Rmd:201`<br>`refs/jonzon2023-rjournal.md:345` | 16 | 8 | 8 / 8 | 75 | ok |
-| `iv_monotone` | `tests/testthat/test-known-bounds.R:85`<br>`vignettes/shinyapp.Rmd:30`<br>`tests/testthat/test-server.R:1173` | 12 | 8 | 1 / 1 | 59 | ok |
-| `iv_complier_defier` | `tests/testthat/test-known-bounds.R:98` | 16 | 8 | 1 / 1 | 107 | ok |
-| `iv_treated_nonlinear` | `tests/testthat/test-known-bounds.R:112`<br>`tests/testthat/test-known-bounds.R:116` | 16 | 8 | error | 59 | expected_error |
-| `med_total` | `tests/testthat/test-known-bounds.R:143` | 64 | 8 | 1 / 1 | 201 | ok |
-| `med_total_alt` | `tests/testthat/test-known-bounds.R:155` | 64 | 8 | 1 / 1 | 199 | ok |
-| `med_cde` | `tests/testthat/test-known-bounds.R:169`<br>`tests/testthat/test-certification.R:210`<br>`vignettes/certification.Rmd:297` | 64 | 8 | 1 / 1 | 251 | ok |
-| `med_cde_mono` | `tests/testthat/test-known-bounds.R:193` | 18 | 8 | 2 / 1 | 90 | ok |
-| `med_nde` | `tests/testthat/test-known-bounds.R:211` | 64 | 8 | 3 / 3 | 260 | ok |
-| `med_nde_mono` | `tests/testthat/test-known-bounds.R:223` | 18 | 8 | 4 / 1 | 94 | ok |
-| `med_nde_arvid` | `tests/testthat/test-known-bounds.R:239` | 48 | 8 | 2 / 2 | 205 | ok |
-| `two_ivs` | `tests/testthat/test-known-bounds.R:265`<br>`vignettes/example-code.Rmd:55`<br>`vignettes/vertexenum-speed.Rmd:71` | 64 | 16 | 112 / 112 | 1996 | ok |
-| `ods_case_control` | `tests/testthat/test-known-bounds.R:379`<br>`tests/testthat/test-known-bounds.R:381` | 32 | 4 | 1 / 1 | 61 | ok |
-| `ods_iv` | `tests/testthat/test-known-bounds.R:390`<br>`tests/testthat/test-known-bounds.R:392` | 64 | 8 | 10 / 10 | 350 | ok |
-| `iv_y3_true` | `tests/testthat/test-known-bounds.R:425` | 36 | 12 | 52 / 52 | 331 | ok |
-| `iv_y3_eff1` | `tests/testthat/test-known-bounds.R:428` | 36 | 12 | 52 / 52 | 332 | ok |
-| `iv_y3_eff2` | `tests/testthat/test-known-bounds.R:431` | 36 | 12 | 52 / 52 | 331 | ok |
-| `iv_contaminated` | `tests/testthat/test-check-linearity.R:12` | 64 | 8 | error | 145 | expected_error |
-| `iv_yx_order` | `tests/testthat/test-check-linearity.R:27` | 16 | 8 | 4 / 4 | 58 | ok |
-| `interventional_direct` | `tests/testthat/test-check-linearity.R:57`<br>`tests/testthat/test-check-linearity.R:65` | 64 | 8 | 3 / 3 | 426 | ok (no .cobound) |
-| `mr_ternary_iv` | `refs/jonzon2023-rjournal.md:969`<br>`tests/testthat/test-processing.R:25` | 32 | 12 | 39 / 39 | 244 | ok |
-| `rj_med_cde0` | `refs/jonzon2023-rjournal.md:874` | 64 | 8 | 1 / 1 | 250 | ok |
-| `rj_med_cde1` | `refs/jonzon2023-rjournal.md:874` | 64 | 8 | 1 / 1 | 251 | ok |
-| `rj_med_nde0` | `refs/jonzon2023-rjournal.md:874`<br>`tests/testthat/test-server.R:1292` | 64 | 8 | 3 / 3 | 261 | ok |
-| `rj_med_nde1` | `refs/jonzon2023-rjournal.md:874` | 64 | 8 | 3 / 3 | 261 | ok |
+| `unconfounded_xy` | `tests/testthat/test-known-bounds.R:8` | 4 | 4 | 1 / 1 | 30 | ok |
+| `confounded_xy` | `tests/testthat/test-known-bounds.R:26`<br>`tests/testthat/test-certification.R:42`<br>`tests/testthat/test-inequalities.R:18`<br>`vignettes/example-code.Rmd:30`<br>`vignettes/certification.Rmd:90` | 8 | 4 | 1 / 1 | 28 | ok |
+| `confounded_x3_2v0` | `tests/testthat/test-known-bounds.R:40`<br>`tests/testthat/test-certification.R:86`<br>`tests/testthat/test-processing.R:11`<br>`vignettes/example-code.Rmd:34` | 24 | 6 | 1 / 1 | 52 | ok |
+| `confounded_x3_1v0` | `vignettes/example-code.Rmd:30` | 24 | 6 | 1 / 1 | 53 | ok |
+| `confounded_x3_2v1` | `vignettes/example-code.Rmd:38` | 24 | 6 | 1 / 1 | 49 | ok |
+| `iv_ate` | `tests/testthat/test-known-bounds.R:59`<br>`tests/testthat/test-certification.R:107`<br>`tests/testthat/test-certification.R:166`<br>`tests/testthat/test-inequalities.R:8`<br>`vignettes/certification.Rmd:201`<br>`refs/jonzon2023-rjournal.md:345` | 16 | 8 | 8 / 8 | 92 | ok |
+| `iv_monotone` | `tests/testthat/test-known-bounds.R:85`<br>`vignettes/shinyapp.Rmd:30`<br>`tests/testthat/test-server.R:1173` | 12 | 8 | 1 / 1 | 75 | ok |
+| `iv_complier_defier` | `tests/testthat/test-known-bounds.R:98` | 16 | 8 | 1 / 1 | 127 | ok |
+| `iv_treated_nonlinear` | `tests/testthat/test-known-bounds.R:112`<br>`tests/testthat/test-known-bounds.R:116` | 16 | 8 | error | 71 | expected_error |
+| `med_total` | `tests/testthat/test-known-bounds.R:143` | 64 | 8 | 1 / 1 | 236 | ok |
+| `med_total_alt` | `tests/testthat/test-known-bounds.R:155` | 64 | 8 | 1 / 1 | 234 | ok |
+| `med_cde` | `tests/testthat/test-known-bounds.R:169`<br>`tests/testthat/test-certification.R:210`<br>`vignettes/certification.Rmd:297` | 64 | 8 | 1 / 1 | 308 | ok |
+| `med_cde_mono` | `tests/testthat/test-known-bounds.R:193` | 18 | 8 | 2 / 1 | 97 | ok |
+| `med_nde` | `tests/testthat/test-known-bounds.R:211` | 64 | 8 | 3 / 3 | 308 | ok |
+| `med_nde_mono` | `tests/testthat/test-known-bounds.R:223` | 18 | 8 | 4 / 1 | 113 | ok |
+| `med_nde_arvid` | `tests/testthat/test-known-bounds.R:239` | 48 | 8 | 2 / 2 | 259 | ok |
+| `two_ivs` | `tests/testthat/test-known-bounds.R:265`<br>`vignettes/example-code.Rmd:55`<br>`vignettes/vertexenum-speed.Rmd:71` | 64 | 16 | 112 / 112 | 2092 | ok |
+| `ods_case_control` | `tests/testthat/test-known-bounds.R:379`<br>`tests/testthat/test-known-bounds.R:381` | 32 | 4 | 1 / 1 | 62 | ok |
+| `ods_iv` | `tests/testthat/test-known-bounds.R:390`<br>`tests/testthat/test-known-bounds.R:392` | 64 | 8 | 10 / 10 | 355 | ok |
+| `iv_y3_true` | `tests/testthat/test-known-bounds.R:425` | 36 | 12 | 52 / 52 | 360 | ok |
+| `iv_y3_eff1` | `tests/testthat/test-known-bounds.R:428` | 36 | 12 | 52 / 52 | 366 | ok |
+| `iv_y3_eff2` | `tests/testthat/test-known-bounds.R:431` | 36 | 12 | 52 / 52 | 378 | ok |
+| `iv_contaminated` | `tests/testthat/test-check-linearity.R:12` | 64 | 8 | error | 163 | expected_error |
+| `iv_yx_order` | `tests/testthat/test-check-linearity.R:27` | 16 | 8 | 4 / 4 | 167 | ok |
+| `interventional_direct` | `tests/testthat/test-check-linearity.R:57`<br>`tests/testthat/test-check-linearity.R:65` | 64 | 8 | 3 / 3 | 464 | ok (no .cobound) |
+| `mr_ternary_iv` | `refs/jonzon2023-rjournal.md:969`<br>`tests/testthat/test-processing.R:25` | 32 | 12 | 39 / 39 | 264 | ok |
+| `rj_med_cde0` | `refs/jonzon2023-rjournal.md:874` | 64 | 8 | 1 / 1 | 286 | ok |
+| `rj_med_cde1` | `refs/jonzon2023-rjournal.md:874` | 64 | 8 | 1 / 1 | 256 | ok |
+| `rj_med_nde0` | `refs/jonzon2023-rjournal.md:874`<br>`tests/testthat/test-server.R:1292` | 64 | 8 | 3 / 3 | 266 | ok |
+| `rj_med_nde1` | `refs/jonzon2023-rjournal.md:874` | 64 | 8 | 3 / 3 | 266 | ok |
 | `hyperarc_iv` | `vignettes/hyperarc-example.Rmd:69`<br>`vignettes/hyperarc-example.Rmd:192` | 16 | 8 | 4 / 4 | 60 | ok |
-| `iv_z4` | `vignettes/example-code.Rmd:83` | 64 | 16 | 112 / 112 | 960 | ok |
-| `iv_single_z1` | `vignettes/example-code.Rmd:69` | 16 | 8 | 8 / 8 | 75 | ok |
-| `meas_error_outcome` | `vignettes/example-code.Rmd:266` | 12 | 4 | 2 / 2 | 51 | ok (no .cobound) |
-| `iv_med_implicit` | `tests/testthat/test-processing.R:33`<br>`spec/query-language.md section 5.6` | 256 | 16 | error | 1093 | expected_error |
-| `iv_med_explicit` | `tests/testthat/test-processing.R:33`<br>`spec/query-language.md section 5.6` | 256 | 16 | 18 / 18 | 1561 | ok |
-| `med_xleft_implicit` | `tests/testthat/test-known-bounds.R:334`<br>`spec/query-language.md section 5.6` | 64 | 8 | error | 151 | expected_error |
-| `med_xleft_explicit` | `tests/testthat/test-known-bounds.R:334`<br>`spec/query-language.md section 5.6` | 64 | 8 | 1 / 1 | 200 | ok |
+| `iv_z4` | `vignettes/example-code.Rmd:83` | 64 | 16 | 112 / 112 | 978 | ok |
+| `iv_single_z1` | `vignettes/example-code.Rmd:69` | 16 | 8 | 8 / 8 | 78 | ok |
+| `meas_error_outcome` | `vignettes/example-code.Rmd:266` | 12 | 4 | 2 / 2 | 52 | ok (no .cobound) |
+| `iv_med_implicit` | `tests/testthat/test-processing.R:33`<br>`spec/query-language.md section 5.6` | 256 | 16 | error | 1143 | expected_error |
+| `iv_med_explicit` | `tests/testthat/test-processing.R:33`<br>`spec/query-language.md section 5.6` | 256 | 16 | 18 / 18 | 1591 | ok |
+| `med_xleft_implicit` | `tests/testthat/test-known-bounds.R:334`<br>`spec/query-language.md section 5.6` | 64 | 8 | error | 155 | expected_error |
+| `med_xleft_explicit` | `tests/testthat/test-known-bounds.R:334`<br>`spec/query-language.md section 5.6` | 64 | 8 | 1 / 1 | 225 | ok |
 <!-- cases-table:end -->
 
 ## Notes
