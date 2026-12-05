@@ -20,6 +20,23 @@ use co_lp::{Compiled, Diagnostic, Observable, PMatrix};
 /// `B306`: an invalid hidden variable.
 pub const INVALID_HIDDEN: &str = "B306";
 
+/// The hidden variables a model requests through `extensions."x-hidden"` (a list of variable
+/// names; provisional until card X1).
+pub fn from_extensions(model: &co_model::Model) -> Vec<String> {
+    model
+        .document()
+        .extensions
+        .as_ref()
+        .and_then(|x| x.get("x-hidden"))
+        .and_then(serde_json::Value::as_array)
+        .map(|a| {
+            a.iter()
+                .filter_map(|s| s.as_str().map(str::to_string))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 fn err(msg: String) -> Vec<Diagnostic> {
     vec![Diagnostic::error(INVALID_HIDDEN, msg)]
 }
