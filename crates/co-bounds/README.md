@@ -1,0 +1,70 @@
+# co-bounds
+
+Symbolic bounds for a `.cobound` model (card E5): the dual construction of causaloptim 1.x `opt_effect`, vertex
+enumeration through a pluggable backend, the bound AST of `spec/bound-result.schema.json`, canonical normalization,
+exact and `f64` evaluation, observable constraints and provenance. The `causaloptim2` CLI (`crates/co-cli`) is a thin
+layer over this crate.
+
+```rust
+use co_bounds::{solve, CddBackend, SolveOptions};
+let model = co_model::Model::from_path("corpus/cases/iv_ate.cobound")?;
+let solved = solve(&model, &SolveOptions::default(), &CddBackend)?;   // feature `cdd`
+println!("{}", solved.result.to_json_pretty());                        // bound-result JSON
+```
+
+## Pipeline (`solve`)
+
+1. `co_lp::compile`: sides, response types, `OnlyR`, `P`, α, constraint rows `B q (≤|=) d`, merged columns.
+2. `dual::DualProblem` per side, in the dual coordinates `y = [y₀, y_P, y_B]`: `y₀ 1 + Pᵀy_P + Bᵀy_B ≤ α`, `y_≤ ≤ 0`
+   (lower bound; the upper bound negates). This is `opt_effect` with its normalisation row first, generalised to
+   equality and inequality constraint rows.
+3. `PolyBackend::h_to_v` (cddlib through co-poly with the `cdd` feature). Each vertex `y` is the term
+   `y₀ + d·y_B + p·y_P`; the lower bound is the max of the terms, the upper bound the min.
+4. Canonical terms (`normalize::Domain`): the dual polyhedron has a lineality space whenever the observables satisfy
+   identities (cells of a stratum sum to one, plus any equations of the model's observable polytope), so a vertex, and
+   its term, is only defined modulo those identities. Every term is reduced to the unique representative that is zero
+   at the pivots of a reduced basis of the identities, with the pivots on the *last* observables of the engine order
+   (the last cell of each stratum). Terms are then sorted (coefficients by symbol, then the constant) and deduplicated.
+   Two terms are equal on the model iff their canonical forms are equal, so term-set comparisons do not depend on the
+   backend's choice of representative, on row order or on column merging.
+5. Observable constraints (`observable`): without constraint rows, V→H of the columns of `P` (1.x
+   `create_causalmodel`). With constraint rows the observable set is `{P q : q ≥ 0, 1ᵀq = 1, B q (≤|=) d}`; its valid
+   inequalities are, by Farkas' lemma, the images `(y₀ + d·y_B, y_P)` of the recession cone of the lower-bound dual, so
+   they are read off the dual's rays and lines and made irredundant by the backend (the corpus harness checks that this
+   path equals V→H on every unconstrained case). Facets are reduced modulo the identities and scaled to primitive
+   integer vectors. Standard probability constraints are flagged and omitted from the bound result, as in 1.x.
+6. `BoundResult` with the observable dictionary (engine order), sharpness label and reasons, `model_used`, and
+   provenance (`model_hash` = `sha256:` of the canonical model JSON of `spec/README.md` §4; checked against
+   `spec/examples/balke-pearl.cobound` and, through `spec/tools/validate.py`, every corpus case).
+
+## Deviations from causaloptim 1.1.0
+
+* **D-OC1 (observable constraints).** 1.x drops a facet as "non-negativity" when it has exactly one `-1`
+  coefficient and bound 0, without checking the other coefficients (`R/causal-model.R:240`). It therefore hides genuine
+  testable implications of monotonicity, e.g. `p[X=1,Y=0|Z=0] ≤ p[X=1,Y=0|Z=1]` in `iv_monotone`. co-bounds lists them
+  (3 rows in `iv_monotone`, 1 in `med_cde_mono` and `med_nde_mono`). The full facet sets agree with 1.x on every case.
+* **Terms are printed in canonical form.** They read like the 1.x terms when cddlib's representative is the canonical
+  one (e.g. Balke–Pearl) and differ only by identities of the domain otherwise; values on the model are identical.
+* **Constraint rows.** 1.x supports only response-type constraints (its `iqR`/`iqb` are never set). Constant
+  probability constraints are solved; ones with symbolic parameters are rejected with `Q121` until card X2.
+  Contradictory constraints are rejected with `B305` (1.x would print bounds for an empty model).
+
+## Diagnostics
+
+Model (`M…`), query (`Q…`, `W…`) and construction (`L…`) codes come from co-model, co-query and co-lp. co-bounds adds
+`B301` (backend failure), `B302` (a dual polyhedron without vertices), `B303` (no query), `B304` (canonical model not
+buildable) and `B305` (contradictory constraints), and reports `Q121` for parameterised probability constraints.
+
+## Licensing
+
+MIT as source. The default build has no co-poly dependency; the non-default `cdd` feature links co-poly (vendored
+cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICENSING.md`).
+
+## Tests
+
+* `cargo test -p co-bounds --test corpus`: corpus parity (36/36 runnable cases; report in
+  `spec/reports/co-bounds-corpus.md`, regenerated with `CO_BOUNDS_UPDATE_REPORT=1 … --release`).
+* `tests/solve.rs`: tightness against the exact primal LP with `≤`, `≥` and `=` constraint rows, validity for random
+  response-type distributions, `Q121`/`B305`, merged vs unmerged, serde round trip and the normative checks,
+  evaluation from counts/JSON/CSV, the intermediates dump.
+* `cargo run -p co-bounds --release --features cdd --example stage_timings [case …]`: per-stage timings.

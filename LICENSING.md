@@ -30,6 +30,9 @@ cddlib and lrslib are GPL-2.0-or-later. Linking or bundling either one makes the
   an engine crate that calls vertex enumeration) is, as a distributed binary, GPL-2.0-or-later. When such a dependency
   is added, the card that adds it must update this file and the crate's `license` field, or put the dependency behind
   a Cargo feature so the default build stays MIT.
+* `co-bounds` (card E5) does the latter: its default build has no `co-poly` dependency (the vertex enumeration goes
+  through the `co_bounds::PolyBackend` trait), and the optional, non-default `cdd` feature adds `co-poly` and the
+  `CddBackend`. A binary built with `co-bounds/cdd` is GPL-2.0-or-later. The `causaloptim2` binary (`co-cli`) enables it.
 * `co-cli` and `co-wasm` are MIT as source. A build of either that links `co-poly` with a vendored cddlib is
   GPL-2.0-or-later as a binary.
 * A permissive build needs a native Rust vertex enumerator instead of cddlib/lrslib (proposal §3.4); this is optional

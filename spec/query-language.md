@@ -71,7 +71,7 @@ Q103 (zero denominator) is also reported at parse time. Well-formedness and reso
 | Q111 | shorthand misuse: option not allowed for this shorthand, duplicate option, X = Y, a mediator equal to X or Y |
 | W112 | the same variable appears twice in one event list with different levels (`p{Y = 1; Y = 0}`): the empty event, probability 0; warning |
 | Q120 | the query fails `OnlyR` for the partition and the engine does not relax it (E2/E4; the message names the offending term; proposal §3.3 allows enlarging the right side instead) |
-| Q121 | `prob_constraint` not yet supported (until card X2) |
+| Q121 | `prob_constraint` with symbolic `parameters` not yet supported (until card X2); constant probability constraints are solved since card E5 |
 
 The 1.x graph-specific checks ("cannot intervene on Z1 because it has children on the left side", Condition 6) are
 subsumed by the automatic side assignment plus the exact `OnlyR` test (proposal §3.3, Tier A1). They are reported as
@@ -359,8 +359,10 @@ parents. This is the 1.x `edge.monotone` meaning ("a > b implies V2(V1 = a) >= V
 `lin_expr REL lin_expr`, where `REL` is one of `>= <= == =`. Both sides may contain `p{…}` terms, shorthands,
 constants and declared `parameters`. The constraint is the linear restriction `Σ_k c_k α_kᵀ q (REL) Σ_k d_k α_kᵀ q +
 Σ_j e_j θ_j` on `q`. `OnlyR` is required for every `p{…}`, as for the query. Parameters enter only on the right-hand
-side of the LP. Until card X2 lands, engines reject a `prob_constraint` with Q121. Example:
-`p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`.
+side of the LP. Constant constraints are solved since card E5 (co-bounds: the dual of `opt_effect` generalised to the
+rows `B q ≤ d` and `B q = d`; the observable constraints then describe `{P q : q feasible}`, and contradictory
+constraints are rejected with `B305`). Until card X2 lands, engines reject a `prob_constraint` that uses `parameters`
+with Q121. Example: `p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`.
 
 ## 7. Factual events and the left side
 

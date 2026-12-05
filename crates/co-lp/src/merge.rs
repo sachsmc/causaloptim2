@@ -69,6 +69,11 @@ impl LinearProblem {
 
     /// The problem over the merged columns (each merged column is its first member's column,
     /// which equals every member's).
+    ///
+    /// Only `P`, α and the `B` rows are invariant within a group. The per-term indicators of
+    /// the objective (`ObjectiveTerm::indicator`) are copied from each group's first member
+    /// and may differ for the other members; read per-term indicators from the unmerged
+    /// problem (`Compiled::full`) with [`ColumnMerge::column_of`].
     pub fn merged(&self, m: &ColumnMerge) -> LinearProblem {
         let rep: Vec<usize> = m.groups.iter().map(|g| g[0]).collect();
         let pick = |v: &[Rational]| rep.iter().map(|&j| v[j].clone()).collect::<Vec<_>>();
