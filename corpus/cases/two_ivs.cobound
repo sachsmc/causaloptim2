@@ -1,0 +1,30 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Two instruments Z1, Z2 (Z2 -> Z1) for X -> Y (ATE)",
+    "description": "Golden-corpus case 'two_ivs' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "tests/testthat/test-known-bounds.R:265; vignettes/example-code.Rmd:55; vignettes/vertexenum-speed.Rmd:71",
+    "corpus": {
+      "case": "two_ivs",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z1", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Z2", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z1", "to": "X"},
+    {"from": "Z2", "to": "X"},
+    {"from": "Z2", "to": "Z1"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"},
+    {"members": ["Z1", "Z2"], "name": "Ul"}
+  ],
+  "sides": {"left": ["Z1", "Z2"], "right": ["X", "Y"]},
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

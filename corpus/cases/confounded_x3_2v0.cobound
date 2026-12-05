@@ -1,0 +1,24 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Confounded X -> Y with a 3-level exposure, Y(X = 2) - Y(X = 0)",
+    "description": "Golden-corpus case 'confounded_x3_2v0' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "tests/testthat/test-known-bounds.R:40; tests/testthat/test-certification.R:86; tests/testthat/test-processing.R:11; vignettes/example-code.Rmd:34",
+    "corpus": {
+      "case": "confounded_x3_2v0",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "X", "levels": 3},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": [], "right": ["X", "Y"]},
+  "query": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}"
+}

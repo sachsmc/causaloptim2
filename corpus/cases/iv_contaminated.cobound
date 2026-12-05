@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Contaminated IV (Z -> Y direct): p{Y(X = 1) = 1} is not linear",
+    "description": "Golden-corpus case 'iv_contaminated' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "tests/testthat/test-check-linearity.R:12",
+    "corpus": {
+      "case": "iv_contaminated",
+      "status": "expected_error",
+      "expected_error": {"stage": "create_linearcausalproblem", "note": "1.x correctly rejects this query: check_linear_objective() is FALSE for the contaminated IV (the test expects FALSE)."}
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"},
+    {"from": "Z", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["X", "Y"]},
+  "query": "p{Y(X = 1) = 1}"
+}
