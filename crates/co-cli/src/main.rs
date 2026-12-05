@@ -1,7 +1,10 @@
 //! `causaloptim2`: command line interface.
 //!
-//! * `solve <file.cobound> [--format json|text] [--out FILE]`: symbolic bounds (bound-result
-//!   JSON, `spec/bound-result.schema.json`, or readable text).
+//! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates]`: symbolic bounds
+//!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
+//!   exact validity and sharpness certificates (co-cert).
+//! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
+//!   certificates of a bound result exactly (no LP solved).
 //! * `check <file.cobound> [--format json|text]`: model validation, side assignment and the
 //!   Conditions, `OnlyR` per probability, problem size; no vertex enumeration.
 //! * `eval <bounds.json> --data <file.csv|file.json> [--exact] [--format json|text]`: bounds
@@ -62,6 +65,20 @@ enum Command {
         /// Skip the observable constraints (V->H of the columns of P).
         #[arg(long)]
         no_observable_constraints: bool,
+        /// Add exact validity and sharpness certificates (the `certificates` member).
+        #[arg(long)]
+        certificates: bool,
+    },
+    /// Re-check the certificates of a bound result exactly against its model (no LP solved).
+    Verify {
+        /// A bound-result JSON file with certificates (from `solve --certificates`).
+        bounds: PathBuf,
+        /// The .cobound model it was solved from.
+        #[arg(long)]
+        model: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Text)]
+        format: Format,
     },
     /// Check a model: validation, sides, Conditions 1-4, OnlyR, size (no vertex enumeration).
     Check {
@@ -170,6 +187,7 @@ fn cmd_solve(
     out: Option<&Path>,
     no_merge: bool,
     no_obs: bool,
+    certificates: bool,
 ) -> Result<(), Failure> {
     let model = load_model(file, format)?;
     let opts = SolveOptions {
@@ -181,15 +199,64 @@ fn cmd_solve(
         created: None,
         hidden: co_bounds::hidden::from_extensions(&model),
     };
-    let s =
+    let mut s =
         solve(&model, &opts, &CddBackend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
     print_warnings(&s.diagnostics);
+    if certificates {
+        co_cert::attach_certificates(&mut s, &CddBackend).map_err(|e| {
+            Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
+        })?;
+    }
     let text = match format {
         Format::Json => s.result.to_json_pretty(),
         Format::Text => text::render(&s.result),
     };
     write_out(out, &text)
 }
+
+fn cmd_verify(bounds: &Path, model_path: &Path, format: Format) -> Result<(), Failure> {
+    let btext = std::fs::read_to_string(bounds)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
+    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let model = load_model(model_path, format)?;
+    let lp = co_cert::lp_of_result(&model, &b).map_err(|e| {
+        Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
+    })?;
+    match co_cert::verify_bound_result(&b, &lp) {
+        Ok(r) => {
+            match format {
+                Format::Json => {
+                    let v = json!({"ok": true, "terms": r.terms, "validity": r.validity,
+                        "sharpness": r.sharpness, "unattained": r.unattained});
+                    println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+                }
+                Format::Text => println!(
+                    "Certificates verified: {} terms with validity certificates ({} checked), {} sharpness witnesses{}.",
+                    r.terms,
+                    r.validity,
+                    r.sharpness,
+                    if r.unattained > 0 {
+                        format!(", {} terms attained nowhere (not certified)", r.unattained)
+                    } else {
+                        String::new()
+                    }
+                ),
+            }
+            Ok(())
+        }
+        Err(problems) => Err(Failure::Rejected(
+            problems
+                .into_iter()
+                .map(|p| Diagnostic::error(CERT_FAILED, p))
+                .collect(),
+            format,
+        )),
+    }
+}
+
+/// Diagnostic code of a certificate failure (`C401`: a certificate could not be produced or
+/// does not verify).
+const CERT_FAILED: &str = "C401";
 
 fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
     let model = load_model(file, format)?;
@@ -348,13 +415,20 @@ fn run(cli: Cli) -> Result<(), Failure> {
             out,
             no_merge,
             no_observable_constraints,
+            certificates,
         } => cmd_solve(
             &file,
             format,
             out.as_deref(),
             no_merge,
             no_observable_constraints,
+            certificates,
         ),
+        Command::Verify {
+            bounds,
+            model,
+            format,
+        } => cmd_verify(&bounds, &model, format),
         Command::Check { file, format } => cmd_check(&file, format),
         Command::Eval {
             bounds,
