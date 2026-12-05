@@ -71,7 +71,7 @@ Q103 (zero denominator) is also reported at parse time. Well-formedness and reso
 | Q111 | shorthand misuse: option not allowed for this shorthand, duplicate option, X = Y, a mediator equal to X or Y |
 | W112 | the same variable appears twice in one event list with different levels (`p{Y = 1; Y = 0}`): the empty event, probability 0; warning |
 | Q120 | the query fails `OnlyR` for the partition and the engine does not relax it (E2/E4; the message names the offending term; proposal §3.3 allows enlarging the right side instead) |
-| Q121 | `prob_constraint` not yet supported (until card X2) |
+| Q121 | `prob_constraint` with symbolic `parameters` not yet supported (until card X2); constant probability constraints are solved since card E5 |
 
 The 1.x graph-specific checks ("cannot intervene on Z1 because it has children on the left side", Condition 6) are
 subsumed by the automatic side assignment plus the exact `OnlyR` test (proposal §3.3, Tier A1). They are reported as
@@ -305,6 +305,29 @@ D2–D4 contradict 1.x's own documented intent (§5.4, item 2). D1 is the standa
 1.1.0 bug when the linearity check passes (`spec/reports/path-completion.md`, graph `iv_chain`); when X is also a
 direct parent of the outcome, 1.1.0 rejects the query instead (§5.6).
 
+**A second silent D4 failure, in the golden corpus: `interventional_direct`** (`tests/testthat/test-check-linearity.R`).
+The DAG has latent copies `Am`, `Ay` of the treatment `A` (`A -> Am -> M -> Y`, `A -> Ay -> Y`, response functions of
+`Am` and `Ay` restricted to the identity, L = {A, Am, Ay}, R = {M, Y}). The query is
+`p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}`; its Rule-P meaning is the explicit nesting
+`p{Y(Ay = 1, M(Am = 1)) = 1} - p{Y(Ay = 0, M(Am = 1)) = 1}`. Am is not a root (its parent is A), so
+`find_all_paths(respvars, "Am", "Y")` returns `NULL` and `Am = 1` is never pushed onto `Am -> M -> Y`;
+`create_effect_vector` evaluates M at its natural value `M(Am = A)` and takes the union over the left-side A, while
+`check_linear_objective` (via `check_parents`) finds `Am -> M -> Y` and accepts the query. Stock 1.1.0, evidence in
+`spec/evidence/interventional_direct/idir{1,2,3}.R`:
+
+* 12 of the 64 coefficients of 1.x `c0` differ from the correct α, all on M-complier and M-defier types; all 64 equal
+  the "M natural, union over A" hypothesis.
+* In 20,000 random models of the DAG (q ~ Dirichlet, p = Rq) the 1.x lower bound equals the correct lower bound
+  exactly, but the 1.x upper bound differs in both directions, and the true effect lies **above** the 1.x upper bound in
+  140 of 20,000 models (by up to 0.59): **the 1.x upper bound is invalid.** Bounds from the 1.x `R` with the corrected
+  `c0` contain the truth in all 20,000 models.
+* 1.1.0 is correct on the explicit nesting (linear, `c0` equal to the correct α; upper bound
+  MIN{p00_0 + p01_0 − p01_1 + p10_0 + p10_1, 1 − p00_1 − p01_1, 2 − 2p00_1 − p01_1 − p10_0 − p10_1}).
+
+2.0 follows Rule P, so co-bounds returns for the implicit query exactly the 1.1.0 bounds of the explicit nesting. The
+E5 corpus harness compares the case with that reference (`crates/co-bounds/tests/data/interventional_direct_explicit.*`,
+written by `corpus/tools/extract_fixtures.R`), as it compares the §5.6 cases with their explicit nestings.
+
 Inventory strings affected (the only ones with nested arguments whose meaning changes):
 
 * `p{Y(M(X = 1, X = 1))=1} - p{Y(M(X = 0, X = 0))=1}` (`test-server.R:388`, a `querycheck`-only test on the mediation
@@ -317,8 +340,11 @@ Inventory strings affected (the only ones with nested arguments whose meaning ch
 
 Every other inventory string has the same `A` under both rules, except possibly through D4, which depends on the graph
 (a single-level term whose base variable has an observed parent). On the golden corpus (the 1.x test-suite models) D4
-occurs only in the two §5.6 cases, where 1.1.0 rejects the query: on every other corpus case co-lp's `α` equals the 1.x
-`c0` exactly ([`reports/co-lp-corpus.md`](reports/co-lp-corpus.md)). The remaining nested strings are already complete.
+occurs in the two §5.6 cases, where 1.1.0 rejects the query (strictly, only `iv_med_implicit` has a non-root base
+variable; `med_xleft_implicit` fails through `check_parents` alone), and silently in `interventional_direct` (above),
+which co-lp's corpus run does not cover because the case has no corpus `.cobound`. On every other corpus case co-lp's
+`α` equals the 1.x `c0` exactly ([`reports/co-lp-corpus.md`](reports/co-lp-corpus.md)). The remaining nested strings
+are already complete.
 Card E6 (differential testing) treats D1–D4 as documented deviations, not bugs.
 
 **Old analyses re-run unchanged.** Any path-indexed `A` can be written explicitly in nested form: write every
@@ -359,8 +385,10 @@ parents. This is the 1.x `edge.monotone` meaning ("a > b implies V2(V1 = a) >= V
 `lin_expr REL lin_expr`, where `REL` is one of `>= <= == =`. Both sides may contain `p{…}` terms, shorthands,
 constants and declared `parameters`. The constraint is the linear restriction `Σ_k c_k α_kᵀ q (REL) Σ_k d_k α_kᵀ q +
 Σ_j e_j θ_j` on `q`. `OnlyR` is required for every `p{…}`, as for the query. Parameters enter only on the right-hand
-side of the LP. Until card X2 lands, engines reject a `prob_constraint` with Q121. Example:
-`p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`.
+side of the LP. Constant constraints are solved since card E5 (co-bounds: the dual of `opt_effect` generalised to the
+rows `B q ≤ d` and `B q = d`; the observable constraints then describe `{P q : q feasible}`, and contradictory
+constraints are rejected with `B305`). Until card X2 lands, engines reject a `prob_constraint` that uses `parameters`
+with Q121. Example: `p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`.
 
 ## 7. Factual events and the left side
 

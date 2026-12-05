@@ -1,30 +1,412 @@
-//! `causaloptim2`: command line interface (e.g. `causaloptim2 solve problem.cobound --format latex`).
+//! `causaloptim2`: command line interface.
 //!
-//! Only `--version` and `--help` exist so far; subcommands arrive with card E5.
+//! * `solve <file.cobound> [--format json|text] [--out FILE]`: symbolic bounds (bound-result
+//!   JSON, `spec/bound-result.schema.json`, or readable text).
+//! * `check <file.cobound> [--format json|text]`: model validation, side assignment and the
+//!   Conditions, `OnlyR` per probability, problem size; no vertex enumeration.
+//! * `eval <bounds.json> --data <file.csv|file.json> [--exact] [--format json|text]`: bounds
+//!   at data (probabilities, counts or individual rows), active terms, testable implications.
+//! * `matrices <file.cobound> [--format json|csv] [--out PATH]`: every intermediate (D11).
+//!
+//! Exit status: 0 success; 1 the model or the bounds are rejected (diagnostics are printed);
+//! 2 invalid command line; 3 an input file cannot be read or parsed.
 
-use clap::Command;
+use std::path::{Path, PathBuf};
+use std::process::ExitCode;
 
-/// Builds the top-level command definition.
-fn cli() -> Command {
-    Command::new("causaloptim2")
-        .version(env!("CARGO_PKG_VERSION"))
-        .about("Tight symbolic bounds on causal effects")
+use clap::{Parser, Subcommand, ValueEnum};
+use co_bounds::{eval, matrices, solve, text, BoundResult, CddBackend, SolveOptions};
+use co_lp::{CompileOptions, Diagnostic};
+use co_model::Model;
+use serde_json::{json, Value};
+
+/// Tight symbolic bounds on causal effects.
+#[derive(Parser, Debug)]
+#[command(
+    name = "causaloptim2",
+    version,
+    about = "Tight symbolic bounds on causal effects"
+)]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
 }
 
-fn main() {
-    cli().get_matches();
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum Format {
+    Json,
+    Text,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum MatrixFormat {
+    Json,
+    Csv,
+}
+
+#[derive(Subcommand, Debug)]
+enum Command {
+    /// Compute symbolic lower and upper bounds for a .cobound model.
+    Solve {
+        /// The .cobound model.
+        file: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Json)]
+        format: Format,
+        /// Write the result to this file instead of standard output.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Do not merge identical columns of the LP.
+        #[arg(long)]
+        no_merge: bool,
+        /// Skip the observable constraints (V->H of the columns of P).
+        #[arg(long)]
+        no_observable_constraints: bool,
+    },
+    /// Check a model: validation, sides, Conditions 1-4, OnlyR, size (no vertex enumeration).
+    Check {
+        /// The .cobound model.
+        file: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Text)]
+        format: Format,
+    },
+    /// Evaluate a bound result at data: bounds, active terms, testable implications.
+    Eval {
+        /// A bound-result JSON file (from `solve`).
+        bounds: PathBuf,
+        /// Data: CSV (observable columns, or variable columns with an optional count/prob
+        /// column) or JSON (`{"probabilities": ...}`, `{"counts": ...}`, `{"rows": ...}` or
+        /// `{symbol: value}`).
+        #[arg(long)]
+        data: PathBuf,
+        /// Print exact rationals instead of numbers.
+        #[arg(long)]
+        exact: bool,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Json)]
+        format: Format,
+    },
+    /// Dump the intermediates (response types, P, alpha, dual H-representations and vertices,
+    /// observable H-representation).
+    Matrices {
+        /// The .cobound model.
+        file: PathBuf,
+        /// Output format: one JSON document, or CSV files in a directory (needs --out).
+        #[arg(long, value_enum, default_value_t = MatrixFormat::Json)]
+        format: MatrixFormat,
+        /// Output file (json) or directory (csv).
+        #[arg(long)]
+        out: Option<PathBuf>,
+    },
+}
+
+/// A failure: exit status and what to print.
+enum Failure {
+    /// Diagnostics from the engine (exit 1).
+    Rejected(Vec<Diagnostic>, Format),
+    /// I/O or input format (exit 3).
+    Input(String),
+}
+
+fn severity(d: &Diagnostic) -> &'static str {
+    match serde_json::to_value(d.severity)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .as_deref()
+    {
+        Some("error") => "error",
+        Some("warning") => "warning",
+        _ => "info",
+    }
+}
+
+fn diag_text(d: &Diagnostic) -> String {
+    let mut s = format!("{}[{}]", severity(d), d.code);
+    if let Some(p) = &d.path {
+        s.push_str(&format!(" {p}"));
+    }
+    s.push_str(&format!(": {}", d.message));
+    if let Some(f) = &d.fix {
+        s.push_str(&format!("\n  fix: {f}"));
+    }
+    s
+}
+
+fn print_warnings(diags: &[Diagnostic]) {
+    for d in diags {
+        eprintln!("{}", diag_text(d));
+    }
+}
+
+fn load_model(path: &Path, format: Format) -> Result<Model, Failure> {
+    let text = std::fs::read_to_string(path)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", path.display())))?;
+    Model::from_json_str(&text).map_err(|e| {
+        Failure::Rejected(
+            e.diagnostics
+                .into_iter()
+                .map(Diagnostic::from_model)
+                .collect(),
+            format,
+        )
+    })
+}
+
+fn write_out(out: Option<&Path>, text: &str) -> Result<(), Failure> {
+    match out {
+        Some(p) => std::fs::write(p, text)
+            .map_err(|e| Failure::Input(format!("cannot write {}: {e}", p.display()))),
+        None => {
+            print!("{text}");
+            Ok(())
+        }
+    }
+}
+
+fn cmd_solve(
+    file: &Path,
+    format: Format,
+    out: Option<&Path>,
+    no_merge: bool,
+    no_obs: bool,
+) -> Result<(), Failure> {
+    let model = load_model(file, format)?;
+    let opts = SolveOptions {
+        compile: CompileOptions {
+            merge_columns: !no_merge,
+            ..CompileOptions::default()
+        },
+        observable_constraints: !no_obs,
+        created: None,
+        hidden: co_bounds::hidden::from_extensions(&model),
+    };
+    let s =
+        solve(&model, &opts, &CddBackend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
+    print_warnings(&s.diagnostics);
+    let text = match format {
+        Format::Json => s.result.to_json_pretty(),
+        Format::Text => text::render(&s.result),
+    };
+    write_out(out, &text)
+}
+
+fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
+    let model = load_model(file, format)?;
+    let c = co_lp::compile(&model, &CompileOptions::default())
+        .map_err(|e| Failure::Rejected(e.diagnostics, format))?;
+    let size = model.size_estimate(&c.sides.right);
+    let problem = c.problem();
+    let report = json!({
+        "ok": true,
+        "sides": c.model_used.sides,
+        "side_origin": c.sides.origin,
+        "model_used": c.model_used,
+        "query_expanded": c.query_expanded,
+        "constraints_expanded": c.constraints_expanded,
+        "only_r": c.only_r,
+        "sharpness_reasons": c.sharpness_reasons,
+        "size": {
+            "estimate": size,
+            "n_response_types": c.types.n_types,
+            "n_columns_merged": problem.n_cols(),
+            "n_observables": problem.p.n_rows(),
+            "n_structural_zeros": c.structural_zeros.len(),
+        },
+        "diagnostics": c.diagnostics,
+    });
+    match format {
+        Format::Json => {
+            println!("{}", serde_json::to_string_pretty(&report).expect("json"));
+        }
+        Format::Text => {
+            println!("Model OK: {}", file.display());
+            println!(
+                "Sides: left {{{}}}, right {{{}}} ({})",
+                c.model_used.sides.left.join(", "),
+                c.model_used.sides.right.join(", "),
+                report["side_origin"].as_str().unwrap_or("")
+            );
+            if let Some(q) = &c.query_expanded {
+                println!("Query (expanded): {q}");
+            }
+            for p in &c.only_r {
+                println!(
+                    "OnlyR {} term {}: {} ({})",
+                    p.path,
+                    p.term,
+                    if p.check.holds { "holds" } else { "fails" },
+                    p.expanded
+                );
+            }
+            println!(
+                "Size: {} response types ({} after merging), {} observables; estimate before pruning {}",
+                c.types.n_types,
+                problem.n_cols(),
+                problem.p.n_rows(),
+                report["size"]["estimate"]["n_response_types"]
+            );
+            println!("Sharpness reasons: {}", c.sharpness_reasons.join(", "));
+            for d in &c.diagnostics {
+                println!("{}", diag_text(d));
+            }
+        }
+    }
+    Ok(())
+}
+
+fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(), Failure> {
+    let btext = std::fs::read_to_string(bounds)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
+    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let dtext = std::fs::read_to_string(data)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", data.display())))?;
+    let is_json = data
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+        || dtext.trim_start().starts_with(['{', '[']);
+    let dists = if is_json {
+        let v: Value = serde_json::from_str(&dtext)
+            .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+        eval::distributions_from_json(&b, &v)
+    } else {
+        eval::distributions_from_csv(&b, &dtext)
+    }
+    .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+    let mut rows = Vec::with_capacity(dists.len());
+    for p in &dists {
+        rows.push(
+            eval::evaluate(&b, p)
+                .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?,
+        );
+    }
+    match format {
+        Format::Json => {
+            let v = json!({"rows": rows.iter().map(|r| r.to_json(exact)).collect::<Vec<_>>()});
+            println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+        }
+        Format::Text => {
+            for (i, r) in rows.iter().enumerate() {
+                let n = |q: &co_bounds::num::Q| {
+                    if exact {
+                        co_bounds::num::to_string(q)
+                    } else {
+                        format!("{:.6}", co_bounds::num::to_f64(q))
+                    }
+                };
+                println!(
+                    "row {i}: [{}, {}]  lower term {:?}, upper term {:?}{}",
+                    n(&r.lower),
+                    n(&r.upper),
+                    r.lower_active,
+                    r.upper_active,
+                    if r.valid {
+                        String::new()
+                    } else {
+                        format!(
+                            "  INVALID: violates observable constraints {:?}",
+                            r.violations
+                        )
+                    }
+                );
+            }
+        }
+    }
+    Ok(())
+}
+
+fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result<(), Failure> {
+    let model = load_model(file, Format::Text)?;
+    let s = solve(&model, &SolveOptions::default(), &CddBackend)
+        .map_err(|e| Failure::Rejected(e.diagnostics, Format::Text))?;
+    match format {
+        MatrixFormat::Json => {
+            let mut t = serde_json::to_string_pretty(&matrices::to_json(&s)).expect("json");
+            t.push('\n');
+            write_out(out, &t)
+        }
+        MatrixFormat::Csv => {
+            let dir =
+                out.ok_or_else(|| Failure::Input("--format csv needs --out DIRECTORY".into()))?;
+            std::fs::create_dir_all(dir)
+                .map_err(|e| Failure::Input(format!("cannot create {}: {e}", dir.display())))?;
+            for (name, content) in matrices::to_csv(&s) {
+                let p = dir.join(&name);
+                std::fs::write(&p, content)
+                    .map_err(|e| Failure::Input(format!("cannot write {}: {e}", p.display())))?;
+            }
+            Ok(())
+        }
+    }
+}
+
+fn run(cli: Cli) -> Result<(), Failure> {
+    match cli.command {
+        Command::Solve {
+            file,
+            format,
+            out,
+            no_merge,
+            no_observable_constraints,
+        } => cmd_solve(
+            &file,
+            format,
+            out.as_deref(),
+            no_merge,
+            no_observable_constraints,
+        ),
+        Command::Check { file, format } => cmd_check(&file, format),
+        Command::Eval {
+            bounds,
+            data,
+            exact,
+            format,
+        } => cmd_eval(&bounds, &data, exact, format),
+        Command::Matrices { file, format, out } => cmd_matrices(&file, format, out.as_deref()),
+    }
+}
+
+fn main() -> ExitCode {
+    let cli = Cli::parse();
+    match run(cli) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(Failure::Rejected(diags, format)) => {
+            match format {
+                Format::Json => {
+                    let v = json!({"ok": false, "diagnostics": diags});
+                    println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+                }
+                Format::Text => {
+                    for d in &diags {
+                        eprintln!("{}", diag_text(d));
+                    }
+                }
+            }
+            ExitCode::from(1)
+        }
+        Err(Failure::Input(msg)) => {
+            eprintln!("error: {msg}");
+            ExitCode::from(3)
+        }
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use clap::CommandFactory;
 
     #[test]
     fn version_flag_reports_package_version() {
-        let err = cli()
+        let err = Cli::command()
             .try_get_matches_from(["causaloptim2", "--version"])
             .unwrap_err();
         assert_eq!(err.kind(), clap::error::ErrorKind::DisplayVersion);
         assert_eq!(err.to_string().trim(), "causaloptim2 0.1.0");
+    }
+
+    #[test]
+    fn command_definition_is_consistent() {
+        Cli::command().debug_assert();
     }
 }

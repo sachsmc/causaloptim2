@@ -1,5 +1,57 @@
-//! `co-bounds`: bound AST, dominance pruning, active-region information, evaluation (f64 and
-//! exact rationals), and exporters.
+//! `co-bounds`: the symbolic bounds of a `.cobound` model (card E5).
+//!
+//! * [`solve()`]: the pipeline model → co-lp → dual H-representations ([`dual`]) → vertex
+//!   enumeration through a [`PolyBackend`] (cddlib via the `cdd` feature, `CddBackend`) →
+//!   canonical bound terms → observable constraints ([`observable`]) → [`BoundResult`], with
+//!   every intermediate in [`Solved`].
+//! * [`ast`]: the bound result of `spec/bound-result.schema.json` (serde both ways, normative
+//!   checks, canonical normalization, exact and `f64` evaluation).
+//! * [`normalize`]: canonical terms modulo the identities of the observable domain.
+//! * [`eval`]: evaluation on data (probabilities, counts or individual rows) with active terms
+//!   and the testable implications.
+//! * [`hash`]: the canonical model JSON and the model hash of `spec/README.md` §4.
+//! * [`matrices`] and [`text`]: the intermediates as JSON/CSV and the plain-text rendering.
+//!
+//! ```
+//! # #[cfg(feature = "cdd")] {
+//! use co_bounds::{solve, CddBackend, SolveOptions};
+//! let m = co_model::Model::from_json_str(r#"{
+//!   "schema_version": "1.0.0",
+//!   "variables": [{"name": "X", "levels": 2}, {"name": "Y", "levels": 2}],
+//!   "edges": [{"from": "X", "to": "Y"}],
+//!   "latent_sets": [{"members": ["X", "Y"]}],
+//!   "query": "ATE(X -> Y)"
+//! }"#).unwrap();
+//! let s = solve(&m, &SolveOptions::default(), &CddBackend).unwrap();
+//! assert_eq!(s.result.lower.terms.len(), 1);
+//! # }
+//! ```
+
+pub mod ast;
+pub mod backend;
+pub mod dual;
+pub mod eval;
+pub mod hash;
+pub mod hidden;
+pub mod matrices;
+pub mod normalize;
+pub mod num;
+pub mod observable;
+pub mod solve;
+pub mod text;
+
+pub use ast::{
+    Bound, BoundKind, BoundResult, BoundValue, Observable, ObservableConstraint, ObservableDict,
+    Rat, ReadError, Relation, Sharpness, SharpnessLabel, Term,
+};
+#[cfg(feature = "cdd")]
+pub use backend::CddBackend;
+pub use backend::{BackendError, Generators, HMatrix, PolyBackend};
+pub use dual::{DualProblem, Side};
+pub use eval::{evaluate, EvalRow};
+pub use hash::{canonical_model, model_hash};
+pub use normalize::Domain;
+pub use solve::{codes, solve, DualSide, SolveError, SolveOptions, Solved, Timings};
 
 /// Name of this crate, used by the workspace smoke tests.
 pub const CRATE_NAME: &str = "co-bounds";

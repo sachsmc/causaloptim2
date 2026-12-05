@@ -1,0 +1,346 @@
+//! CLI integration tests (`assert_cmd`): `solve`, `check`, `eval`, `matrices`, and the error
+//! paths (rejected models, unreadable files, bad data).
+
+use std::path::PathBuf;
+
+use assert_cmd::Command;
+use predicates::prelude::*;
+use serde_json::Value;
+
+fn corpus(case: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../../corpus/cases/{case}.cobound"))
+}
+
+fn cli() -> Command {
+    Command::cargo_bin("causaloptim2").unwrap()
+}
+
+fn solve_json(case: &str) -> Value {
+    let out = cli().args(["solve"]).arg(corpus(case)).output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    serde_json::from_slice(&out.stdout).unwrap()
+}
+
+#[test]
+fn solve_json_is_a_valid_bound_result() {
+    let v = solve_json("iv_ate");
+    assert_eq!(v["schema_version"], "1.0.0");
+    assert_eq!(v["lower"]["kind"], "max");
+    assert_eq!(v["lower"]["terms"].as_array().unwrap().len(), 8);
+    assert_eq!(v["upper"]["terms"].as_array().unwrap().len(), 8);
+    assert_eq!(v["observable_constraints"].as_array().unwrap().len(), 4);
+    assert_eq!(v["sharpness"]["label"], "sharp");
+    assert!(v["provenance"]["model_hash"]
+        .as_str()
+        .unwrap()
+        .starts_with("sha256:"));
+    // the library reads it back
+    co_bounds::BoundResult::from_json_str(&v.to_string()).unwrap();
+}
+
+#[test]
+fn solve_text_and_out_file() {
+    cli()
+        .args(["solve", "--format", "text"])
+        .arg(corpus("iv_ate"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Lower bound = MAX {"))
+        .stdout(predicate::str::contains("Upper bound = MIN {"))
+        .stdout(predicate::str::contains("p[X=0,Y=1|Z=0]"))
+        .stdout(predicate::str::contains("Sharpness: sharp"));
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("iv.bound.json");
+    cli()
+        .args(["solve"])
+        .arg(corpus("confounded_xy"))
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .success()
+        .stdout(predicate::str::is_empty());
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    assert_eq!(v["lower"]["terms"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn solve_path_completion_case_equals_explicit() {
+    let a = solve_json("med_xleft_implicit");
+    let b = solve_json("med_xleft_explicit");
+    assert_eq!(a["lower"], b["lower"]);
+    assert_eq!(a["upper"], b["upper"]);
+    assert_eq!(a["query_expanded"], b["query_expanded"]);
+}
+
+#[test]
+fn solve_rejected_model_prints_diagnostics() {
+    cli()
+        .args(["solve", "--format", "text"])
+        .arg(corpus("iv_contaminated"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("error[Q120] /query"));
+    let out = cli()
+        .args(["solve"])
+        .arg(corpus("iv_treated_nonlinear"))
+        .output()
+        .unwrap();
+    assert_eq!(out.status.code(), Some(1));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], false);
+    assert_eq!(v["diagnostics"][0]["code"], "Q120");
+    assert_eq!(v["diagnostics"][0]["severity"], "error");
+}
+
+#[test]
+fn invalid_cobound_and_missing_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let bad = dir.path().join("bad.cobound");
+    std::fs::write(
+        &bad,
+        r#"{"schema_version": "1.0.0", "variables": [{"name": "X", "levels": 2}], "edges": [{"from": "X", "to": "Y"}]}"#,
+    )
+    .unwrap();
+    cli()
+        .args(["check"])
+        .arg(&bad)
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("error[M"));
+    cli()
+        .args(["solve"])
+        .arg(dir.path().join("nope.cobound"))
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("cannot read"));
+    cli().args(["solve"]).assert().code(2);
+}
+
+#[test]
+fn check_reports_sides_only_r_and_size() {
+    cli()
+        .args(["check"])
+        .arg(corpus("iv_med_implicit"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Sides: left {Z}, right {M, X, Y}"))
+        .stdout(predicate::str::contains(
+            "OnlyR /query term 0: holds (p{Y(M(X = 1), X = 1) = 1})",
+        ))
+        .stdout(predicate::str::contains(
+            "256 response types (44 after merging)",
+        ));
+    let out = cli()
+        .args(["check", "--format", "json"])
+        .arg(corpus("iv_ate"))
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], true);
+    assert_eq!(v["sides"]["left"], serde_json::json!(["Z"]));
+    assert_eq!(v["size"]["n_observables"], 8);
+    assert_eq!(v["only_r"][0]["holds"], true);
+    cli()
+        .args(["check"])
+        .arg(corpus("iv_contaminated"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("Q120"));
+}
+
+fn bounds_file(dir: &tempfile::TempDir) -> PathBuf {
+    let p = dir.path().join("iv.bound.json");
+    cli()
+        .args(["solve"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&p)
+        .assert()
+        .success();
+    p
+}
+
+#[test]
+fn eval_probabilities_csv_and_counts_json() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = bounds_file(&dir);
+    // one scenario per row; display-form and identifier headers mixed
+    let csv = dir.path().join("p.csv");
+    std::fs::write(
+        &csv,
+        "p_X_0_Y_0__Z_0,p_X_1_Y_0__Z_0,p_X_0_Y_1__Z_0,p_X_1_Y_1__Z_0,p_X_0_Y_0__Z_1,p_X_1_Y_0__Z_1,p_X_0_Y_1__Z_1,\"p[X=1,Y=1|Z=1]\"\n\
+         0.3,0.05,0.1,0.55,0.2,0.1,0.2,0.5\n\
+         1,0,0,0,0,0,1,0\n",
+    )
+    .unwrap();
+    let out = cli()
+        .args(["eval"])
+        .arg(&b)
+        .arg("--data")
+        .arg(&csv)
+        .arg("--exact")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    let rows = v["rows"].as_array().unwrap();
+    assert_eq!(rows.len(), 2);
+    assert_eq!(rows[0]["valid"], true);
+    // the second scenario violates the IV inequalities (test-certification.R:169-176)
+    assert_eq!(rows[1]["valid"], false);
+    assert!(!rows[1]["violations"].as_array().unwrap().is_empty());
+    assert_eq!(rows[1]["lower"], "1");
+    assert_eq!(rows[1]["upper"], "-1");
+    let lower0 = rows[0]["lower"].as_str().unwrap().to_string();
+
+    // the same distribution as counts (JSON) and as a contingency table (CSV)
+    let counts = dir.path().join("counts.json");
+    std::fs::write(
+        &counts,
+        r#"{"counts": {"variables": ["Z", "X", "Y"], "rows": [[0,0,0,30],[0,1,0,5],[0,0,1,10],[0,1,1,55],[1,0,0,20],[1,1,0,10],[1,0,1,20],[1,1,1,50]]}}"#,
+    )
+    .unwrap();
+    let out = cli()
+        .args(["eval"])
+        .arg(&b)
+        .arg("--data")
+        .arg(&counts)
+        .arg("--exact")
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["rows"][0]["lower"].as_str().unwrap(), lower0);
+    let table = dir.path().join("table.csv");
+    std::fs::write(
+        &table,
+        "Z,X,Y,n\n0,0,0,30\n0,1,0,5\n0,0,1,10\n0,1,1,55\n1,0,0,20\n1,1,0,10\n1,0,1,20\n1,1,1,50\n",
+    )
+    .unwrap();
+    cli()
+        .args(["eval", "--format", "text"])
+        .arg(&b)
+        .arg("--data")
+        .arg(&table)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("row 0: ["))
+        .stdout(predicate::str::contains("lower term"));
+    // numbers by default
+    let out = cli()
+        .args(["eval"])
+        .arg(&b)
+        .arg("--data")
+        .arg(&counts)
+        .output()
+        .unwrap();
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert!(v["rows"][0]["lower"].is_number());
+}
+
+#[test]
+fn eval_rejects_bad_input() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = bounds_file(&dir);
+    let bad = dir.path().join("bad.csv");
+    std::fs::write(&bad, "Z,X,W\n0,0,0\n").unwrap();
+    cli()
+        .args(["eval"])
+        .arg(&b)
+        .arg("--data")
+        .arg(&bad)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("no column Y"));
+    // a bound file that is not a valid bound result
+    let notb = dir.path().join("x.json");
+    std::fs::write(&notb, r#"{"schema_version": "1.0.0"}"#).unwrap();
+    cli()
+        .args(["eval"])
+        .arg(&notb)
+        .arg("--data")
+        .arg(&bad)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("invalid bound result"));
+}
+
+#[test]
+fn matrices_json_and_csv() {
+    let out = cli()
+        .args(["matrices"])
+        .arg(corpus("iv_monotone"))
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["P"]["rows"].as_array().unwrap().len(), 8);
+    assert_eq!(v["P_full"]["columns_1x"].as_array().unwrap().len(), 12);
+    assert!(v["dual"]["lower"]["hrep"].as_array().unwrap().len() >= 12);
+    assert_eq!(
+        v["dual"]["lower"]["vertices"].as_array().unwrap().len(),
+        v["dual"]["lower"]["term_of_vertex"]
+            .as_array()
+            .unwrap()
+            .len()
+    );
+    assert!(v["observable_constraints"]["hrep"].is_array());
+    assert!(v["response_types"]["types"].is_array());
+
+    let dir = tempfile::tempdir().unwrap();
+    let out_dir = dir.path().join("m");
+    cli()
+        .args(["matrices", "--format", "csv", "--out"])
+        .arg(&out_dir)
+        .arg(corpus("iv_monotone"))
+        .assert()
+        .success();
+    let p = std::fs::read_to_string(out_dir.join("P.csv")).unwrap();
+    assert!(p.starts_with("observable,"));
+    assert_eq!(p.lines().count(), 9);
+    for f in [
+        "P_full.csv",
+        "alpha.csv",
+        "response_types.csv",
+        "dual_lower_hrep.csv",
+        "dual_upper_vertices.csv",
+        "observable_hrep.csv",
+    ] {
+        assert!(out_dir.join(f).exists(), "{f}");
+    }
+    cli()
+        .args(["matrices", "--format", "csv"])
+        .arg(corpus("iv_monotone"))
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("--out"));
+}
+
+#[test]
+fn help_lists_the_subcommands() {
+    cli()
+        .arg("--help")
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("solve"))
+        .stdout(predicate::str::contains("check"))
+        .stdout(predicate::str::contains("eval"))
+        .stdout(predicate::str::contains("matrices"));
+}

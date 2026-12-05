@@ -37,7 +37,10 @@ implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
   form, with display names as labels.
 * **Errors.** Every failure raises an error carrying the engine's diagnostics (`code`, `message`, optional source
   `span`, `fix`). R: a condition of class `co_error` with a `$diagnostics` data frame. Python: `co.EngineError` with
-  `.diagnostics` (list of dicts). Codes are those of `query-language.md` §3 plus model codes `M###` (E2).
+  `.diagnostics` (list of dicts). Codes are those of `query-language.md` §3 plus model codes `M###` (E2), construction
+  codes `L2##` (E4, `co_lp::codes`) and solve codes `B3##` (E5, `co_bounds::codes`: `B301` backend failure, `B302` a
+  dual polyhedron without vertices, `B303` no query, `B304` canonical model not buildable, `B305` contradictory
+  constraints).
 
 ## 1. Graph and model construction
 
