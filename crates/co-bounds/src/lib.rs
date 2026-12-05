@@ -45,7 +45,7 @@ pub use ast::{
 };
 #[cfg(feature = "cdd")]
 pub use backend::CddBackend;
-pub use backend::{BackendError, Generators, HMatrix, PolyBackend};
+pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend};
 pub use dual::{DualProblem, Side};
 pub use eval::{evaluate, EvalRow};
 pub use hash::{canonical_model, model_hash};

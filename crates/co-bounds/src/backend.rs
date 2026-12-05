@@ -54,6 +54,28 @@ pub struct Generators {
     pub lines: Vec<Vec<Q>>,
 }
 
+/// The outcome of an exact linear program ([`PolyBackend::lp`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum LpOutcome {
+    /// An optimum: its value, an optimal point `x`, and one multiplier per input row in
+    /// cddlib's sign convention. Writing input row `i` as `[b_i, −A_i]` (the constraint
+    /// `A_i x ≤ b_i`, or `= b_i` on linearity rows) and the objective as `c₀ + c·x`:
+    /// `c = Σ_i dual_i A_i` and `value = c₀ + Σ_i dual_i b_i`, with `dual_i ≥ 0` on inequality
+    /// rows when maximising and `≤ 0` when minimising.
+    Optimal {
+        /// Optimal value.
+        value: Q,
+        /// An optimal point.
+        x: Vec<Q>,
+        /// One multiplier per input row.
+        dual: Vec<Q>,
+    },
+    /// The feasible region is empty.
+    Infeasible,
+    /// The objective is unbounded on the feasible region.
+    Unbounded,
+}
+
 /// A failure inside the backend.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct BackendError(pub String);
@@ -84,6 +106,17 @@ pub trait PolyBackend {
 
     /// Whether an H-representation has a point (exact LP feasibility).
     fn is_feasible(&self, h: &HMatrix) -> Result<bool, BackendError>;
+
+    /// Exact LP: optimise `objective[0] + objective[1..]·x` over `h` (`objective` has
+    /// `h.dim + 1` entries). Used by co-cert for sharpness witnesses and `mint_at`. The default
+    /// implementation reports that the backend has no LP solver.
+    fn lp(&self, h: &HMatrix, objective: &[Q], maximize: bool) -> Result<LpOutcome, BackendError> {
+        let _ = (h, objective, maximize);
+        Err(BackendError(format!(
+            "the {} backend has no LP solver",
+            self.name()
+        )))
+    }
 }
 
 #[cfg(feature = "cdd")]
@@ -136,6 +169,44 @@ mod cdd {
                 Optimal | DualInconsistent | StrucDualInconsistent | Unbounded => Ok(true),
                 Inconsistent | StrucInconsistent | DualUnbounded => Ok(false),
                 Undecided => Err(BackendError("LP feasibility undecided".into())),
+            }
+        }
+
+        fn lp(
+            &self,
+            h: &HMatrix,
+            objective: &[Q],
+            maximize: bool,
+        ) -> Result<LpOutcome, BackendError> {
+            let lp = co_poly::Lp::new(
+                to_hrep(h)?,
+                to_poly(objective),
+                if maximize {
+                    co_poly::Sense::Maximize
+                } else {
+                    co_poly::Sense::Minimize
+                },
+            )
+            .map_err(|e| BackendError(e.to_string()))?;
+            let s = co_poly::solve_lp(&lp).map_err(|e| BackendError(e.to_string()))?;
+            use co_poly::LpStatus::*;
+            match s.status {
+                Optimal => {
+                    s.check_optimal(&lp).map_err(|e| {
+                        BackendError(format!("cddlib returned a wrong optimum: {e}"))
+                    })?;
+                    let (Some(v), Some(x), Some(y)) = (s.optimum, s.primal, s.dual) else {
+                        return Err(BackendError("optimal LP without a solution".into()));
+                    };
+                    Ok(LpOutcome::Optimal {
+                        value: v.into_big_rational(),
+                        x: from_poly(&x),
+                        dual: from_poly(&y),
+                    })
+                }
+                Inconsistent | StrucInconsistent | DualUnbounded => Ok(LpOutcome::Infeasible),
+                DualInconsistent | StrucDualInconsistent | Unbounded => Ok(LpOutcome::Unbounded),
+                Undecided => Err(BackendError("LP undecided".into())),
             }
         }
 

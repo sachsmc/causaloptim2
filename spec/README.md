@@ -56,10 +56,10 @@ observable has `do`).
 * Unknown fields are rejected, except inside `metadata`, `layout` and `extensions` (namespaced `x-…` keys, preserved by
   writers).
 
-Planned extensions: `parameters` in constraints (X2); `sharpness` reason codes (X3); `certificates` (C1, provisional
-shape here); per-term `active` regions (P3); bound kind `support_function` (future project, proposal §10.5). The
-observation regimes `selection`, `marginal`, `missing_cells` and `experimental` (with experimental `arms`) are in
-schema 1.1 (card X1, [`observation-regimes.md`](observation-regimes.md)).
+Planned extensions: `parameters` in constraints (X2); `sharpness` reason codes (X3); per-term `active` regions (P3);
+bound kind `support_function` (future project, proposal §10.5). `certificates` is final (card C1,
+`crates/co-cert/README.md`). The observation regimes `selection`, `marginal`, `missing_cells` and `experimental` (with
+experimental `arms`) are in schema 1.1 (card X1, [`observation-regimes.md`](observation-regimes.md)).
 
 ## 4. Canonical model JSON and model hash
 
