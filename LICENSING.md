@@ -19,7 +19,7 @@ cddlib and lrslib are GPL-2.0-or-later. Linking or bundling either one makes the
 
 | Component | License | Why |
 |---|---|---|
-| `crates/co-poly` | **GPL-2.0-or-later** | Will vendor cddlib (card E3); lrslib is a candidate backend |
+| `crates/co-poly` | **GPL-2.0-or-later** | Vendors cddlib (card E3; `crates/co-poly/vendor/`, full GPL-2.0 text in `crates/co-poly/COPYING`); lrslib is a candidate backend |
 | The desktop and web app bundle (`app/`) | GPL-2.0-or-later | Ships a binary that contains `co-poly` |
 | The R package (`bindings/r/`) | GPL-2.0-or-later | Bundles `co-poly` |
 | The Python wheels (`bindings/python/`) | GPL-2.0-or-later | Bundle `co-poly` |
@@ -34,5 +34,9 @@ cddlib and lrslib are GPL-2.0-or-later. Linking or bundling either one makes the
   GPL-2.0-or-later as a binary.
 * A permissive build needs a native Rust vertex enumerator instead of cddlib/lrslib (proposal §3.4); this is optional
   and later.
-* The full GPL-2.0 text (`crates/co-poly/COPYING`) and cddlib's own notices are added when cddlib is vendored (card E3).
+* The full GPL-2.0 text is in `crates/co-poly/COPYING`. cddlib's own notices (`COPYING`, `AUTHORS`) are in
+  `crates/co-poly/vendor/cddlib/`, and the vendored GMP 6.3.0 mini-gmp files (LGPL-3.0-or-later or GPL-2.0-or-later;
+  used only by co-poly's optional `mini-gmp` feature) are in `crates/co-poly/vendor/mini-gmp/` with their licence
+  texts. The default build links the system GMP (LGPL-3.0-or-later or GPL-2.0-or-later); binaries that link GMP
+  statically must ship its licence texts.
 * Each crate's `Cargo.toml` carries an SPDX `license` field matching the tables above.

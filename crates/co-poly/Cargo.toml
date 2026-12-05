@@ -1,10 +1,32 @@
 [package]
 name = "co-poly"
-description = "causaloptim2: exact LP and vertex enumeration backends"
+description = "causaloptim2: exact rationals, vertex enumeration (H<->V), redundancy removal and exact LP over vendored cddlib"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-# Decision D2: this crate will vendor cddlib, so it is GPL-2.0-or-later (the rest of the core is MIT).
+# Decision D2: this crate vendors cddlib, so it is GPL-2.0-or-later (the rest of the core is MIT).
 license = "GPL-2.0-or-later"
+links = "copolycdd"
+build = "build.rs"
+
+[features]
+default = ["gmp"]
+# Full GMP: the system libgmp, or a static libgmp.a under $GMP_PREFIX (see build.rs).
+gmp = []
+# Vendored mini-gmp + mini-mpq (GMP 6.3.0): exact, dependency-free, ~8x slower. Fallback only;
+# takes precedence over `gmp` when both are enabled.
+mini-gmp = []
+
+[dependencies]
+num-bigint = "0.4"
+num-rational = "0.4"
+num-traits = "0.2"
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+serde_json = "1"
+
+[build-dependencies]
+cc = "1.2"
