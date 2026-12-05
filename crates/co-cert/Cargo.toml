@@ -6,4 +6,16 @@ edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
+# MIT (decision D2): the LPs go through `co_bounds::PolyBackend`, so this crate does not link
+# cddlib itself. Only the tests use the cddlib backend.
 license = "MIT"
+
+[dependencies]
+co-bounds = { path = "../co-bounds" }
+co-lp = { path = "../co-lp" }
+co-model = { path = "../co-model" }
+num-traits = "0.2"
+serde_json = "1"
+
+[dev-dependencies]
+co-bounds = { path = "../co-bounds", features = ["cdd"] }
