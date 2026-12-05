@@ -26,7 +26,9 @@ A `.cobound` file stores the strings as written (they are human-authored). Engin
 * **Variable names**: `[A-Za-z][A-Za-z0-9]*`, case-sensitive, ASCII. This is the one narrowing relative to 1.x (which
   accepted any R name). It makes the observable identifiers of [`observable-naming.md`](observable-naming.md)
   invertible. `from_causaloptim()` renames other names (removing `_`/`.`, appending a numeric suffix on collision) and
-  returns the rename map. No inventory string is affected.
+  returns the rename map. No inventory string is affected. `IDENT` is not maximal: only keywords must not be followed by
+  a letter or digit. The one place where this matters is an NDE/NIE outcome written directly before `via`:
+  `NDE(X -> Yvia M)` derives as `NDE(X -> Y via M)` (both `tools/ebnf.py` and co-query accept it).
 * **Reserved words** (cannot be variable or parameter names): `p`, `ATE`, `CDE`, `NDE`, `NIE`, `PNS`, `via`. (`p` and
   `via` are reserved to keep diagnostics unambiguous; the grammar alone would allow them in most positions.)
 * **Levels** are integers `0 … levels-1` written in decimal. Level labels from the `.cobound` file are display-only and
@@ -39,6 +41,20 @@ A `.cobound` file stores the strings as written (they are human-authored). Engin
 ## 3. Name resolution and well-formedness
 
 After parsing, the engine resolves names against the model. Each failure is a diagnostic with a source span (E1).
+
+Codes added by card E1. Q001–Q004 and Q006 are syntax errors (the string does not derive from the start symbol, or
+exceeds a limit, so there is no AST); Q005 is reported by the well-formedness check, with the AST:
+
+| Code | Condition |
+|---|---|
+| Q001 | a character that cannot start any token (`_`, `!`, `[`, a Unicode minus, ...) |
+| Q002 | unbalanced brackets: an unclosed `(`/`{`, an unmatched `)`/`}`, or a mismatched pair |
+| Q003 | a token the grammar does not allow at this position (the message lists what was expected) |
+| Q004 | the input ends too early (empty input, dangling operator, missing level, ...) |
+| Q005 | a reserved word used as a variable or parameter name (the grammar derives it; §2 forbids it) |
+| Q006 | an implementation limit: a level above 2³²−1, or nesting deeper than 64 |
+
+Q103 (zero denominator) is also reported at parse time. Well-formedness and resolution:
 
 | Code | Condition |
 |---|---|

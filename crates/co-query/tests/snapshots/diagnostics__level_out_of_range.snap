@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 2) = 1}\")"
+---
+query: "p{Y(X = 2) = 1}"
+---- rendered
+error[Q102]: level 2 is out of range for `X`, which has levels 0 to 1
+  | p{Y(X = 2) = 1}
+  |         ^
+  = help: `X` has 2 levels
+---- json
+[
+  {
+    "code": "Q102",
+    "severity": "error",
+    "message": "level 2 is out of range for `X`, which has levels 0 to 1",
+    "span": {
+      "start": 8,
+      "end": 9
+    },
+    "suggestion": {
+      "message": "`X` has 2 levels"
+    }
+  }
+]

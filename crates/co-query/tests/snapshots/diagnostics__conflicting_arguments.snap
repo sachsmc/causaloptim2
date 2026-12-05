@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(M(X = 1, X = 0)) = 1}\")"
+---
+query: "p{Y(M(X = 1, X = 0)) = 1}"
+---- rendered
+error[Q105]: conflicting arguments `X = 1` and `X = 0` for `X` in `M(...)`
+  | p{Y(M(X = 1, X = 0)) = 1}
+  |              ^^^^^
+  = help: keep only one of them
+---- json
+[
+  {
+    "code": "Q105",
+    "severity": "error",
+    "message": "conflicting arguments `X = 1` and `X = 0` for `X` in `M(...)`",
+    "span": {
+      "start": 13,
+      "end": 18
+    },
+    "suggestion": {
+      "message": "keep only one of them"
+    }
+  }
+]

@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y = 1} - delta\")"
+---
+query: "p{Y = 1} - delta"
+---- rendered
+error[Q108]: the parameter `delta` cannot appear in a query
+  | p{Y = 1} - delta
+  |            ^^^^^
+  = help: parameters may only appear in probability constraints (`lin_expr REL lin_expr`)
+---- json
+[
+  {
+    "code": "Q108",
+    "severity": "error",
+    "message": "the parameter `delta` cannot appear in a query",
+    "span": {
+      "start": 11,
+      "end": 16
+    },
+    "suggestion": {
+      "message": "parameters may only appear in probability constraints (`lin_expr REL lin_expr`)"
+    }
+  }
+]
