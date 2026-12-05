@@ -32,6 +32,7 @@ pub mod backend;
 pub mod dual;
 pub mod eval;
 pub mod hash;
+pub mod hidden;
 pub mod matrices;
 pub mod normalize;
 pub mod num;

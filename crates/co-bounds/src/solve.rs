@@ -38,6 +38,8 @@ pub mod codes {
     /// `B305`: the constraints are contradictory (no response-type distribution satisfies
     /// them).
     pub const INFEASIBLE_CONSTRAINTS: &str = "B305";
+    /// `B306`: an invalid hidden variable ([`crate::hidden`]).
+    pub const INVALID_HIDDEN: &str = crate::hidden::INVALID_HIDDEN;
     /// `Q121`: a probability constraint with symbolic parameters (card X2; the bound-result
     /// schema 1.0 has no parameter coefficients).
     pub const PARAMETERS_UNSUPPORTED: &str = "Q121";
@@ -53,6 +55,9 @@ pub struct SolveOptions {
     /// `provenance.created`, if wanted (RFC 3339 text; omitted by default for reproducible
     /// output).
     pub created: Option<String>,
+    /// Model variables that are not observed (provisional until card X1 adds observation
+    /// regimes to `.cobound`; see [`crate::hidden`]). Recorded in `provenance.options`.
+    pub hidden: Vec<String>,
 }
 
 impl Default for SolveOptions {
@@ -61,6 +66,7 @@ impl Default for SolveOptions {
             compile: CompileOptions::default(),
             observable_constraints: true,
             created: None,
+            hidden: Vec::new(),
         }
     }
 }
@@ -338,9 +344,11 @@ pub fn solve(
     let t0 = Instant::now();
     let hash = model_hash(model.document())
         .map_err(|e| SolveError::one(codes::HASH_FAILED, e.to_string()))?;
-    let compiled = co_lp::compile(model, &opts.compile).map_err(|e| SolveError {
+    let mut compiled = co_lp::compile(model, &opts.compile).map_err(|e| SolveError {
         diagnostics: e.diagnostics,
     })?;
+    crate::hidden::hide(&mut compiled, &opts.hidden, opts.compile.merge_columns)
+        .map_err(|diagnostics| SolveError { diagnostics })?;
     let t_compile = t0.elapsed();
     let Some(query) = model.query() else {
         return Err(SolveError::one(
@@ -454,6 +462,9 @@ pub fn solve(
     options.insert("relax_sides".into(), json!(opts.compile.relax_sides));
     options.insert("prune".into(), json!(false));
     options.insert("hyperarc".into(), json!(false));
+    if !opts.hidden.is_empty() {
+        options.insert("hidden".into(), json!(opts.hidden));
+    }
     let result = BoundResult {
         schema: None,
         schema_version: SCHEMA_VERSION.to_string(),

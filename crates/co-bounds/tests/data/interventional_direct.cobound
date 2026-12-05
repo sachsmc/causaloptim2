@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Interventional direct effect with latent copies Am = A, Ay = A",
+    "description": "Corpus case 'interventional_direct' (tests/testthat/test-check-linearity.R:39). Am and Ay are latent copies of A (1.x keeps only the identity response function of each). corpus/cases has no .cobound because .cobound v1 declares observed variables only. Here Am and Ay are declared, restricted to the identity, and hidden by the co-bounds harness (extensions.x-hidden, co_bounds::SolveOptions::hidden; provisional until card X1 adds observation regimes)."
+  },
+  "variables": [
+    {"name": "A", "levels": 2},
+    {"name": "Am", "levels": 2},
+    {"name": "Ay", "levels": 2},
+    {"name": "M", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "A", "to": "Am"},
+    {"from": "A", "to": "Ay"},
+    {"from": "Am", "to": "M"},
+    {"from": "Ay", "to": "Y"},
+    {"from": "M", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["A", "Am", "Ay"], "name": "Ul"},
+    {"members": ["M", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["A", "Am", "Ay"], "right": ["M", "Y"]},
+  "constraints": ["Am(A = 0) = 0", "Am(A = 1) = 1", "Ay(A = 0) = 0", "Ay(A = 1) = 1"],
+  "query": "p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}",
+  "extensions": {"x-hidden": ["Am", "Ay"]}
+}

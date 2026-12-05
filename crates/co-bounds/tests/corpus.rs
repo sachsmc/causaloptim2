@@ -42,10 +42,16 @@ struct Case {
     status: String,
     expected: Value,
     model: Option<Model>,
+    /// Hidden variables (cases without a corpus `.cobound`: fixture in `tests/data`).
+    hidden: Vec<String>,
+    /// True if the model comes from `crates/co-bounds/tests/data` (not expressible in
+    /// `.cobound` v1 without hidden variables).
+    fixture: bool,
 }
 
 fn load_cases() -> Vec<Case> {
     let dir = repo_root().join("corpus/cases");
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
     let mut paths: Vec<PathBuf> = std::fs::read_dir(&dir)
         .unwrap()
         .map(|e| e.unwrap().path())
@@ -59,14 +65,31 @@ fn load_cases() -> Vec<Case> {
                 serde_json::from_str(&std::fs::read_to_string(&p).unwrap()).unwrap();
             let id = expected["case"].as_str().unwrap().to_string();
             let status = expected["status"].as_str().unwrap().to_string();
-            let model = expected["model"]["cobound"]
-                .as_str()
-                .map(|f| Model::from_path(dir.join(f)).unwrap_or_else(|e| panic!("{id}: {e}")));
+            let mut fixture = false;
+            let model = match expected["model"]["cobound"].as_str() {
+                Some(f) => {
+                    Some(Model::from_path(dir.join(f)).unwrap_or_else(|e| panic!("{id}: {e}")))
+                }
+                None => {
+                    let f = fixtures.join(format!("{id}.cobound"));
+                    fixture = f.exists();
+                    fixture.then(|| Model::from_path(&f).unwrap_or_else(|e| panic!("{id}: {e}")))
+                }
+            };
+            let hidden = model
+                .as_ref()
+                .and_then(|m| m.document().extensions.as_ref())
+                .and_then(|x| x.get("x-hidden"))
+                .and_then(Value::as_array)
+                .map(|a| a.iter().map(|s| s.as_str().unwrap().to_string()).collect())
+                .unwrap_or_default();
             Case {
                 id,
                 status,
                 expected,
                 model,
+                hidden,
+                fixture,
             }
         })
         .collect()
@@ -448,7 +471,7 @@ fn corpus_parity() {
     assert_eq!(cases.len(), 38, "corpus case count");
     let by_id: BTreeMap<&str, &Case> = cases.iter().map(|c| (c.id.as_str(), c)).collect();
     let base = baseline();
-    let opts = SolveOptions::default();
+    let default_opts = SolveOptions::default();
 
     let mut rows = String::new();
     let mut failures: Vec<String> = Vec::new();
@@ -458,14 +481,17 @@ fn corpus_parity() {
         let b = &base["cases"][&c.id];
         let base_ms = b["total_s"].as_f64().map(|x| x * 1000.0);
         let Some(model) = &c.model else {
-            let _ = writeln!(
-                rows,
-                "| `{}` | {} | not expressible in `.cobound` v1 (no file); not run | | | | | | |",
-                c.id, c.status
-            );
+            failures.push(format!(
+                "{}: no model (no corpus .cobound and no fixture)",
+                c.id
+            ));
             continue;
         };
         n_applicable += 1;
+        let opts = SolveOptions {
+            hidden: c.hidden.clone(),
+            ..SolveOptions::default()
+        };
         let mut times = Vec::new();
         let mut res = None;
         for _ in 0..reps {
@@ -481,10 +507,18 @@ fn corpus_parity() {
         let kind;
         match (c.status.as_str(), explicit_of(&c.id)) {
             ("ok", _) => {
-                kind = "ok";
+                kind = if c.fixture {
+                    "ok; hidden variables (fixture)"
+                } else {
+                    "ok"
+                };
                 match &res {
                     Ok(s) => compare(s, &c.expected, &mut out),
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
+                }
+                if c.fixture {
+                    out.terms
+                        .push_str(&format!(" (hidden: {})", c.hidden.join(", ")));
                 }
             }
             ("expected_error", Some(ex)) => {
@@ -493,7 +527,8 @@ fn corpus_parity() {
                     Ok(s) => {
                         let exc = by_id[ex];
                         compare(s, &exc.expected, &mut out);
-                        let se = solve(exc.model.as_ref().unwrap(), &opts, &CddBackend).unwrap();
+                        let se =
+                            solve(exc.model.as_ref().unwrap(), &default_opts, &CddBackend).unwrap();
                         if !s.result.same_bounds(&se.result) {
                             out.problems
                                 .push(format!("bounds differ from {ex} solved by co-bounds"));
@@ -554,16 +589,23 @@ fn corpus_parity() {
         );
     }
     eprintln!(
-        "corpus parity: {n_parity}/{n_applicable} runnable cases ({} not expressible)",
-        cases.len() - n_applicable
+        "corpus parity: {n_parity}/{n_applicable} runnable cases of {}",
+        cases.len()
     );
+    let n_fixture = cases.iter().filter(|c| c.fixture).count();
     if update {
         let report = format!(
             "# co-bounds: corpus parity and end-to-end timing (card E5)\n\n\
 Generated by `CO_BOUNDS_UPDATE_REPORT=1 cargo test -p co-bounds --release --test corpus` from the golden corpus\n\
 (`corpus/cases`, causaloptim 1.1.0) and the timing baseline `bench/baseline-1.1.0.json`. Do not edit by hand.\n\n\
-**Parity: {n_parity}/{n_applicable} runnable cases** ({} cases have no `.cobound` file because they cannot be written in\n\
-`.cobound` v1; they are listed but not run). Worst end-to-end ratio (2.0 / 1.1.0, solved cases): {worst_ratio:.4}.\n\n\
+**Parity: {n_parity}/{n_applicable} cases** (all {} corpus cases). Worst end-to-end ratio (2.0 / 1.1.0, solved cases):\n\
+{worst_ratio:.4}.\n\n\
+{n_fixture} cases have latent non-`U` variables (a latent outcome measured with error; latent copies of the treatment),\n\
+which `.cobound` v1 cannot declare, so the corpus has no `.cobound` for them. They run from fixtures in\n\
+`crates/co-bounds/tests/data` that declare the variables and hide them with `co_bounds::SolveOptions::hidden`\n\
+(`co_bounds::hidden`: a hidden outcome-side variable is marginalised out of `P`; a hidden conditioning-side variable\n\
+must be a deterministic function of the other conditioning variables, and the strata where it disagrees are dropped).\n\
+This is provisional until card X1 adds observation regimes to `.cobound`.\n\n\
 * **Terms**: lower / upper term counts of co-bounds, and whether the term sets equal the 1.x terms after canonical\n\
   normalization (both reduced modulo the identities of the observable domain; `co_bounds::Domain`). For the two\n\
   path-completion cases the reference is the explicitly nested case (1.x data and the co-bounds solve).\n\
@@ -579,7 +621,7 @@ Generated by `CO_BOUNDS_UPDATE_REPORT=1 cargo test -p co-bounds --release --test
   release build, same machine.\n\n\
 | case | kind | verdict | terms L / U | points | observable constraints | 1.x (ms) | 2.0 (ms) | ratio |\n\
 |---|---|---|---|---|---|---:|---:|---:|\n{rows}",
-            cases.len() - n_applicable
+            cases.len()
         );
         std::fs::write(repo_root().join("spec/reports/co-bounds-corpus.md"), report).unwrap();
     }
@@ -588,5 +630,5 @@ Generated by `CO_BOUNDS_UPDATE_REPORT=1 cargo test -p co-bounds --release --test
         "corpus parity failures:\n{}",
         failures.join("\n")
     );
-    assert_eq!(n_parity, 36, "36 runnable cases");
+    assert_eq!(n_parity, cases.len(), "every corpus case");
 }
