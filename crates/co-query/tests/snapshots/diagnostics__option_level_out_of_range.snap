@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"ATE(X -> Y; treat = 3)\")"
+---
+query: "ATE(X -> Y; treat = 3)"
+---- rendered
+error[Q102]: level 3 is out of range for `X`, which has levels 0 to 1
+  | ATE(X -> Y; treat = 3)
+  |                     ^
+  = help: `X` has 2 levels
+---- json
+[
+  {
+    "code": "Q102",
+    "severity": "error",
+    "message": "level 3 is out of range for `X`, which has levels 0 to 1",
+    "span": {
+      "start": 20,
+      "end": 21
+    },
+    "suggestion": {
+      "message": "`X` has 2 levels"
+    }
+  }
+]

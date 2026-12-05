@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"NDE(X -> Y via)\")"
+---
+query: "NDE(X -> Y via)"
+---- rendered
+error[Q003]: expected a mediator name, found `)`
+  | NDE(X -> Y via)
+  |               ^
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "expected a mediator name, found `)`",
+    "span": {
+      "start": 14,
+      "end": 15
+    }
+  }
+]

@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(Q = 1) = 1}\")"
+---
+query: "p{Y(Q = 1) = 1}"
+---- rendered
+error[Q101]: unknown variable `Q`
+  | p{Y(Q = 1) = 1}
+  |     ^
+  = help: the model's variables are Z, X, M, Y
+---- json
+[
+  {
+    "code": "Q101",
+    "severity": "error",
+    "message": "unknown variable `Q`",
+    "span": {
+      "start": 4,
+      "end": 5
+    },
+    "suggestion": {
+      "message": "the model's variables are Z, X, M, Y"
+    }
+  }
+]
