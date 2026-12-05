@@ -1,0 +1,28 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Mediator with X on the left, p{Y(X = 1) = 1} (path-completion failure in 1.x)",
+    "description": "Golden-corpus case 'med_xleft_implicit' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute; the latent node(s) Ul have a single observed child and are dropped.",
+    "citation": "tests/testthat/test-known-bounds.R:334; spec/query-language.md section 5.6",
+    "corpus": {
+      "case": "med_xleft_implicit",
+      "status": "expected_error",
+      "expected_error": {"stage": "create_linearcausalproblem", "note": "1.x path-completion inconsistency; 2.0 must succeed"}
+    }
+  },
+  "variables": [
+    {"name": "X", "levels": 2},
+    {"name": "M1", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "M1", "to": "Y"},
+    {"from": "X", "to": "M1"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["M1", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["X"], "right": ["M1", "Y"]},
+  "query": "p{Y(X = 1) = 1}"
+}

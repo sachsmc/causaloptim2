@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Mendelian randomization: ternary instrument Z, binary X and Y (RJ paper 5.2)",
+    "description": "Golden-corpus case 'mr_ternary_iv' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "refs/jonzon2023-rjournal.md:969; tests/testthat/test-processing.R:25",
+    "corpus": {
+      "case": "mr_ternary_iv",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 3},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["X", "Y"]},
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

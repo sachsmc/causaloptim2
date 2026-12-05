@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "RJ paper 5.1: controlled direct effect CDE(1)",
+    "description": "Golden-corpus case 'rj_med_cde1' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "refs/jonzon2023-rjournal.md:874",
+    "corpus": {
+      "case": "rj_med_cde1",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2},
+    {"name": "M", "levels": 2}
+  ],
+  "edges": [
+    {"from": "M", "to": "Y"},
+    {"from": "X", "to": "M"},
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["M", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["X"], "right": ["M", "Y"]},
+  "query": "p{Y(M = 1, X = 1) = 1}- p{Y(M = 1, X = 0) = 1}"
+}

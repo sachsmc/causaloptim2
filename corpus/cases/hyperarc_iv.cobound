@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Hyperarc vignette: X1 -> X2 -> X3 with X2, X3 confounded, p{X3(X2 = 1) = 1}",
+    "description": "Golden-corpus case 'hyperarc_iv' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "vignettes/hyperarc-example.Rmd:69; vignettes/hyperarc-example.Rmd:192",
+    "corpus": {
+      "case": "hyperarc_iv",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "X1", "levels": 2},
+    {"name": "X2", "levels": 2},
+    {"name": "X3", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X1", "to": "X2"},
+    {"from": "X2", "to": "X3"}
+  ],
+  "latent_sets": [
+    {"members": ["X2", "X3"], "name": "Ur"}
+  ],
+  "sides": {"left": ["X1"], "right": ["X2", "X3"]},
+  "query": "p{X3(X2 = 1) = 1}"
+}

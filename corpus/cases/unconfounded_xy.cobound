@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Unconfounded X -> Y (ATE)",
+    "description": "Golden-corpus case 'unconfounded_xy' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute; the latent node(s) Ur have a single observed child and are dropped.",
+    "citation": "tests/testthat/test-known-bounds.R:8",
+    "corpus": {
+      "case": "unconfounded_xy",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"}
+  ],
+  "latent_sets": [],
+  "sides": {"left": ["X"], "right": ["Y"]},
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

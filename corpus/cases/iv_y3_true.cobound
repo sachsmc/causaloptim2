@@ -1,0 +1,26 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "IV with a 3-level outcome (Sina's problem), effect as intended",
+    "description": "Golden-corpus case 'iv_y3_true' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute; the latent node(s) Ul have a single observed child and are dropped.",
+    "citation": "tests/testthat/test-known-bounds.R:425",
+    "corpus": {
+      "case": "iv_y3_true",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 3}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["X", "Y"]},
+  "query": "p{Y(X=1)=1} - p{Y(X=0)=1} + p{Y(X=1)=2} - p{Y(X=0)=2} + p{Y(X=1)=2} - p{Y(X=0)=2}"
+}

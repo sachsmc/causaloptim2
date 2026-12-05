@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "IV + mediator, explicitly nested p{Y(M(X = 1), X = 1) = 1}",
+    "description": "Golden-corpus case 'iv_med_explicit' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute; the latent node(s) Ul have a single observed child and are dropped.",
+    "citation": "tests/testthat/test-processing.R:33; spec/query-language.md section 5.6",
+    "corpus": {
+      "case": "iv_med_explicit",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2},
+    {"name": "M", "levels": 2}
+  ],
+  "edges": [
+    {"from": "M", "to": "Y"},
+    {"from": "X", "to": "M"},
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["M", "X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["M", "X", "Y"]},
+  "query": "p{Y(M(X = 1), X = 1) = 1}"
+}

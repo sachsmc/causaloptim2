@@ -1,0 +1,620 @@
+{
+  "schema": "corpus-expected/1",
+  "case": "confounded_x3_2v0",
+  "title": "Confounded X -> Y with a 3-level exposure, Y(X = 2) - Y(X = 0)",
+  "source": ["tests/testthat/test-known-bounds.R:40", "tests/testthat/test-certification.R:86", "tests/testthat/test-processing.R:11", "vignettes/example-code.Rmd:34"],
+  "status": "ok",
+  "versions": {
+    "causaloptim": "1.1.0",
+    "rcdd": "1.6.1",
+    "igraph": "2.1.4",
+    "R": "R version 4.5.3 (2026-03-11)"
+  },
+  "query": {
+    "effect": "p{Y(X = 2) = 1} - p{Y(X = 0) = 1}",
+    "constraints": []
+  },
+  "model": {
+    "variables": [
+      {"name": "X", "levels": 3, "side": "right"},
+      {"name": "Y", "levels": 2, "side": "right"}
+    ],
+    "sides_1x": {"left": [], "right": ["X", "Y"]},
+    "latent_nodes": ["Ur"],
+    "cobound": "confounded_x3_2v0.cobound",
+    "cobound_note": null,
+    "observation": "joint"
+  },
+  "rightvars": ["X", "Y"],
+  "condvars": [],
+  "response_variables": ["X", "Y"],
+  "parameters": [
+    {
+      "name_1x": "p00_",
+      "symbol": "p_X_0_Y_0",
+      "display": "p[X=0,Y=0]",
+      "event": {"X": 0, "Y": 0},
+      "given": {}
+    },
+    {
+      "name_1x": "p10_",
+      "symbol": "p_X_1_Y_0",
+      "display": "p[X=1,Y=0]",
+      "event": {"X": 1, "Y": 0},
+      "given": {}
+    },
+    {
+      "name_1x": "p20_",
+      "symbol": "p_X_2_Y_0",
+      "display": "p[X=2,Y=0]",
+      "event": {"X": 2, "Y": 0},
+      "given": {}
+    },
+    {
+      "name_1x": "p01_",
+      "symbol": "p_X_0_Y_1",
+      "display": "p[X=0,Y=1]",
+      "event": {"X": 0, "Y": 1},
+      "given": {}
+    },
+    {
+      "name_1x": "p11_",
+      "symbol": "p_X_1_Y_1",
+      "display": "p[X=1,Y=1]",
+      "event": {"X": 1, "Y": 1},
+      "given": {}
+    },
+    {
+      "name_1x": "p21_",
+      "symbol": "p_X_2_Y_1",
+      "display": "p[X=2,Y=1]",
+      "event": {"X": 2, "Y": 1},
+      "given": {}
+    }
+  ],
+  "response_functions": {
+    "X": {
+      "parents": [],
+      "functions": [
+        {
+          "index": 0,
+          "columns": ["X"],
+          "table": [
+            ["0"]
+          ]
+        },
+        {
+          "index": 1,
+          "columns": ["X"],
+          "table": [
+            ["1"]
+          ]
+        },
+        {
+          "index": 2,
+          "columns": ["X"],
+          "table": [
+            ["2"]
+          ]
+        }
+      ]
+    },
+    "Y": {
+      "parents": ["X"],
+      "functions": [
+        {
+          "index": 0,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "0"],
+            ["1", "0"],
+            ["2", "0"]
+          ]
+        },
+        {
+          "index": 1,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "1"],
+            ["1", "0"],
+            ["2", "0"]
+          ]
+        },
+        {
+          "index": 2,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "0"],
+            ["1", "1"],
+            ["2", "0"]
+          ]
+        },
+        {
+          "index": 3,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "1"],
+            ["1", "1"],
+            ["2", "0"]
+          ]
+        },
+        {
+          "index": 4,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "0"],
+            ["1", "0"],
+            ["2", "1"]
+          ]
+        },
+        {
+          "index": 5,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "1"],
+            ["1", "0"],
+            ["2", "1"]
+          ]
+        },
+        {
+          "index": 6,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "0"],
+            ["1", "1"],
+            ["2", "1"]
+          ]
+        },
+        {
+          "index": 7,
+          "columns": ["X", "Y"],
+          "table": [
+            ["0", "1"],
+            ["1", "1"],
+            ["2", "1"]
+          ]
+        }
+      ]
+    }
+  },
+  "R_matrix": {
+    "note": "R has one row per observable plus the normalisation row first (row 0 is the all-ones row); p = R q.",
+    "rows": [
+      ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"],
+      ["1", "0", "1", "0", "1", "0", "1", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+      ["0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+      ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "1", "1", "0", "0", "0", "0"],
+      ["0", "1", "0", "1", "0", "1", "0", "1", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+      ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "0", "0", "0", "0", "0", "0"],
+      ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "1", "1"]
+    ]
+  },
+  "cm_checks": {
+    "linear_if_true": true,
+    "n_columns_R": 24,
+    "n_parameters": 6
+  },
+  "observable_constraints": {
+    "meaning": "sum_j coefficients[j] * p[j]  (relation)  bound; eq: equality, le: less than or equal. Rows come from the facets of the response-function polytope (rcdd::scdd of the V-representation of the columns of R[-1, ]).",
+    "n_rows": 7,
+    "n_listed_1x": 0,
+    "rows": [
+      {
+        "relation": "le",
+        "coefficients": {
+          "p_X_0_Y_0": "1",
+          "p_X_0_Y_1": "1",
+          "p_X_1_Y_0": "1",
+          "p_X_1_Y_1": "1",
+          "p_X_2_Y_0": "1"
+        },
+        "bound": "1",
+        "listed_1x": false
+      },
+      {
+        "relation": "le",
+        "coefficients": {
+          "p_X_0_Y_0": "-1"
+        },
+        "bound": "0",
+        "listed_1x": false
+      },
+      {
+        "relation": "le",
+        "coefficients": {
+          "p_X_1_Y_0": "-1"
+        },
+        "bound": "0",
+        "listed_1x": false
+      },
+      {
+        "relation": "le",
+        "coefficients": {
+          "p_X_2_Y_0": "-1"
+        },
+        "bound": "0",
+        "listed_1x": false
+      },
+      {
+        "relation": "le",
+        "coefficients": {
+          "p_X_0_Y_1": "-1"
+        },
+        "bound": "0",
+        "listed_1x": false
+      },
+      {
+        "relation": "le",
+        "coefficients": {
+          "p_X_1_Y_1": "-1"
+        },
+        "bound": "0",
+        "listed_1x": false
+      },
+      {
+        "relation": "eq",
+        "coefficients": {
+          "p_X_0_Y_0": "-1",
+          "p_X_0_Y_1": "-1",
+          "p_X_1_Y_0": "-1",
+          "p_X_1_Y_1": "-1",
+          "p_X_2_Y_0": "-1",
+          "p_X_2_Y_1": "-1"
+        },
+        "bound": "-1",
+        "listed_1x": false
+      }
+    ],
+    "a": [
+      ["1", "1", "1", "1", "1", "0"],
+      ["-1", "0", "0", "0", "0", "0"],
+      ["0", "-1", "0", "0", "0", "0"],
+      ["0", "0", "-1", "0", "0", "0"],
+      ["0", "0", "0", "-1", "0", "0"],
+      ["0", "0", "0", "0", "-1", "0"],
+      ["-1", "-1", "-1", "-1", "-1", "-1"]
+    ],
+    "b": ["1", "0", "0", "0", "0", "0", "-1"],
+    "l": ["0", "0", "0", "0", "0", "0", "1"]
+  },
+  "q_variables": [
+    {"name": "q0_0", "response": {"X": 0, "Y": 0}},
+    {"name": "q0_1", "response": {"X": 0, "Y": 1}},
+    {"name": "q0_2", "response": {"X": 0, "Y": 2}},
+    {"name": "q0_3", "response": {"X": 0, "Y": 3}},
+    {"name": "q0_4", "response": {"X": 0, "Y": 4}},
+    {"name": "q0_5", "response": {"X": 0, "Y": 5}},
+    {"name": "q0_6", "response": {"X": 0, "Y": 6}},
+    {"name": "q0_7", "response": {"X": 0, "Y": 7}},
+    {"name": "q1_0", "response": {"X": 1, "Y": 0}},
+    {"name": "q1_1", "response": {"X": 1, "Y": 1}},
+    {"name": "q1_2", "response": {"X": 1, "Y": 2}},
+    {"name": "q1_3", "response": {"X": 1, "Y": 3}},
+    {"name": "q1_4", "response": {"X": 1, "Y": 4}},
+    {"name": "q1_5", "response": {"X": 1, "Y": 5}},
+    {"name": "q1_6", "response": {"X": 1, "Y": 6}},
+    {"name": "q1_7", "response": {"X": 1, "Y": 7}},
+    {"name": "q2_0", "response": {"X": 2, "Y": 0}},
+    {"name": "q2_1", "response": {"X": 2, "Y": 1}},
+    {"name": "q2_2", "response": {"X": 2, "Y": 2}},
+    {"name": "q2_3", "response": {"X": 2, "Y": 3}},
+    {"name": "q2_4", "response": {"X": 2, "Y": 4}},
+    {"name": "q2_5", "response": {"X": 2, "Y": 5}},
+    {"name": "q2_6", "response": {"X": 2, "Y": 6}},
+    {"name": "q2_7", "response": {"X": 2, "Y": 7}}
+  ],
+  "R": [
+    ["1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1", "1"],
+    ["1", "0", "1", "0", "1", "0", "1", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+    ["0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+    ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "1", "1", "0", "0", "0", "0"],
+    ["0", "1", "0", "1", "0", "1", "0", "1", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0"],
+    ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "0", "0", "1", "1", "0", "0", "0", "0", "0", "0", "0", "0"],
+    ["0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "0", "1", "1", "1", "1"]
+  ],
+  "c0": ["0", "-1", "0", "-1", "1", "0", "1", "0", "0", "-1", "0", "-1", "1", "0", "1", "0", "0", "-1", "0", "-1", "1", "0", "1", "0"],
+  "objective_1x": "-q0_1-q0_3+q0_4+q0_6-q1_1-q1_3+q1_4+q1_6-q2_1-q2_3+q2_4+q2_6",
+  "dual": {
+    "min": {
+      "bound": "lower",
+      "meaning": "H-representation {y : rows} in rcdd format [linearity, b, -a] (b - a y >= 0; linearity 1 = equality) built exactly as opt_effect() does; vertices are the points of scdd's V-representation, in scdd's order.",
+      "hrep": {
+        "n_rows": 24,
+        "rows": [
+          ["0", "0", "-1", "-1", "0", "0", "0", "0", "0"],
+          ["0", "-1", "-1", "0", "0", "0", "-1", "0", "0"],
+          ["0", "0", "-1", "-1", "0", "0", "0", "0", "0"],
+          ["0", "-1", "-1", "0", "0", "0", "-1", "0", "0"],
+          ["0", "1", "-1", "-1", "0", "0", "0", "0", "0"],
+          ["0", "0", "-1", "0", "0", "0", "-1", "0", "0"],
+          ["0", "1", "-1", "-1", "0", "0", "0", "0", "0"],
+          ["0", "0", "-1", "0", "0", "0", "-1", "0", "0"],
+          ["0", "0", "-1", "0", "-1", "0", "0", "0", "0"],
+          ["0", "-1", "-1", "0", "-1", "0", "0", "0", "0"],
+          ["0", "0", "-1", "0", "0", "0", "0", "-1", "0"],
+          ["0", "-1", "-1", "0", "0", "0", "0", "-1", "0"],
+          ["0", "1", "-1", "0", "-1", "0", "0", "0", "0"],
+          ["0", "0", "-1", "0", "-1", "0", "0", "0", "0"],
+          ["0", "1", "-1", "0", "0", "0", "0", "-1", "0"],
+          ["0", "0", "-1", "0", "0", "0", "0", "-1", "0"],
+          ["0", "0", "-1", "0", "0", "-1", "0", "0", "0"],
+          ["0", "-1", "-1", "0", "0", "-1", "0", "0", "0"],
+          ["0", "0", "-1", "0", "0", "-1", "0", "0", "0"],
+          ["0", "-1", "-1", "0", "0", "-1", "0", "0", "0"],
+          ["0", "1", "-1", "0", "0", "0", "0", "0", "-1"],
+          ["0", "0", "-1", "0", "0", "0", "0", "0", "-1"],
+          ["0", "1", "-1", "0", "0", "0", "0", "0", "-1"],
+          ["0", "0", "-1", "0", "0", "0", "0", "0", "-1"]
+        ]
+      },
+      "n_vertices": 1,
+      "vertices": [
+        ["0", "0", "-1", "-1", "-1", "-1", "0"]
+      ],
+      "other_vrep_rows": [
+        ["0", "0", "-1", "1", "1", "1", "1", "1", "0"],
+        ["0", "0", "0", "0", "0", "0", "0", "-1", "0"],
+        ["0", "0", "0", "0", "-1", "0", "0", "0", "0"],
+        ["0", "0", "0", "-1", "0", "0", "0", "0", "0"],
+        ["0", "0", "0", "0", "0", "0", "-1", "0", "0"],
+        ["0", "0", "0", "0", "0", "-1", "0", "0", "0"],
+        ["1", "0", "-1", "1", "1", "1", "1", "1", "1"]
+      ]
+    },
+    "max": {
+      "bound": "upper",
+      "meaning": "H-representation {y : rows} in rcdd format [linearity, b, -a] (b - a y >= 0; linearity 1 = equality) built exactly as opt_effect() does; vertices are the points of scdd's V-representation, in scdd's order.",
+      "hrep": {
+        "n_rows": 24,
+        "rows": [
+          ["0", "0", "1", "1", "0", "0", "0", "0", "0"],
+          ["0", "1", "1", "0", "0", "0", "1", "0", "0"],
+          ["0", "0", "1", "1", "0", "0", "0", "0", "0"],
+          ["0", "1", "1", "0", "0", "0", "1", "0", "0"],
+          ["0", "-1", "1", "1", "0", "0", "0", "0", "0"],
+          ["0", "0", "1", "0", "0", "0", "1", "0", "0"],
+          ["0", "-1", "1", "1", "0", "0", "0", "0", "0"],
+          ["0", "0", "1", "0", "0", "0", "1", "0", "0"],
+          ["0", "0", "1", "0", "1", "0", "0", "0", "0"],
+          ["0", "1", "1", "0", "1", "0", "0", "0", "0"],
+          ["0", "0", "1", "0", "0", "0", "0", "1", "0"],
+          ["0", "1", "1", "0", "0", "0", "0", "1", "0"],
+          ["0", "-1", "1", "0", "1", "0", "0", "0", "0"],
+          ["0", "0", "1", "0", "1", "0", "0", "0", "0"],
+          ["0", "-1", "1", "0", "0", "0", "0", "1", "0"],
+          ["0", "0", "1", "0", "0", "0", "0", "1", "0"],
+          ["0", "0", "1", "0", "0", "1", "0", "0", "0"],
+          ["0", "1", "1", "0", "0", "1", "0", "0", "0"],
+          ["0", "0", "1", "0", "0", "1", "0", "0", "0"],
+          ["0", "1", "1", "0", "0", "1", "0", "0", "0"],
+          ["0", "-1", "1", "0", "0", "0", "0", "0", "1"],
+          ["0", "0", "1", "0", "0", "0", "0", "0", "1"],
+          ["0", "-1", "1", "0", "0", "0", "0", "0", "1"],
+          ["0", "0", "1", "0", "0", "0", "0", "0", "1"]
+        ]
+      },
+      "n_vertices": 1,
+      "vertices": [
+        ["1", "0", "0", "-1", "-1", "0", "0"]
+      ],
+      "other_vrep_rows": [
+        ["0", "0", "0", "1", "0", "0", "0", "0", "0"],
+        ["0", "0", "0", "0", "1", "0", "0", "0", "0"],
+        ["0", "0", "0", "0", "0", "1", "0", "0", "0"],
+        ["0", "0", "0", "0", "0", "0", "1", "0", "0"],
+        ["0", "0", "0", "0", "0", "0", "0", "1", "0"],
+        ["0", "0", "1", "-1", "-1", "-1", "-1", "-1", "0"],
+        ["1", "0", "-1", "1", "1", "1", "1", "1", "1"]
+      ]
+    }
+  },
+  "bounds": {
+    "lower": {
+      "kind": "max",
+      "terms": [
+        {
+          "constant": "0",
+          "coefficients": {
+            "p_X_0_Y_1": "-1",
+            "p_X_1_Y_0": "-1",
+            "p_X_1_Y_1": "-1",
+            "p_X_2_Y_0": "-1"
+          }
+        }
+      ]
+    },
+    "upper": {
+      "kind": "min",
+      "terms": [
+        {
+          "constant": "1",
+          "coefficients": {
+            "p_X_0_Y_1": "-1",
+            "p_X_2_Y_0": "-1"
+          }
+        }
+      ]
+    },
+    "printed_1x": {
+      "lower": "\nMAX {\n  -p10_ - p20_ - p01_ - p11_\n}\n",
+      "upper": "\nMIN {\n  1 - p20_ - p01_\n}\n"
+    },
+    "expressions_1x": {
+      "lower": ["  -p10_ - p20_ - p01_ - p11_"],
+      "upper": ["  1 - p20_ - p01_"]
+    },
+    "n_terms": {
+      "lower": 1,
+      "upper": 1
+    }
+  },
+  "sampling": {
+    "seed": 1013727,
+    "rng": "Mersenne-Twister/Inversion/Rejection",
+    "n_points": 20,
+    "sampler": "causaloptim::sample_distribution_rational(cm); set.seed(seed) once, then 20 draws in sequence",
+    "p_order": "parameters[] order; values are exact rationals (reduced strings)"
+  },
+  "sample_points": [
+    {
+      "p": ["178/991", "107/991", "139/991", "146/991", "218/991", "203/991"],
+      "lower": "-610/991",
+      "upper": "706/991",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["61/494", "197/988", "159/988", "79/494", "63/494", "113/494"],
+      "lower": "-160/247",
+      "upper": "671/988",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["114/991", "197/991", "161/991", "120/991", "291/991", "108/991"],
+      "lower": "-769/991",
+      "upper": "710/991",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["267/988", "271/988", "127/988", "129/988", "41/247", "15/494"],
+      "lower": "-691/988",
+      "upper": "183/247",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["52/987", "46/329", "337/987", "32/329", "90/329", "2/21"],
+      "lower": "-841/987",
+      "upper": "554/987",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["157/988", "279/988", "111/988", "45/494", "2/13", "199/988"],
+      "lower": "-158/247",
+      "upper": "787/988",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["59/329", "17/141", "202/987", "200/987", "25/329", "214/987"],
+      "lower": "-596/987",
+      "upper": "195/329",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["169/987", "14/141", "68/329", "20/141", "6/47", "250/987"],
+      "lower": "-568/987",
+      "upper": "643/987",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["18/247", "83/494", "5/26", "129/494", "53/247", "45/494"],
+      "lower": "-413/494",
+      "upper": "135/247",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["78/989", "3/23", "341/989", "137/989", "111/989", "193/989"],
+      "lower": "-718/989",
+      "upper": "511/989",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["197/989", "107/989", "112/989", "183/989", "29/989", "361/989"],
+      "lower": "-431/989",
+      "upper": "694/989",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["289/988", "251/988", "71/988", "3/38", "111/988", "47/247"],
+      "lower": "-511/988",
+      "upper": "839/988",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["113/495", "211/990", "23/198", "79/495", "103/495", "37/495"],
+      "lower": "-23/33",
+      "upper": "239/330",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["109/494", "51/494", "37/247", "149/988", "191/988", "45/247"],
+      "lower": "-295/494",
+      "upper": "691/988",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["7/43", "99/989", "208/989", "223/989", "168/989", "130/989"],
+      "lower": "-698/989",
+      "upper": "558/989",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["45/329", "58/329", "59/329", "38/329", "166/987", "221/987"],
+      "lower": "-631/987",
+      "upper": "232/329",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["45/247", "36/247", "59/988", "63/494", "275/988", "51/247"],
+      "lower": "-151/247",
+      "upper": "803/988",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["136/989", "134/989", "112/989", "107/989", "411/989", "89/989"],
+      "lower": "-764/989",
+      "upper": "770/989",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["30/247", "7/38", "249/988", "109/988", "97/494", "67/494"],
+      "lower": "-367/494",
+      "upper": "315/494",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    },
+    {
+      "p": ["196/989", "267/989", "74/989", "216/989", "66/989", "170/989"],
+      "lower": "-623/989",
+      "upper": "699/989",
+      "lower_active_terms": [0],
+      "upper_active_terms": [0],
+      "satisfies_observable_constraints": true
+    }
+  ]
+}

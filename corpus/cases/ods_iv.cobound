@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "IV with outcome-dependent sampling, Z -> X -> Y -> S, S = 1",
+    "description": "Golden-corpus case 'ods_iv' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute.",
+    "citation": "tests/testthat/test-known-bounds.R:390; tests/testthat/test-known-bounds.R:392",
+    "corpus": {
+      "case": "ods_iv",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2},
+    {"name": "S", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Y", "to": "S"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["S", "X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["S", "X", "Y"]},
+  "observation": {
+    "regime": "selection",
+    "condition": {"S": 1},
+    "description": "Only units with S = 1 are observed (1.x: S = 1 only in p.vals)."
+  },
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}
