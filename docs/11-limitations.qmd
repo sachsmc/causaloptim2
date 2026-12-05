@@ -64,19 +64,23 @@ gives the reason and, where one exists, what to do instead. Items are grouped by
     `p[X=1,Y=0|Z=1]`), because the 1.x scheme is ambiguous with 10 or more levels. `from_causaloptim()` returns the rename map.
 15. **Certificates cover what they say.** A validity certificate shows that a *printed term* is a valid bound; a sharpness
     certificate shows that a term is attained at a given $p$. Neither says the *model* is right.
-16. **The engine is a pre-release.** The crates are stubs at the time of writing; the status column of the
+16. **The engine is a pre-release.** Only the model crate (`co-model`: validation, side assignment, Conditions 1--2 checks, size estimate)
+    is implemented in the repository at the time of writing; the other crates are skeletons. The status column of the
     [correspondence page](reference/lean-correspondence.qmd) and the card in brackets say which parts are specified but not yet built.
 
 ## Limits of the formal verification
 
 17. **What Lean proves.** The mathematical statements of Propositions 1--4 and Corollaries 1--2 for the discrete model, the Tier A2
-    extension and covariate Propositions 1--2 for finite $S$, with the standard axioms only (Lean README). Not proved:
+    extension, covariate Propositions 1--2 for finite $S$, and the side-partition results (admissible right sides are closed under
+    intersection and have a unique minimal element; nested bounds when the data fit the coarser model), with the standard axioms
+    only (Lean README). Not proved:
     * that the **optimum is a finite max over vertices** (the engine computes it, and certificates check each term);
-    * that the **engine** (parser, response-type enumeration, vertex enumeration, pruning) implements these statements. It is tested
-      against a golden corpus, against causaloptim 1.1.0 at exact rational points, and by validity, tightness and certificate
+    * that the **engine** (parser, response-type enumeration, vertex enumeration, pruning, side assignment) implements these statements. It is tested
+      against a golden corpus, against causaloptim 1.1.0 at exact rational points, against a brute-force search over partitions, and by validity, tightness and certificate
       properties on random problems, but it is not verified;
-    * that the **automatic side assignment** is correct and optimal (card L3 formalizes partition monotonicity, or documents a
-      counterexample);
+    * that bounds are **nested for every data set** when $R$ is enlarged. The Lean theorem needs the data to be compatible with the coarser
+      model, shows that this is necessary, and shows that the model classes are not nested; the minimal admissible side equals the
+      least descendant-closed union of districts only when that set satisfies `OnlyR`;
     * any result of @bellot2026.
 18. **Literature conventions.** The Lean development proves "sharp implies uniformly sharp" only for finite $S$ and records that the
     published supplement's proof of that direction has a gap, so a citation of Proposition 2 of @jonzon2025covariates in its original

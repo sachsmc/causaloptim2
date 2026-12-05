@@ -1,5 +1,5 @@
 {
-  "lean_repo_commit": "90fa828",
+  "lean_repo_commit": "9e856eb",
   "source": "README.md, section 'Correspondence between the paper and the Lean code'",
   "rows": [
     {
@@ -160,6 +160,27 @@
         "Covariates.stratified_avg_sharp"
       ],
       "file": "CausalOptim/Covariates.lean"
+    },
+    {
+      "paper": "*Extension (not in the paper): choosing the side partition* (engine card E2). **(a) Monotonicity**: for cuts `J′ ≤ J` (`𝓡 ⊆ 𝓡′`) and a query with `OnlyR J`, the query values allowed by the `(𝓛, 𝓡)` model are a subset of those allowed by `(𝓛′, 𝓡′)`, so the bounds are nested. This holds whenever the data are compatible with the `(𝓛′, 𝓡′)` model. The hypothesis is necessary (three-vertex counterexample), and the two model classes themselves are *not* nested. Value sets equal the Prop. 4 LP values. **(b) Lattice**: admissible `𝓡`-sides (outcomes ⊆ `𝓡`, descendant-closed, union of districts, semantic `OnlyR`) are closed under intersection, so a unique minimal admissible `𝓡`-side exists. It equals the least descendant-closed union of districts `R*` when `R*` satisfies `OnlyR`",
+      "lean": [
+        "Partition.valueSet_subset",
+        "Partition.bounds_nested",
+        "Partition.lp_bounds_nested",
+        "Partition.valueSet_eq_image",
+        "Partition.spliceDist_margL",
+        "Partition.model_not_mem_coarser",
+        "Partition.valueSet_subset_needs_compatibility",
+        "Partition.counterexample_admissible",
+        "Partition.onlyRSet_inter",
+        "Partition.Admissible.inter",
+        "Partition.admissible_minAdmissible",
+        "Partition.minAdmissible_subset",
+        "Partition.eq_minAdmissible_of_minimal",
+        "Partition.minAdmissible_eq_minGraphAdmissible",
+        "Partition.LatentStructure.isDistrictUnion_iff_noStraddle"
+      ],
+      "file": "CausalOptim/Partition.lean"
     }
   ],
   "names": [
@@ -201,6 +222,21 @@
     "LR.isUnit_lamMat",
     "LR.lamMat_mul_pMat",
     "LR.obs_spliceDist_eq_mulVec",
+    "Partition.Admissible.inter",
+    "Partition.LatentStructure.isDistrictUnion_iff_noStraddle",
+    "Partition.admissible_minAdmissible",
+    "Partition.bounds_nested",
+    "Partition.counterexample_admissible",
+    "Partition.eq_minAdmissible_of_minimal",
+    "Partition.lp_bounds_nested",
+    "Partition.minAdmissible_eq_minGraphAdmissible",
+    "Partition.minAdmissible_subset",
+    "Partition.model_not_mem_coarser",
+    "Partition.onlyRSet_inter",
+    "Partition.spliceDist_margL",
+    "Partition.valueSet_eq_image",
+    "Partition.valueSet_subset",
+    "Partition.valueSet_subset_needs_compatibility",
     "Query.AtomicQuery.proposition3",
     "Query.alphaR_mem_binary",
     "Query.corollary1",

@@ -46,12 +46,23 @@ sides are **derived and shown**, and the user can override them.
   contains $O$, put everything else on the left, and then test `OnlyR`. If that fails, enlarge $R$ (see below).
 * Alternative admissible partitions are listed together with what each costs (the size $\aleph_R$).
 
-::: {.callout-warning}
-## Planner's derivation
-The side-assignment rule (`spec/proposal.md` §3.3) is the planner's derivation. It has not been proved. Card L3 is to formalize
-partition monotonicity (enlarging $R$ gives nested bounds) and the intersection of admissible partitions, or exhibit a
-counterexample; until then the engine checks every result by the corpus and against a brute-force search over partitions,
-and the user can override the assignment. "Enlarging $R$ is always a valid relaxation" is likewise unproved.
+::: {.callout-note}
+## What is proved about the side assignment
+The side-assignment rule (`spec/proposal.md` §3.3) is the planner's derivation, and the Lean development (chapter 10,
+`Partition.lean`) now proves part of it. It is an extension beyond the 2023 paper.
+
+* **A unique minimal admissible right side exists.** Admissible right sides (outcomes inside $R$, closed under descendants, a union of districts,
+  and the query satisfies `OnlyR`) are closed under intersection (`Partition.Admissible.inter`, `Partition.onlyRSet_inter`), so there is a
+  smallest one (`Partition.admissible_minAdmissible`, `Partition.minAdmissible_subset`, `Partition.eq_minAdmissible_of_minimal`).
+  It equals the least descendant-closed union of districts $R^*$ **when $R^*$ itself satisfies `OnlyR`**
+  (`Partition.minAdmissible_eq_minGraphAdmissible`). This is the rule the engine applies.
+* **Enlarging $R$ gives nested bounds only if the data fit the coarser model** (`Partition.valueSet_subset`, `Partition.bounds_nested`,
+  `Partition.lp_bounds_nested`). That hypothesis is necessary (`Partition.valueSet_subset_needs_compatibility`,
+  `Partition.counterexample_admissible`), and the two model classes are not nested (`Partition.model_not_mem_coarser`), so a bound
+  from a larger $R$ is not a superset of the smaller one for every data set.
+
+Not proved: that the *engine's implementation* of the rule matches these statements. It is checked against a brute-force search
+over partitions (`admissible_right_sides_brute_force`) and the corpus, and the user can override the assignment.
 :::
 
 The bounds do not depend on the direction of edges *within* the left side, unless the query intervenes on them
@@ -94,4 +105,5 @@ see @sec-extensions.
 * Side assignment, `OnlyR` check, A1: `spec/proposal.md` §3.3, §5; `spec/query-language.md` §3, §7.
 * Beyond the class: @bellot2026 (summary in `spec/proposal.md` §10, not implemented).
 * Lean ([@causaloptimlean]): `Bound.proposition4_valid`, `Bound.proposition4_tight`, `Query.AtomicQuery.OnlyR`,
-  `Bound.Compatible`; future: partition lemmas (card L3).
+  `Bound.Compatible`, `Partition.admissible_minAdmissible`, `Partition.minAdmissible_eq_minGraphAdmissible`,
+  `Partition.valueSet_subset_needs_compatibility` (side partition, extension, Lean chapter 10).

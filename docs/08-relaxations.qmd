@@ -51,9 +51,16 @@ very wide, which is why the label and the report matter.
 ## Relaxing by enlarging the right side
 
 A second kind of relaxation concerns **queries** rather than confounding. If `OnlyR` fails for the right side that the automatic
-assignment chose, the engine may enlarge the right side, which weakens the model and, by the planner's derivation, is a valid relaxation
-(`spec/proposal.md` §3.3). The result is labelled `valid_not_guaranteed_sharp` and the diagnostic names the enlarged variables. Formal
-proof of "enlarging $R$ is valid and gives nested bounds" is card L3 and is not yet available.
+assignment chose, the engine may enlarge the right side (`spec/proposal.md` §3.3). The result is labelled
+`valid_not_guaranteed_sharp` and the diagnostic names the enlarged variables.
+
+What Lean proves about this (`Partition.lean`, an extension beyond the paper) is conditional. For $R \subseteq R'$ and a query with
+`OnlyR`, the values the $(L,R)$ model allows are a subset of those the $(L',R')$ model allows, so the bounds are nested
+(`Partition.valueSet_subset`, `Partition.bounds_nested`, `Partition.lp_bounds_nested`), **provided the data are compatible with the
+coarser $(L',R')$ model**. That proviso is necessary (`Partition.valueSet_subset_needs_compatibility`), and the two model classes are
+not nested (`Partition.model_not_mem_coarser`). So a bound from the larger $R$ is a bound under the coarser model, and it is guaranteed to contain
+the smaller-$R$ bound only when the data fit that coarser model. The engine labels the result `valid_not_guaranteed_sharp` and does not claim
+sharpness for the original model.
 
 ## Sources {.unnumbered}
 

@@ -83,10 +83,9 @@ def readme_names(repo: Path):
 # Annotation. status vocabulary:
 #   proved            sorry-free in the Lean development (standard axioms only), merged to main
 #   proved-ext        proved, but an extension beyond the 2023 paper (Tier A2) or a companion paper (covariates)
-#   planned L3        card L3 (partition monotonicity / admissible-partition intersection); not merged yet
 #   future            not planned for 2.0
-# Engine entries are *planned* names (spec/api.md, proposal section 3): the engine crates are stubs at the time of writing,
-# the card that implements the entry is given in brackets.
+# Engine entries are names from spec/api.md and proposal section 3. The `co-model` crate (card E2) is implemented in this
+# repository; the other crates are still skeletons, so their entries are planned. The card is given in brackets.
 # ---------------------------------------------------------------------------------------------------------
 ROWS = [
     ("Paper section 2: setting", [
@@ -174,9 +173,25 @@ ROWS = [
         ("Jonzon et al. Prop. 3 and 4 (Balke-Pearl bounds with a binary covariate; $S \\perp Z$)", [],
          "`co-cov`: reproduced numerically on the paper's examples; not formalized", "future"),
     ]),
-    ("Not yet in the Lean development", [
-        ("Partition monotonicity ($R \\subseteq R'$ implies nested bounds) and the admissible-partition intersection lemma, or a counterexample", [],
-         "`co-model`: automatic side assignment, `sides(alternatives = TRUE)` [E2, L3]", "planned L3"),
+    ("Extension (not in the paper): choosing the side partition (Lean chapter 10, card L3)", [
+        ("**Monotonicity.** For cuts $J' \\le J$ ($R \\subseteq R'$) and a query with `OnlyR`, the query values allowed by the $(L,R)$ model are a subset of those allowed by the $(L',R')$ model, so the bounds are nested. **Only when the data are compatible with the coarser $(L',R')$ model**",
+         ["Partition.valueSet_subset", "Partition.bounds_nested", "Partition.lp_bounds_nested"],
+         "`co-model`: `enlarge_right()`, `alternative_right_sides()`; the relaxation report for an enlarged $R$ [E2]", "proved-ext"),
+        ("Value sets equal the Proposition 4 LP values (bridge to the LP); splicing distributions preserves the left marginal",
+         ["Partition.valueSet_eq_image", "Partition.spliceDist_margL"],
+         "`co-bounds`: the LP computes the value set [E5]", "proved-ext"),
+        ("The compatibility hypothesis is necessary (three-vertex counterexample), and the two model classes are *not* nested",
+         ["Partition.valueSet_subset_needs_compatibility", "Partition.counterexample_admissible", "Partition.model_not_mem_coarser"],
+         "`co-model`: the report states that nesting needs the data to fit the coarser model; no runtime counterpart [E2]", "proved-ext"),
+        ("Admissible $R$-sides (outcomes $\\subseteq R$, descendant-closed, a union of districts, semantic `OnlyR`) are closed under intersection",
+         ["Partition.onlyRSet_inter", "Partition.Admissible.inter", "Partition.LatentStructure.isDistrictUnion_iff_noStraddle"],
+         "`co-model`: `check_partition()`, `check_sides()` (Conditions 1 and 2) [E2]", "proved-ext"),
+        ("A unique minimal admissible $R$-side exists; it equals the least descendant-closed union of districts $R^*$ when $R^*$ satisfies `OnlyR`",
+         ["Partition.admissible_minAdmissible", "Partition.minAdmissible_subset", "Partition.eq_minAdmissible_of_minimal",
+          "Partition.minAdmissible_eq_minGraphAdmissible"],
+         "`co-model`: `auto_sides()`, `right_closure()`, `minimal_sets()`; cross-checked by `admissible_right_sides_brute_force()` [E2]", "proved-ext"),
+    ]),
+    ("Not in the Lean development", [
         ("Bellot (2026), Theorem 1 and Lemmas 1--2 (pinning, root blocks, two-hyperedge components)", [],
          "future project (proposal section 10); none of it is in 2.0", "future"),
     ]),
@@ -185,7 +200,6 @@ ROWS = [
 STATUS_TEXT = {
     "proved": "proved",
     "proved-ext": "proved (extension)",
-    "planned L3": "planned (L3)",
     "future": "not planned for 2.0",
 }
 
@@ -225,8 +239,8 @@ engine where it is used. It is the contract behind the guarantee labels (`sharp`
 * **Paper**: @sachs2023jcgs (with proofs in @sachs2023supp), and for the covariate rows @jonzon2025covariates.
 * **Lean**: the development @causaloptimlean, rendered at [{{< meta lean-site >}}]({{< meta lean-site >}}).
   Every name below is a link to its entry on that site. The names are written relative to the namespace `CausalOptim`.
-* **Engine**: the planned crate and function, from `spec/api.md` and proposal section 3 of the repository. At the time of writing the engine crates are stubs, so every engine entry is *planned*; the card
-  that implements it is in square brackets (E = engine, X = Tier A extensions, C = certificates, V = covariates,
+* **Engine**: the planned crate and function, from `spec/api.md` and proposal section 3 of the repository. At the time of writing only `co-model` (card E2) is implemented in the repository; the entries of the other crates are
+  *planned*. The card that implements an entry is in square brackets (E = engine, X = Tier A extensions, C = certificates, V = covariates,
   A = app). The status column refers to the **Lean** side only.
 
 ::: {.callout-note}
@@ -239,7 +253,7 @@ results depend only on the axioms `propext`, `Classical.choice` and `Quot.sound`
 :::
 
 **Status.** *proved*: a sorry-free Lean theorem for the statement as in the 2023 paper. *proved (extension)*: proved in
-Lean, but beyond the 2023 paper (Tier A2, or the companion covariate paper). *planned (L3)*: Lean card L3, not merged.
+Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the side-partition results of chapter 10 of the Lean development).
 *not planned for 2.0*: the engine does not rely on it, and no card exists.
 
 """)

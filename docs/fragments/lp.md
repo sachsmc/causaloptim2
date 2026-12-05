@@ -8,7 +8,7 @@ Why this is the right interval:
 * **Sharp.** Every vector that satisfies the constraints is produced by some model that obeys your graph, so both ends of
   the interval are attained by a model that fits the data.
 
-Both statements need Conditions 1 to 6 (the app checks them). If the data violate **P q = p** for every **q**, no model of this
+Both statements need Conditions 1 to 4 and a query that satisfies `OnlyR` (the app checks them). If the data violate **P q = p** for every **q**, no model of this
 graph can have produced them.
 
 Sources: [@sachs2023jcgs, Section 5 and Proposition 4]. Lean: `Bound.proposition4_valid`, `Bound.proposition4_tight`.
