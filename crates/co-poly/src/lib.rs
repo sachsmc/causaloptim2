@@ -1,10 +1,70 @@
-//! `co-poly`: exact LP (rational simplex) and vertex-enumeration backends (cddlib, lrslib, native).
+//! `co-poly`: exact polyhedral computation for causaloptim2.
 //!
-//! This crate will vendor cddlib and is therefore licensed GPL-2.0-or-later (decision D2);
-//! every other core crate is MIT.
+//! * [`Rational`]: exact rationals (wrapping `num_rational::BigRational`), serialised as
+//!   canonical `"p/q"` strings.
+//! * [`HRep`] / [`VRep`]: H- and V-representations in cddlib's conventions, including
+//!   linearities (equalities, lines) and rays, with cdd's `.ine`/`.ext` text formats.
+//! * [`PolyBackend`]: H→V and V→H conversion ([`h_to_v`], [`v_to_h`]; `rcdd::scdd`), redundancy
+//!   removal ([`canonicalize_h`], [`canonicalize_v`], [`remove_redundancy`]; `rcdd::redundant`)
+//!   and exact LP ([`solve_lp`]; `rcdd::lpcdd`).
+//! * [`Cdd`]: the backend over the vendored cddlib (commit `a6fd62f`, exact `GMPRATIONAL`
+//!   arithmetic, lexicographic-minimum row order, so results match rcdd row for row). See the
+//!   [`cdd`] module for its global state and thread-safety rules: all calls are serialised
+//!   behind one process-wide mutex.
+//!
+//! The free functions use [`default_backend`].
+//!
+//! This crate vendors cddlib (GPL-2.0-or-later) and links GMP or mini-gmp (LGPL-3.0+ or
+//! GPL-2.0+), so it is licensed GPL-2.0-or-later (decision D2); every other core crate is MIT.
+
+#![warn(missing_docs)]
+
+mod backend;
+pub mod cdd;
+mod error;
+mod lp;
+pub mod rational;
+mod rep;
+
+pub use backend::{default_backend, Canonical, PolyBackend, RowFate};
+pub use cdd::{cdd_arithmetic, Cdd};
+pub use error::{CddError, PolyError};
+pub use lp::{Lp, LpSolution, LpSolver, LpStatus, Sense};
+pub use rational::{ParseRationalError, Rational};
+pub use rep::{Generator, HRep, VRep};
 
 /// Name of this crate, used by the workspace smoke tests.
 pub const CRATE_NAME: &str = "co-poly";
+
+/// H→V with the default backend.
+pub fn h_to_v(h: &HRep) -> Result<VRep, PolyError> {
+    default_backend().h_to_v(h)
+}
+
+/// V→H with the default backend.
+pub fn v_to_h(v: &VRep) -> Result<HRep, PolyError> {
+    default_backend().v_to_h(v)
+}
+
+/// Canonical form of an H-representation with the default backend.
+pub fn canonicalize_h(h: &HRep) -> Result<Canonical<HRep>, PolyError> {
+    default_backend().canonicalize_h(h)
+}
+
+/// Canonical form of a V-representation with the default backend.
+pub fn canonicalize_v(v: &VRep) -> Result<Canonical<VRep>, PolyError> {
+    default_backend().canonicalize_v(v)
+}
+
+/// An H-representation without redundant rows (implicit equalities made explicit).
+pub fn remove_redundancy(h: &HRep) -> Result<HRep, PolyError> {
+    Ok(canonicalize_h(h)?.rep)
+}
+
+/// Exact LP with the default backend.
+pub fn solve_lp(lp: &Lp) -> Result<LpSolution, PolyError> {
+    default_backend().solve_lp(lp)
+}
 
 #[cfg(test)]
 mod tests {
