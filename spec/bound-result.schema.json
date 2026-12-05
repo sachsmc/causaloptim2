@@ -222,11 +222,12 @@
       }
     },
     "certificates": {
-      "description": "PROVISIONAL (card C1 finalizes): exact certificates. Validity: for each term, a dual vector y with the term = y-weighted combination of the LP rows (Lean CausalOptim.Bound.dual_certificate_le_lowerBound / upperBound_le_dual_certificate). Sharpness: for each term, a primal witness (a response-type distribution q attaining it), possibly at a given point p.",
+      "description": "Exact certificates (card C1, co-cert; produced by `causaloptim2 solve --certificates`, re-checked by `causaloptim2 verify`). The bounds LP is: minimise (lower) or maximise (upper) alpha'q subject to q >= 0, 1'q = 1, P q = p, B_le q <= d_le, B_eq q = d_eq (constraint rows; '>=' rows are negated to '<='). A dual vector y has coordinates '1' (y0), one per observable symbol (y_P) and one per constraint row ('constraint <i>', i = index into the model's constraints; y_B). VALIDITY: for each term, a dual vector y that is dual feasible (lower: y0 + P_j.y_P + B_j.y_B <= alpha_j for every response type j and y_l <= 0 on '<=' rows; upper: >= alpha_j and y_l >= 0) and whose term y0 + d.y_B + p.y_P equals the bound term exactly (constant and every coefficient). By weak duality the term is then a valid bound for every p (Lean CausalOptim.Bound.dual_certificate_le_lowerBound / upperBound_le_dual_certificate, with u = -y_B and Lean's rows B q >= d). SHARPNESS: a response-type distribution q (primal) with q >= 0, 1'q = 1, P q = at, the constraint rows, and alpha'q = term(at); with validity this proves the term is the exact LP optimum at `at`. Checking needs only exact rational arithmetic on the model's LP (no LP solve). Zero entries of dual and primal are omitted.",
       "type": "object",
       "additionalProperties": true,
       "properties": {
         "validity": {
+          "description": "At least one per term of each bound.",
           "type": "array",
           "items": {
             "type": "object",
@@ -234,22 +235,41 @@
             "additionalProperties": true,
             "properties": {
               "bound": {"enum": ["lower", "upper"]},
-              "term": {"type": "integer", "minimum": 0},
-              "dual": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}}
+              "term": {"description": "Index into lower.terms / upper.terms.", "type": "integer", "minimum": 0},
+              "dual": {
+                "description": "y, keyed by '1', observable symbols and 'constraint <i>'.",
+                "type": "object",
+                "additionalProperties": {"$ref": "#/$defs/rational"}
+              }
             }
           }
         },
         "sharpness": {
+          "description": "Witnesses. `solve --certificates` gives one per term, at a point of the model where the term is attained (at = P q); witnesses at the user's data come from certify_at.",
           "type": "array",
           "items": {
             "type": "object",
-            "required": ["bound", "term", "primal"],
+            "required": ["bound", "term", "at", "primal"],
             "additionalProperties": true,
             "properties": {
               "bound": {"enum": ["lower", "upper"]},
               "term": {"type": "integer", "minimum": 0},
-              "at": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}},
-              "primal": {"type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}}
+              "method": {"description": "How the witness was found: 'restricted_lp' (the LP restricted to the face where the term is attained; 1.x cell_certificate_at_p).", "type": "string"},
+              "at": {"description": "The observable distribution p, keyed by observable symbols (all listed).", "type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}},
+              "primal": {"description": "q, keyed by response-type (column) names of the LP.", "type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}}
+            }
+          }
+        },
+        "unattained": {
+          "description": "Terms attained nowhere on the model (dominated terms, possible with constraint rows, whose terms are not pruned). Computed exactly but not certified.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["bound", "term"],
+            "additionalProperties": false,
+            "properties": {
+              "bound": {"enum": ["lower", "upper"]},
+              "term": {"type": "integer", "minimum": 0}
             }
           }
         }

@@ -96,7 +96,9 @@ solver (card C1; `spec/api.md` §7).
 * `verify_certificate()` re-checks both exactly. `certify_at(m, probs)` makes the restricted LP at the user's data.
 
 In 1.1.0 these are `prepare_certificates`, `cell_certificate`, `mint_at` and `verify`; they accept equality constraints only, which is
-one of the things 2.0 extends to inequalities.
+one of the things 2.0 extends to inequalities: an inequality row only adds a sign condition on its multiplier. On the command
+line, `causaloptim2 solve --certificates` writes the certificates into the bound result and `causaloptim2 verify` re-checks them
+against the model (`crates/co-cert`).
 
 ## Other ways to the same bounds
 

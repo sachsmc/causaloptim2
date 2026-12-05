@@ -54,8 +54,8 @@ Both formats carry `schema_version` (semver, currently `1.0.0`).
   writers).
 
 Planned extensions: `observation` regimes `selection` (provisional shape here), `marginal`, `experimental`, `missing`
-(card X1); `parameters` in constraints (X2); `sharpness` reason codes (X3); `certificates` (C1, provisional shape here);
-per-term `active` regions (P3); bound kind `support_function` (future project, proposal §10.5).
+(card X1); `parameters` in constraints (X2); `sharpness` reason codes (X3); per-term `active` regions (P3); bound kind
+`support_function` (future project, proposal §10.5). `certificates` is final (card C1, `crates/co-cert/README.md`).
 
 ## 4. Canonical model JSON and model hash
 

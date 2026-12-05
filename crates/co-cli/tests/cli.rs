@@ -343,7 +343,87 @@ fn help_lists_the_subcommands() {
         .stdout(predicate::str::contains("check"))
         .stdout(predicate::str::contains("eval"))
         .stdout(predicate::str::contains("matrices"))
-        .stdout(predicate::str::contains("export"));
+        .stdout(predicate::str::contains("export"))
+        .stdout(predicate::str::contains("verify"));
+}
+
+#[test]
+fn solve_with_certificates_and_verify() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("iv.bound.json");
+    cli()
+        .args(["solve", "--certificates"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .success();
+    let text = std::fs::read_to_string(&out).unwrap();
+    let v: Value = serde_json::from_str(&text).unwrap();
+    let c = &v["certificates"];
+    assert_eq!(c["validity"].as_array().unwrap().len(), 16);
+    assert_eq!(c["sharpness"].as_array().unwrap().len(), 16);
+    assert_eq!(c["validity"][0]["bound"], "lower");
+    assert!(c["validity"][0]["dual"].is_object());
+    assert_eq!(c["sharpness"][0]["method"], "restricted_lp");
+    co_bounds::BoundResult::from_json_str(&text).unwrap();
+    cli()
+        .arg("verify")
+        .arg(&out)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Certificates verified: 16 terms"));
+    let o = cli()
+        .args(["verify", "--format", "json"])
+        .arg(&out)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .output()
+        .unwrap();
+    let r: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(r["ok"], true);
+    assert_eq!(r["sharpness"], 16);
+    // a tampered certificate is rejected
+    let mut bad: Value = serde_json::from_str(&text).unwrap();
+    bad["certificates"]["validity"][3]["dual"]["1"] = Value::String("7".into());
+    let badf = dir.path().join("bad.bound.json");
+    std::fs::write(&badf, bad.to_string()).unwrap();
+    cli()
+        .arg("verify")
+        .arg(&badf)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("error[C401]"));
+    // the wrong model
+    cli()
+        .arg("verify")
+        .arg(&out)
+        .arg("--model")
+        .arg(corpus("iv_monotone"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("model hash"));
+    // no certificates
+    let plain = dir.path().join("plain.bound.json");
+    cli()
+        .arg("solve")
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&plain)
+        .assert()
+        .success();
+    cli()
+        .arg("verify")
+        .arg(&plain)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("no certificates"));
 }
 
 fn exported_bounds(dir: &std::path::Path, case: &str) -> PathBuf {
