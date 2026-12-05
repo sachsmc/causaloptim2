@@ -342,5 +342,139 @@ fn help_lists_the_subcommands() {
         .stdout(predicate::str::contains("solve"))
         .stdout(predicate::str::contains("check"))
         .stdout(predicate::str::contains("eval"))
-        .stdout(predicate::str::contains("matrices"));
+        .stdout(predicate::str::contains("matrices"))
+        .stdout(predicate::str::contains("export"));
+}
+
+fn exported_bounds(dir: &std::path::Path, case: &str) -> PathBuf {
+    let p = dir.join(format!("{case}.bound.json"));
+    cli()
+        .args(["solve"])
+        .arg(corpus(case))
+        .arg("--out")
+        .arg(&p)
+        .assert()
+        .success();
+    p
+}
+
+#[test]
+fn export_every_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = exported_bounds(dir.path(), "iv_ate");
+    let hash = solve_json("iv_ate")["provenance"]["model_hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for (fmt, needle) in [
+        ("latex", "\\max \\left.\\begin{cases}"),
+        (
+            "mathml",
+            "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"",
+        ),
+        ("markdown", "## Lower bound"),
+        ("text", "Lower bound = max {"),
+        ("json", "\"schema_version\": \"1.0.0\""),
+        ("r", "bounds_lower <- function("),
+        ("python", "def bounds_lower("),
+        ("js", "function bounds_lower(p) {"),
+        ("stan", "real bounds_lower(vector p) {"),
+        ("julia", "function bounds_lower("),
+    ] {
+        let a = cli()
+            .args(["export", "--format", fmt])
+            .arg(&b)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(needle));
+        if fmt != "json" {
+            a.stdout(predicate::str::contains(hash.as_str()));
+        }
+    }
+    // json round trip is the input
+    let out = cli()
+        .args(["export", "--format", "json"])
+        .arg(&b)
+        .output()
+        .unwrap();
+    assert_eq!(
+        co_bounds::BoundResult::from_json_str(&String::from_utf8(out.stdout).unwrap()).unwrap(),
+        co_bounds::BoundResult::from_json_str(&std::fs::read_to_string(&b).unwrap()).unwrap()
+    );
+}
+
+#[test]
+fn export_options_and_out_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = exported_bounds(dir.path(), "iv_ate");
+    let out = dir.path().join("iv.tex");
+    cli()
+        .args([
+            "export",
+            "--format",
+            "latex",
+            "--prob",
+            "Pr",
+            "--notation",
+            "subscript",
+            "--env",
+            "align",
+            "--standalone",
+            "--out",
+        ])
+        .arg(&out)
+        .arg(&b)
+        .assert()
+        .success()
+        .stdout(predicate::str::is_empty());
+    let t = std::fs::read_to_string(&out).unwrap();
+    assert!(t.contains("\\documentclass{article}"));
+    assert!(t.contains("\\begin{align*}"));
+    assert!(t.contains("p_{xy \\mid z} = \\Pr(X = x, Y = y \\mid Z = z)"));
+    cli()
+        .args([
+            "export", "--format", "text", "--style", "1x", "--order", "X,Y,Z",
+        ])
+        .arg(&b)
+        .assert()
+        .success()
+        .stdout(predicate::str::starts_with("\nMAX {\n  "))
+        .stdout(predicate::str::contains("p01_0"));
+    cli()
+        .args(["export", "--format", "python", "--name", "iv"])
+        .arg(&b)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("def iv_upper("))
+        .stdout(predicate::str::contains("def iv(data=None"));
+}
+
+#[test]
+fn export_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = exported_bounds(dir.path(), "confounded_xy");
+    // invalid function name: exit 2
+    cli()
+        .args(["export", "--format", "r", "--name", "1abc"])
+        .arg(&b)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("invalid function name"));
+    // unknown format: clap, exit 2
+    cli()
+        .args(["export", "--format", "pdf"])
+        .arg(&b)
+        .assert()
+        .code(2);
+    // missing file / not a bound result: exit 3
+    cli()
+        .args(["export", "--format", "latex", "no-such-file.json"])
+        .assert()
+        .code(3);
+    cli()
+        .args(["export", "--format", "latex"])
+        .arg(corpus("confounded_xy"))
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("invalid bound result"));
 }

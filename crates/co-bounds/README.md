@@ -37,6 +37,17 @@ println!("{}", solved.result.to_json_pretty());                        // bound-
    provenance (`model_hash` = `sha256:` of the canonical model JSON of `spec/README.md` §4; checked against
    `spec/examples/balke-pearl.cobound` and, through `spec/tools/validate.py`, every corpus case).
 
+## Export (`export`, card B1)
+
+`export::export(&BoundResult, Format, &ExportOptions)` renders a bound result as LaTeX (`P`/`Pr`, `full` or
+`subscript` notation, `cases`/`align`, lowercase `max`/`min` unless `uppercase`), MathML, Markdown, plain text (a
+report, or `style = 1x` for the 1.x `MAX {...}` strings with 1.x parameter names) and JSON, or generates R
+(vectorised; `NAME(data, ...)` takes data-frame columns), Python (NumPy), JavaScript, Stan (a `functions` block,
+observables as one `vector p`) and Julia functions `NAME_lower`, `NAME_upper`, `NAME_check`. Everything is
+generated from the exact AST. Math uses the display form, code the identifier form `p_X_1_Y_0__Z_1`, and every
+generated file lists the observable dictionary and the model hash in its comments. CLI:
+`causaloptim2 export <bounds.json> --format <fmt> [--out FILE] [options]`.
+
 ## Deviations from causaloptim 1.1.0
 
 * **D-OC1 (observable constraints).** 1.x drops a facet as "non-negativity" when it has exactly one `-1`
@@ -74,4 +85,10 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
 * `tests/solve.rs`: tightness against the exact primal LP with `≤`, `≥` and `=` constraint rows, validity for random
   response-type distributions, `Q121`/`B305`, merged vs unmerged, serde round trip and the normative checks,
   evaluation from counts/JSON/CSV, the intermediates dump.
+* `tests/export.rs`: for 10 corpus cases the generated R, Python (NumPy), JavaScript and Julia code, run with
+  `Rscript`, `python3` (`<repo>/.venv` with numpy), node ≥ 24 and `julia`, equals exact evaluation at every sample
+  point to 1e-12 (and `_check` matches the exact testable implications); the 1.x text style through 1.x
+  `interpret_bounds()`; LaTeX through `pdflatex`; MathML parsed as XML; golden snapshots (`UPDATE_GOLDEN=1`),
+  including Stan. `CO_EXPORT_REQUIRE_TOOLS=1` turns a missing interpreter into a failure; `CO_STANC=/path/to/stanc`
+  also type-checks the Stan output with stanc3.
 * `cargo run -p co-bounds --release --features cdd --example stage_timings [case …]`: per-stage timings.
