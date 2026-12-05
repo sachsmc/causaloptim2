@@ -160,12 +160,96 @@ const RESERVED: &[&str] = &[
     "min",
     "abs",
     "sum",
+    "auto",
+    "typedef",
+    "extern",
+    "jacobian",
+    "ordered",
+    "positive_ordered",
+    "simplex",
+    "unit_vector",
+    "sum_to_zero_vector",
+    "sum_to_zero_matrix",
+    "cholesky_factor_corr",
+    "cholesky_factor_cov",
+    "corr_matrix",
+    "cov_matrix",
+    "complex_vector",
+    "complex_row_vector",
+    "complex_matrix",
+    "column_stochastic_matrix",
+    "row_stochastic_matrix",
+    // R constants
+    "NA_integer_",
+    "NA_real_",
+    "NA_complex_",
+    "NA_character_",
+    // Julia: every module defines `include(path)`; `function include(data; tol)` would replace it
+    "include",
 ];
 
-/// Check a base name for generated functions: `[A-Za-z][A-Za-z0-9_]*`, at most 64 characters,
-/// not ending in `__` (Stan), not starting with `p_` (observable identifiers) and not a
-/// reserved word of a target language.
-pub fn check_name(name: &str) -> Result<(), ExportError> {
+/// Free identifiers (functions, types, globals) that the generated R, Python, JavaScript and
+/// Julia code refers to without defining them. The base name `NAME` is a top-level function of
+/// the generated file, so it may not equal one of them: it would mask the builtin (e.g. R `c`
+/// or JavaScript `Math`). Kept complete by the unit test `free_identifiers_are_rejected`, which
+/// scans the generated code of every language.
+const BUILTINS: &[&str] = &[
+    // R (dotted names such as `is.null` cannot be base names)
+    "c",
+    "list",
+    "names",
+    "setdiff",
+    "length",
+    "lengths",
+    "stop",
+    "paste",
+    "rep_len",
+    "pmax",
+    "pmin",
+    // Python
+    "float",
+    "KeyError",
+    // JavaScript
+    "Object",
+    "Array",
+    "ArrayBuffer",
+    "Math",
+    "TypeError",
+    "RangeError",
+    // Julia
+    "haskey",
+    "Symbol",
+    "throw",
+    "getproperty",
+    "isa",
+    "AbstractDict",
+    "AbstractString",
+];
+
+/// Function names of the Stan Math library (`stanc --dump-stan-math-signatures`): stanc rejects a
+/// user function that redeclares one or overloads it by return type only.
+const STAN_MATH_FUNCTIONS: &str = include_str!("stan_math_functions.txt");
+
+/// Suffixes that make stanc treat a function as a probability function (which must return
+/// `real`) or reject the name.
+const STAN_SUFFIXES: &[&str] = &[
+    "_lpdf", "_lupdf", "_lpmf", "_lupmf", "_cdf", "_lcdf", "_lccdf",
+];
+
+fn stan_math_function(name: &str) -> bool {
+    STAN_MATH_FUNCTIONS
+        .lines()
+        .filter(|l| !l.starts_with('#'))
+        .any(|l| l.trim() == name)
+}
+
+/// Check a base name for the functions generated in `format`: `[A-Za-z][A-Za-z0-9_]*`, at most
+/// 64 characters, not ending in `__` (Stan), not starting with `p_` (observable identifiers),
+/// not a reserved word of any target language and not a builtin that the generated code of any
+/// language calls (names are portable across the code formats). For Stan, additionally, none of
+/// `NAME`, `NAME_lower`, `NAME_upper`, `NAME_check` may be a Stan Math library function and
+/// `NAME` may not end in a probability-function suffix (`_lpdf`, `_cdf`, ...).
+pub fn check_name(name: &str, format: super::Format) -> Result<(), ExportError> {
     let mut ch = name.chars();
     let ok = matches!(ch.next(), Some(c) if c.is_ascii_alphabetic())
         && ch.all(|c| c.is_ascii_alphanumeric() || c == '_')
@@ -182,6 +266,26 @@ pub fn check_name(name: &str) -> Result<(), ExportError> {
         return Err(ExportError(format!(
             "invalid function name {name:?}: reserved in a target language"
         )));
+    }
+    if BUILTINS.contains(&name) {
+        return Err(ExportError(format!(
+            "invalid function name {name:?}: a builtin used by the generated code"
+        )));
+    }
+    if format == super::Format::Stan {
+        if let Some(s) = STAN_SUFFIXES.iter().find(|s| name.ends_with(**s)) {
+            return Err(ExportError(format!(
+                "invalid function name {name:?}: Stan reserves the suffix {s} for probability functions"
+            )));
+        }
+        for suffix in ["", "_lower", "_upper", "_check"] {
+            let f = format!("{name}{suffix}");
+            if stan_math_function(&f) {
+                return Err(ExportError(format!(
+                    "invalid function name {name:?}: {f} is a Stan Math library function"
+                )));
+            }
+        }
     }
     Ok(())
 }
@@ -829,4 +933,196 @@ function {name}(data; tol = 1e-10)
 end"
     );
     s
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ast::BoundResult;
+
+    #[derive(Clone, Copy, PartialEq)]
+    enum Lang {
+        R,
+        Py,
+        Js,
+        Jl,
+    }
+
+    /// Identifiers of `src` outside comments and string literals, except those right after a
+    /// `.` (attributes, methods, broadcasting) and numeric literals.
+    fn identifiers(src: &str, lang: Lang) -> BTreeSet<String> {
+        let b = src.as_bytes();
+        let n = b.len();
+        let find = |from: usize, pat: &[u8]| {
+            (from..n)
+                .find(|&j| b[j..].starts_with(pat))
+                .unwrap_or_else(|| panic!("unterminated literal or comment at {from}"))
+        };
+        let line_comment: &[u8] = if lang == Lang::Js { b"//" } else { b"#" };
+        let mut out = BTreeSet::new();
+        let mut i = 0;
+        while i < n {
+            let rest = &b[i..];
+            if rest.starts_with(line_comment) {
+                i = (i..n).find(|&j| b[j] == b'\n').unwrap_or(n);
+            } else if lang == Lang::Js && rest.starts_with(b"/*") {
+                i = find(i + 2, b"*/") + 2;
+            } else if lang != Lang::Js && lang != Lang::R && rest.starts_with(b"\"\"\"") {
+                i = find(i + 3, b"\"\"\"") + 3;
+            } else if b[i] == b'"' {
+                i += 1;
+                while b[i] != b'"' {
+                    i += if b[i] == b'\\' { 2 } else { 1 };
+                }
+                i += 1;
+            } else if b[i].is_ascii_digit() {
+                while i < n && (b[i].is_ascii_alphanumeric() || b[i] == b'_' || b[i] == b'.') {
+                    i += 1;
+                }
+            } else if b[i].is_ascii_alphabetic() || b[i] == b'_' {
+                let start = i;
+                while i < n
+                    && (b[i].is_ascii_alphanumeric()
+                        || b[i] == b'_'
+                        || (lang == Lang::R && b[i] == b'.'))
+                {
+                    i += 1;
+                }
+                if start == 0 || b[start - 1] != b'.' {
+                    out.insert(src[start..i].to_string());
+                }
+            } else {
+                i += 1;
+            }
+        }
+        out
+    }
+
+    /// Keywords and the local variables / argument labels of the generated code (the local
+    /// names are shown to be safe base names by `generated_code_with_awkward_names` in
+    /// `tests/export.rs`, which runs code generated under each of them).
+    fn known(lang: Lang) -> &'static [&'static str] {
+        match lang {
+            Lang::R => &[
+                "function", "if", "NULL", "TRUE", "tol", "ok", "data", "args", "dots", "missing",
+                "n", "collapse", "lower", "upper", "valid",
+            ],
+            Lang::Py => &[
+                "import",
+                "numpy",
+                "as",
+                "np",
+                "def",
+                "return",
+                "None",
+                "True",
+                "if",
+                "in",
+                "for",
+                "raise",
+                "data",
+                "tol",
+                "observables",
+                "column",
+                "k",
+                "args",
+                "shape",
+                "out",
+                "ok",
+                "dtype",
+            ],
+            Lang::Js => &[
+                "use", "const", "function", "return", "let", "if", "throw", "new", "typeof", "for",
+                "of", "true", "module", "p", "k", "v", "tol", "ok", "data", "one", "isCol", "c",
+                "cols", "n", "i", "out", "r", "lower", "upper", "valid",
+            ],
+            Lang::Jl => &[
+                "const", "function", "return", "end", "if", "true", "for", "in", "data", "k",
+                "cols", "tol", "ok", "lower", "upper", "valid",
+            ],
+        }
+    }
+
+    fn results() -> Vec<BoundResult> {
+        let mut v: Vec<BoundResult> = [
+            include_str!("../../tests/data/export/iv_ate.bounds.json"),
+            include_str!("../../tests/data/export/iv_monotone.bounds.json"),
+            include_str!("../../tests/data/export/iv_y3_true.bounds.json"),
+            include_str!("../../tests/data/export/med_nde.bounds.json"),
+        ]
+        .iter()
+        .map(|s| BoundResult::from_json_str(s).unwrap())
+        .collect();
+        // an equality constraint, for the `abs` paths
+        let mut eq = v[0].clone();
+        eq.observable_constraints[0].relation = Relation::Eq;
+        v.push(eq);
+        v
+    }
+
+    /// Every free identifier of the generated R, Python, JavaScript and Julia code is a
+    /// keyword, a known local, or rejected as a base name (`RESERVED`, `BUILTINS`), so no
+    /// accepted base name can mask something the generated code calls.
+    #[test]
+    fn free_identifiers_are_rejected() {
+        let name = "zzname";
+        let rs = results();
+        assert!(rs.iter().any(|b| b.lower.terms.len() == 1));
+        assert!(rs.iter().any(|b| b.lower.terms.len() > 1));
+        let mut seen = BTreeSet::new();
+        for b in &rs {
+            for (lang, src) in [
+                (Lang::R, r(b, name)),
+                (Lang::Py, python(b, name)),
+                (Lang::Js, js(b, name)),
+                (Lang::Jl, julia(b, name)),
+            ] {
+                for id in identifiers(&src, lang) {
+                    if id.starts_with(name) || id.starts_with("p_") || id.contains('.') {
+                        continue;
+                    }
+                    if known(lang).contains(&id.as_str()) {
+                        continue;
+                    }
+                    assert!(
+                        RESERVED.contains(&id.as_str()) || BUILTINS.contains(&id.as_str()),
+                        "free identifier {id:?} of the generated code is an accepted base name"
+                    );
+                    for f in [
+                        super::super::Format::R,
+                        super::super::Format::Python,
+                        super::super::Format::Js,
+                        super::super::Format::Stan,
+                        super::super::Format::Julia,
+                    ] {
+                        assert!(check_name(&id, f).is_err(), "{id} {f}");
+                    }
+                    seen.insert(id);
+                }
+            }
+        }
+        // the list has no stale entries
+        for b in BUILTINS {
+            assert!(
+                seen.contains(*b),
+                "BUILTINS entry {b:?} is not used by the generated code"
+            );
+        }
+    }
+
+    #[test]
+    fn stan_math_list_is_parsed() {
+        let names: Vec<&str> = STAN_MATH_FUNCTIONS
+            .lines()
+            .filter(|l| !l.starts_with('#'))
+            .collect();
+        assert!(names.len() > 500);
+        assert!(names
+            .iter()
+            .all(|l| l.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')));
+        for f in ["mean", "exp", "num_elements", "normal_lpdf"] {
+            assert!(stan_math_function(f), "{f}");
+        }
+        assert!(!stan_math_function("bounds"));
+    }
 }

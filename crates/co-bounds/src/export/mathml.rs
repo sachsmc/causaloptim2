@@ -208,7 +208,7 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
     }
     let comment: String = header_lines(b)
         .iter()
-        .map(|l| format!("  {}\n", l.replace("--", "- -")))
+        .map(|l| format!("  {}\n", comment_safe(l)))
         .collect();
     if o.standalone {
         format!(
@@ -218,5 +218,35 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
         )
     } else {
         format!("<!--\n{comment}-->\n<div class=\"causaloptim2-bounds\">\n{body}</div>\n")
+    }
+}
+
+/// Text for inside an XML comment: no `--` anywhere (a space between consecutive dashes) and
+/// no trailing `-`.
+fn comment_safe(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    for c in s.chars() {
+        if c == '-' && out.ends_with('-') {
+            out.push(' ');
+        }
+        out.push(c);
+    }
+    if out.ends_with('-') {
+        out.push(' ');
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::comment_safe;
+
+    #[test]
+    fn comments_never_contain_double_dashes() {
+        for s in ["a--b", "---", "a----b-", "-", "x - y", "--->"] {
+            let t = comment_safe(s);
+            assert!(!t.contains("--") && !t.ends_with('-'), "{s:?} -> {t:?}");
+            assert_eq!(t.replace(' ', ""), s.replace(' ', ""));
+        }
     }
 }

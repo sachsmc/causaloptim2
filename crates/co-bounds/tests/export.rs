@@ -716,3 +716,157 @@ fn stan_type_checks_when_stanc_is_available() {
         );
     }
 }
+
+/// Base names equal to the local variables and argument labels of the generated code (the
+/// `known` lists of the `free_identifiers_are_rejected` unit test in `src/export/code.rs`).
+const AWKWARD_NAMES: [&str; 23] = [
+    "tol",
+    "ok",
+    "args",
+    "dots",
+    "missing",
+    "n",
+    "collapse",
+    "valid",
+    "observables",
+    "column",
+    "k",
+    "shape",
+    "out",
+    "dtype",
+    "numpy",
+    "p",
+    "v",
+    "one",
+    "isCol",
+    "cols",
+    "i",
+    "r",
+    "of",
+];
+
+/// Base names that would mask a builtin the generated code calls are rejected (R `c`/`list`,
+/// JavaScript `Math`, Python/Julia `float`, ...), and every other awkward name (one equal to
+/// a local variable of the generated code) gives working code: the generated R, Python,
+/// JavaScript and Julia are run under each such name and compared with exact evaluation (and
+/// the Stan output is type-checked when `CO_STANC` is set).
+#[test]
+fn generated_code_with_awkward_names() {
+    let codes = [
+        Format::R,
+        Format::Python,
+        Format::Js,
+        Format::Stan,
+        Format::Julia,
+    ];
+    let b = load("iv_ate").result;
+    for bad in [
+        "c",
+        "list",
+        "Math",
+        "float",
+        "pmax",
+        "rep_len",
+        "Object",
+        "TypeError",
+        "KeyError",
+        "Symbol",
+        "isa",
+        "include",
+    ] {
+        for f in codes {
+            let e = export(
+                &b,
+                f,
+                &ExportOptions {
+                    name: bad.into(),
+                    ..ExportOptions::default()
+                },
+            );
+            assert!(e.is_err(), "{bad} accepted for {f}");
+        }
+    }
+    let dir = work_dir("export_awkward");
+    let cases: Vec<Case> = CASES.iter().map(|c| load(c)).collect();
+    // name i uses corpus case i mod 10
+    let pairs: Vec<(&str, &Case)> = AWKWARD_NAMES
+        .iter()
+        .enumerate()
+        .map(|(i, n)| (*n, &cases[i % cases.len()]))
+        .collect();
+    let mut stan_rejected = Vec::new();
+    for (name, c) in &pairs {
+        std::fs::write(
+            dir.join(format!("{name}.csv")),
+            points_csv(c, &|s| s.to_string()),
+        )
+        .unwrap();
+        let opts = ExportOptions {
+            name: name.to_string(),
+            ..ExportOptions::default()
+        };
+        for f in codes {
+            match export(&c.result, f, &opts) {
+                Ok(e) => std::fs::write(dir.join(&e.filename), e.text).unwrap(),
+                // e.g. `cols`: fine elsewhere, a Stan Math function
+                Err(e) if f == Format::Stan && e.to_string().contains("Stan Math library") => {
+                    stan_rejected.push(*name)
+                }
+                Err(e) => panic!("{name} {f}: {e}"),
+            }
+        }
+    }
+    let names: Vec<&str> = pairs.iter().map(|p| p.0).collect();
+    let drivers = manifest().join("tests/codegen");
+    let langs: [(&str, &str, Option<PathBuf>); 4] = [
+        (
+            "R",
+            "driver.R",
+            tool("CO_RSCRIPT", vec!["Rscript".into()], &["--version"]),
+        ),
+        ("py", "driver.py", python()),
+        ("js", "driver.js", node()),
+        ("jl", "driver.jl", julia()),
+    ];
+    let mut ran = Vec::new();
+    for (ext, driver, prog) in langs {
+        let Some(prog) = prog else {
+            missing(&format!("interpreter for {ext}"));
+            continue;
+        };
+        let mut cmd = Command::new(&prog);
+        if ext == "jl" {
+            cmd.arg("--startup-file=no");
+        }
+        run_ok(
+            cmd.arg(drivers.join(driver)).arg(&dir).args(&names),
+            &format!("{} {driver} (awkward names)", prog.display()),
+        );
+        for (name, c) in &pairs {
+            compare(
+                c,
+                &dir.join(format!("{name}.{ext}.out")),
+                &format!("{ext} as {name}"),
+                true,
+                &exact(c),
+            );
+        }
+        ran.push(ext);
+    }
+    if let Ok(stanc) = std::env::var("CO_STANC") {
+        for name in names.iter().filter(|n| !stan_rejected.contains(*n)) {
+            run_ok(
+                Command::new(&stanc)
+                    .args(["--warn-pedantic", "--o", "/dev/null"])
+                    .arg(dir.join(format!("{name}.stan"))),
+                &format!("stanc {name}.stan"),
+            );
+        }
+        ran.push("stan");
+    }
+    eprintln!(
+        "awkward base names: {} names run in {}",
+        names.len(),
+        ran.join(", ")
+    );
+}

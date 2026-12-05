@@ -289,7 +289,7 @@ pub fn export(
     opts: &ExportOptions,
 ) -> Result<Exported, ExportError> {
     let base = if format.is_code() {
-        code::check_name(&opts.name)?;
+        code::check_name(&opts.name, format)?;
         opts.name.clone()
     } else {
         "bounds".to_string()
@@ -573,13 +573,44 @@ mod tests {
 
     #[test]
     fn function_names_are_checked() {
-        for ok in ["bounds", "iv_ate", "B2", "a_b_c_"] {
-            code::check_name(ok).unwrap();
+        let code = [
+            Format::R,
+            Format::Python,
+            Format::Js,
+            Format::Stan,
+            Format::Julia,
+        ];
+        for ok in [
+            "bounds", "iv_ate", "B2", "a_b_c_", "tol", "ok", "p", "one", "mean", "exp",
+        ] {
+            for f in code {
+                if f == Format::Stan && (ok == "mean" || ok == "exp") {
+                    continue;
+                }
+                code::check_name(ok, f).unwrap();
+            }
         }
         for bad in [
-            "", "1x", "_a", "a-b", "a__", "p_X_0", "function", "np", "real", "max",
+            "", "1x", "_a", "a-b", "a__", "p_X_0", "function", "np", "real", "max", "c", "list",
+            "Math", "float", "Symbol", "include", "NA_real_", "typedef", "simplex",
         ] {
-            assert!(code::check_name(bad).is_err(), "{bad}");
+            for f in code {
+                assert!(code::check_name(bad, f).is_err(), "{bad} {f}");
+            }
+        }
+        // Stan only: Stan Math library functions and probability suffixes
+        for bad in [
+            "mean",
+            "exp",
+            "log",
+            "inv",
+            "minus",
+            "transpose",
+            "foo_lpdf",
+            "foo_cdf",
+        ] {
+            assert!(code::check_name(bad, Format::Stan).is_err(), "{bad}");
+            code::check_name(bad, Format::R).unwrap();
         }
         let b = iv();
         let o = ExportOptions {

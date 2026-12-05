@@ -48,6 +48,14 @@ generated from the exact AST. Math uses the display form, code the identifier fo
 generated file lists the observable dictionary and the model hash in its comments. CLI:
 `causaloptim2 export <bounds.json> --format <fmt> [--out FILE] [options]`.
 
+The base name `NAME` is checked by `export::code::check_name(name, format)`: `[A-Za-z][A-Za-z0-9_]*`, not a
+reserved word of any target language and not a builtin that any generated file calls (`c`, `list`, `Math`, `float`,
+…; the unit test `free_identifiers_are_rejected` scans the generated code to keep that list complete), so a name
+valid for one code format is valid for all, except that Stan also rejects Stan Math library function names
+(`mean`, `log`, …, list from `stanc --dump-stan-math-signatures` in `src/export/stan_math_functions.txt`) and the
+probability suffixes `_lpdf`, `_cdf`, …. In Julia, a name equal to a `Base` function that the session has already
+used (e.g. `sort`) cannot be redefined in `Main`; include the file into a module or pick another name.
+
 ## Deviations from causaloptim 1.1.0
 
 * **D-OC1 (observable constraints).** 1.x drops a facet as "non-negativity" when it has exactly one `-1`

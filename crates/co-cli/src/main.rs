@@ -131,7 +131,8 @@ enum Command {
         /// Write to this file instead of standard output.
         #[arg(long)]
         out: Option<PathBuf>,
-        /// Code: base name of the generated functions (NAME_lower, NAME_upper, NAME_check, NAME).
+        /// Code: base name of the generated functions (NAME_lower, NAME_upper, NAME_check, NAME);
+        /// not a reserved word or a builtin used by the generated code (e.g. `c`, `Math`).
         #[arg(long, default_value = "bounds")]
         name: String,
         /// Math: probability symbol (`P`, or `Pr` for \Pr).

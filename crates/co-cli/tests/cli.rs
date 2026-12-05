@@ -540,6 +540,22 @@ fn export_errors() {
         .assert()
         .code(2)
         .stderr(predicate::str::contains("invalid function name"));
+    // names that would mask a builtin of the generated code: exit 2
+    for (fmt, name) in [
+        ("r", "c"),
+        ("r", "list"),
+        ("js", "Math"),
+        ("python", "float"),
+        ("julia", "float"),
+        ("stan", "mean"),
+    ] {
+        cli()
+            .args(["export", "--format", fmt, "--name", name])
+            .arg(&b)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("invalid function name"));
+    }
     // unknown format: clap, exit 2
     cli()
         .args(["export", "--format", "pdf"])
