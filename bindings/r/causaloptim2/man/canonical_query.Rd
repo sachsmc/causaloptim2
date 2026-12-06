@@ -13,5 +13,5 @@ canonical_query(text)
 A string.
 }
 \description{
-\verb{print ∘ parse}: the canonical spelling of a query string (\code{spec/query-language.md} §8).
+\code{print(parse(x))}: the canonical spelling of a query string (\code{spec/query-language.md} §8).
 }

@@ -18,8 +18,8 @@ A list with \code{A_eq}, \code{b_eq}, \code{b_eq_kind}, \code{A_ineq}, \code{b_i
 \code{variable_names}, \code{row_names}, \code{constraint_rows} and \code{observables}.
 }
 \description{
-The primal bounds LP in exact rationals: minimise (lower) or maximise (upper) \verb{α'q} subject to
-\verb{q ≥ 0}, \verb{1'q = 1}, \verb{P q = p} and the constraint rows \verb{B q (rel) d}. The right-hand side of
+The primal bounds LP in exact rationals: minimise (lower) or maximise (upper) \verb{alpha'q} subject to
+\code{q >= 0}, \verb{1'q = 1}, \verb{P q = p} and the constraint rows \verb{B q (rel) d}. The right-hand side of
 \verb{P q = p} is symbolic in the observables, which is why \code{b_eq} is a character vector of
 rationals and observable symbols (see \code{b_eq_kind}).
 }

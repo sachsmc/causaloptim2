@@ -118,7 +118,7 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
 
 #' Simulate the bounds
 #'
-#' For each replicate: a random response-type distribution `q`, the true query value `α'q + c₀`,
+#' For each replicate: a random response-type distribution `q`, the true query value `alpha'q + c0`,
 #' and the bounds at `p = P q`. Reports the width of the interval and whether it covers the
 #' truth.
 #'

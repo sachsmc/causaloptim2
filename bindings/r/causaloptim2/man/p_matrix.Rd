@@ -15,11 +15,11 @@ p_matrix(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE)
 \code{"Lambda"} are symbolic and always character).}
 }
 \value{
-A matrix: numeric for \code{"P"}, character for \code{"Pstar"}, and the diagonal matrix \code{Λ}
+A matrix: numeric for \code{"P"}, character for \code{"Pstar"}, and the diagonal matrix \code{Lambda}
 (left-side marginals on the diagonal, named by observable) for \code{"Lambda"}.
 }
 \description{
 \verb{p = P q} (Prop. 2 of Sachs et al. 2023). \code{type = "P"} is the 0/1 matrix over the merged
-columns; \code{"Pstar"} is \code{ΛP} with the conditioning-side marginals as entries (symbolic); and
-\code{"Lambda"} is the diagonal \code{Λ}.
+columns; \code{"Pstar"} is \code{LambdaP} with the conditioning-side marginals as entries (symbolic); and
+\code{"Lambda"} is the diagonal \code{Lambda}.
 }

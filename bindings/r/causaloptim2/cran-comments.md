@@ -14,20 +14,23 @@ the URL `https://github.com/sachsmc/causaloptim2` returns 404 because the
 repository is private/not yet published. It will resolve once the repository
 is made public. "New submission" is expected for a first CRAN submission.
 
-Tarball: `causaloptim2_0.1.0.tar.gz`, 6,351,737 bytes (~6.06 MiB), of which
-`src/rust/vendor.tar.xz` is ~5.9 MB (78 vendored crates, xz-compressed).
-The larger CRAN size guidance only gives a NOTE above 5 MB; the vendored
-crates are required by the CRAN Rust policy.
+Tarball: `causaloptim2_0.1.0.tar.gz`, 6,471,869 bytes (~6.17 MiB), of which
+`src/rust/vendor.tar.xz` is ~5.9 MB (78 vendored crates, xz-compressed) and
+the vendored C sources (cddlib, mini-gmp, lrslib) are ~0.5 MB. The larger
+CRAN size guidance only gives a NOTE above 5 MB; the vendored crates are
+required by the CRAN Rust policy.
 
 ## Offline build
 
 Rust dependencies are vendored (CRAN Rust policy): `src/rust/vendor.tar.xz`
 plus `src/rust/vendor-config.toml` and `src/rust/Cargo.lock`. The local
-crates `co-model`, `co-query`, `co-lp`, `co-bounds`, `co-poly` (with its
-vendored cddlib under `src/rust/crates/co-poly/vendor/`) ship as plain
-source under `src/rust/crates/`; their `tests/`, `examples/`, `tools/` and
-`benches/` directories are excluded from the CRAN tarball via
-`.Rbuildignore` (build-time source only). The build works offline:
+crates `co-model`, `co-query`, `co-lp`, `co-bounds`, `co-cert` and `co-poly`
+(with its vendored cddlib under `src/rust/crates/co-poly/vendor/`) ship as
+plain source under `src/rust/crates/`; their `tests/`, `examples/`, `tools/`
+and `benches/` directories are excluded from the CRAN tarball via
+`.Rbuildignore` (build-time source only), and `tools/sync_crates.py` drops the
+matching `[[example]]` / `[[bench]]` / `[[test]]` manifest tables so that the
+bundled manifests still parse. The build works offline:
 
     CARGO_NET_OFFLINE=true R CMD build .
     CARGO_NET_OFFLINE=true R CMD check --as-cran causaloptim2_0.1.0.tar.gz
@@ -56,6 +59,8 @@ cddlib (GPL-2.0-or-later). DESCRIPTION declares `License: GPL (>= 2)` and
 `Copyright: See file inst/COPYRIGHTS`; `inst/COPYRIGHTS` holds the bundling
 and copyright note (the full GPL-2 text is in `crates/co-poly/COPYING` of
 the repository). Copyright holders of the shipped C sources are declared
-with the `cph` role in `Authors@R` (Komei Fukuda for cddlib; Free Software
+with the `cph` role in `Authors@R` (Komei Fukuda for cddlib; David Avis for
+lrslib 7.3a, which ships with the bundled `co-poly` crate but is not compiled
+because the engine is built with the cddlib feature only; Free Software
 Foundation, Inc. for mini-gmp / the GPL). `LICENSE.note` (package root)
 lists every vendored Rust crate.

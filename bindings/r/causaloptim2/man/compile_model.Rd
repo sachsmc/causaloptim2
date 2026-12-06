@@ -9,17 +9,17 @@ compile_model(m, hyperarc = FALSE, merge_columns = TRUE)
 \arguments{
 \item{m}{A \code{co_model}.}
 
-\item{hyperarc}{Use the hyperarc encoding (\verb{|H| ≤ |R|} LP variables). Not available in this
+\item{hyperarc}{Use the hyperarc encoding (\verb{|H| <= |R|} LP variables). Not available in this
 build: the encoding is card P3.}
 
-\item{merge_columns}{Merge identical columns of \verb{[P; B; α]} (the merged problem is the one
+\item{merge_columns}{Merge identical columns of \verb{[P; B; alpha]} (the merged problem is the one
 solved by default).}
 }
 \value{
 A \code{co_problem}.
 }
 \description{
-Compilation is the cheap first stage: response types, the \code{P} matrix, the objective \code{α}, the
+Compilation is the cheap first stage: response types, the \code{P} matrix, the objective \code{alpha}, the
 dual H-representation and the Conditions are all computed, but no vertex is enumerated. Use
 it for methodologists' intermediates (\code{spec/api.md} §6) and for live diagnostics.
 }

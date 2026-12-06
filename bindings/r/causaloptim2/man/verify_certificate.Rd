@@ -20,6 +20,6 @@ remembered, so this is optional).}
 \description{
 Re-checks certificates: for a \code{co_bounds} with certificates, the engine's \code{verify} re-checks
 dual feasibility of every validity certificate and every sharpness witness without solving an
-LP; for a \code{\link[=certify_at]{certify_at()}} result, every witness \code{q} is re-checked for \verb{q ≥ 0}, \verb{1'q = 1},
-\verb{P q = p} and \verb{α'q} equal to the bound value at \code{p} (computed with \code{\link[=solve_at]{solve_at()}}).
+LP; for a \code{\link[=certify_at]{certify_at()}} result, every witness \code{q} is re-checked for \code{q >= 0}, \verb{1'q = 1},
+\verb{P q = p} and \verb{alpha'q} equal to the bound value at \code{p} (computed with \code{\link[=solve_at]{solve_at()}}).
 }

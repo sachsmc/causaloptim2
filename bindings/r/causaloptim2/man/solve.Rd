@@ -22,8 +22,9 @@ solve(m, ...)
 
 \item{...}{Unused.}
 
-\item{backend}{\code{"auto"} or \code{"cddlib"} (the only backend in this build; \code{"lrslib"} is card P2
-and \code{"native"} is not planned).}
+\item{backend}{\code{"auto"} or \code{"cddlib"}. The engine also has an lrslib backend (\code{"lrslib"},
+card P2), but this package compiles the engine with the cddlib feature only, so \code{"lrslib"}
+is a \code{B301} error; \code{"native"} is not planned.}
 
 \item{prune}{Kept for API compatibility. The engine always returns the canonical,
 non-dominated term set; LP-based pruning of terms is card P3.}

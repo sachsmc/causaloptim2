@@ -14,6 +14,6 @@ A list; see \verb{causaloptim2 matrices --format json}.
 }
 \description{
 Solves the model and returns every intermediate in one list (the \code{matrices} JSON of the CLI):
-response types, \code{P} and \verb{P*}, \code{Λ}, α, the constraint rows, both dual H-representations with
+response types, \code{P} and \verb{P*}, \code{Lambda}, alpha, the constraint rows, both dual H-representations with
 their vertices and the vertex → term map, and the observable H-representation.
 }

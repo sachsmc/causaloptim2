@@ -20,5 +20,5 @@ query value as a function of \code{q}) and \code{terms} (the atomic probabilitie
 indicators).
 }
 \description{
-The query as a linear form in the response-type probabilities: \verb{α'q + c₀} (Corollary 1).
+The query as a linear form in the response-type probabilities: \verb{alpha'q + c0} (Corollary 1).
 }

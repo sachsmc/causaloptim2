@@ -112,8 +112,8 @@ certify_at <- function(x, probs, side = c("lower", "upper"), exact = TRUE) {
 #'
 #' Re-checks certificates: for a `co_bounds` with certificates, the engine's `verify` re-checks
 #' dual feasibility of every validity certificate and every sharpness witness without solving an
-#' LP; for a [certify_at()] result, every witness `q` is re-checked for `q ≥ 0`, `1'q = 1`,
-#' `P q = p` and `α'q` equal to the bound value at `p` (computed with [solve_at()]).
+#' LP; for a [certify_at()] result, every witness `q` is re-checked for `q >= 0`, `1'q = 1`,
+#' `P q = p` and `alpha'q` equal to the bound value at `p` (computed with [solve_at()]).
 #'
 #' @param cert A `co_bounds` carrying certificates (`solve(..., certificates = TRUE)`), or the
 #'   object returned by [certify_at()].

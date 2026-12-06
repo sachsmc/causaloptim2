@@ -1,13 +1,13 @@
 #' Compile a model into the LP problem
 #'
-#' Compilation is the cheap first stage: response types, the `P` matrix, the objective `α`, the
+#' Compilation is the cheap first stage: response types, the `P` matrix, the objective `alpha`, the
 #' dual H-representation and the Conditions are all computed, but no vertex is enumerated. Use
 #' it for methodologists' intermediates (`spec/api.md` §6) and for live diagnostics.
 #'
 #' @param m A `co_model`.
-#' @param hyperarc Use the hyperarc encoding (`|H| ≤ |R|` LP variables). Not available in this
+#' @param hyperarc Use the hyperarc encoding (`|H| <= |R|` LP variables). Not available in this
 #'   build: the encoding is card P3.
-#' @param merge_columns Merge identical columns of `[P; B; α]` (the merged problem is the one
+#' @param merge_columns Merge identical columns of `[P; B; alpha]` (the merged problem is the one
 #'   solved by default).
 #' @return A `co_problem`.
 #' @seealso [response_types()], [p_matrix()], [objective()], [lp()], [solve()]
@@ -179,14 +179,14 @@ response_types <- function(problem) {
 #' The `P` matrix of a compiled problem
 #'
 #' `p = P q` (Prop. 2 of Sachs et al. 2023). `type = "P"` is the 0/1 matrix over the merged
-#' columns; `"Pstar"` is `ΛP` with the conditioning-side marginals as entries (symbolic); and
-#' `"Lambda"` is the diagonal `Λ`.
+#' columns; `"Pstar"` is `LambdaP` with the conditioning-side marginals as entries (symbolic); and
+#' `"Lambda"` is the diagonal `Lambda`.
 #'
 #' @param problem A `co_problem`.
 #' @param type `"P"`, `"Pstar"` or `"Lambda"`.
 #' @param exact Return `gmp::bigq`/character rationals instead of doubles (`"Pstar"` and
 #'   `"Lambda"` are symbolic and always character).
-#' @return A matrix: numeric for `"P"`, character for `"Pstar"`, and the diagonal matrix `Λ`
+#' @return A matrix: numeric for `"P"`, character for `"Pstar"`, and the diagonal matrix `Lambda`
 #'   (left-side marginals on the diagonal, named by observable) for `"Lambda"`.
 #' @export
 p_matrix <- function(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE) {
@@ -234,7 +234,7 @@ p_matrix <- function(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE) {
 
 #' The objective of a compiled problem
 #'
-#' The query as a linear form in the response-type probabilities: `α'q + c₀` (Corollary 1).
+#' The query as a linear form in the response-type probabilities: `alpha'q + c0` (Corollary 1).
 #'
 #' @param problem A `co_problem`.
 #' @param exact Return `gmp::bigq` instead of doubles.
@@ -275,8 +275,8 @@ objective <- function(problem, exact = FALSE, full = FALSE) {
 
 #' The LP of a compiled problem
 #'
-#' The primal bounds LP in exact rationals: minimise (lower) or maximise (upper) `α'q` subject to
-#' `q ≥ 0`, `1'q = 1`, `P q = p` and the constraint rows `B q (rel) d`. The right-hand side of
+#' The primal bounds LP in exact rationals: minimise (lower) or maximise (upper) `alpha'q` subject to
+#' `q >= 0`, `1'q = 1`, `P q = p` and the constraint rows `B q (rel) d`. The right-hand side of
 #' `P q = p` is symbolic in the observables, which is why `b_eq` is a character vector of
 #' rationals and observable symbols (see `b_eq_kind`).
 #'
@@ -366,7 +366,7 @@ dual_vertices <- function(problem, side = c("lower", "upper"), exact = TRUE) {
 #' Everything about a compiled problem
 #'
 #' Solves the model and returns every intermediate in one list (the `matrices` JSON of the CLI):
-#' response types, `P` and `P*`, `Λ`, α, the constraint rows, both dual H-representations with
+#' response types, `P` and `P*`, `Lambda`, alpha, the constraint rows, both dual H-representations with
 #' their vertices and the vertex → term map, and the observable H-representation.
 #'
 #' @param problem A `co_problem`.
@@ -428,7 +428,7 @@ parse_constraint <- function(text, model = NULL) {
 
 #' Canonical form of a query
 #'
-#' `print ∘ parse`: the canonical spelling of a query string (`spec/query-language.md` §8).
+#' `print(parse(x))`: the canonical spelling of a query string (`spec/query-language.md` §8).
 #'
 #' @param text A query string.
 #' @return A string.

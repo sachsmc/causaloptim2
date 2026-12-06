@@ -24,6 +24,22 @@ VALS = {
     "repository": '"https://github.com/sachsmc/causaloptim2"',
 }
 
+def strip_sections(text: str, names=("example", "bench", "test")) -> str:
+    """Drop `[[example]]` / `[[bench]]` / `[[test]]` tables.
+
+    `.Rbuildignore` keeps `crates/*/examples`, `benches` and `tests` out of the CRAN tarball,
+    so a manifest that still declares them fails to parse ("can't find the example ...").
+    """
+    out, skip = [], False
+    for line in text.splitlines(keepends=True):
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            skip = s.strip("[]").strip() in names
+        if not skip:
+            out.append(line)
+    return "".join(out)
+
+
 def fix(ct: pathlib.Path):
     text = ct.read_text()
     for k, v in VALS.items():
@@ -32,6 +48,7 @@ def fix(ct: pathlib.Path):
     # Remove any trailing [workspace] (copies must not be their own workspace;
     # the FFI crate's [workspace] governs).
     text = re.sub(r"\n\[workspace\]\s*$", "\n", text)
+    text = strip_sections(text).rstrip("\n") + "\n"
     ct.write_text(text)
 
 def main():

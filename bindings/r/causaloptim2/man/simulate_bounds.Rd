@@ -19,7 +19,7 @@ simulate_bounds(m, b = NULL, n_sim = 1000, sampler = NULL)
 A data frame with \code{n_sim} rows: \code{truth}, \code{lower}, \code{upper}, \code{width}, \code{covered}.
 }
 \description{
-For each replicate: a random response-type distribution \code{q}, the true query value \verb{α'q + c₀},
+For each replicate: a random response-type distribution \code{q}, the true query value \verb{alpha'q + c0},
 and the bounds at \verb{p = P q}. Reports the width of the interval and whether it covers the
 truth.
 }
