@@ -1,0 +1,44 @@
+
+running 1 test
+test corpus_parity ... checking confounded_x3_1v0
+checking diff-102
+checking diff-11
+checking diff-117
+checking diff-124
+checking diff-131
+checking diff-139
+checking diff-146
+checking diff-153
+checking diff-160
+checking diff-168
+checking diff-175
+checking diff-182
+checking diff-19
+checking diff-197
+checking diff-203
+checking diff-210
+checking diff-218
+checking diff-225
+checking diff-232
+checking diff-24
+checking diff-247
+checking diff-254
+checking diff-32
+checking diff-4
+checking diff-47
+checking diff-54
+checking diff-61
+checking diff-69
+checking diff-76
+checking diff-83
+checking diff-90
+checking diff-98
+checking iv_experimental_arm
+checking iv_y3_eff1
+checking med_nde
+checking ods_case_control
+corpus parity: 37/37 runnable cases of 296
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 582.03s
+

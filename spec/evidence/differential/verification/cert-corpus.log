@@ -1,0 +1,10 @@
+   Compiling co-cert v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-cert)
+    Finished `release` profile [optimized] target(s) in 4.90s
+     Running tests/corpus.rs (target/release/deps/corpus-2e420c4a41b0ddd6)
+
+running 1 test
+certificates: 40 cases, 1096 terms certified, 805 sample points with verified witnesses (both sides), 2 points outside the model rejected; 2 cases rejected as expected
+test every_corpus_term_is_certified_and_sharp_at_every_sample_point ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 38.03s
+

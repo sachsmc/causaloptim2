@@ -1,0 +1,13 @@
+    Finished `release` profile [optimized] target(s) in 0.07s
+     Running tests/properties.rs (target/release/deps/properties-6bda955f5bf2cd69)
+
+running 2 tests
+test validity_and_tightness_automatic_sides ... automatic sides: 2000 generated, 1818 solved and checked (477 with monotonicity), 182 rejected by a diagnostic, 3636 points
+automatic sides: 2000 problems solved and checked in total (validity and tightness at 4000 points); rejections by code: {"L204": 188, "L208": 3}
+ok
+test validity_and_tightness_explicit_sides ... explicit sides: 2000 generated, 1769 solved and checked (461 with monotonicity), 231 rejected by a diagnostic, 3538 points
+explicit sides: 2000 problems solved and checked in total (validity and tightness at 4000 points); rejections by code: {"Q120": 262}
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 76.38s
+

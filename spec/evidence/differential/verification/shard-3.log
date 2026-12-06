@@ -1,0 +1,44 @@
+
+running 1 test
+test corpus_parity ... checking confounded_xy
+checking diff-105
+checking diff-112
+checking diff-12
+checking diff-127
+checking diff-134
+checking diff-141
+checking diff-149
+checking diff-156
+checking diff-163
+checking diff-170
+checking diff-178
+checking diff-185
+checking diff-192
+checking diff-2
+checking diff-206
+checking diff-213
+checking diff-220
+checking diff-228
+checking diff-235
+checking diff-242
+checking diff-25
+checking diff-28
+checking diff-35
+checking diff-42
+checking diff-5
+checking diff-57
+checking diff-64
+checking diff-71
+checking diff-79
+checking diff-86
+checking diff-93
+checking interventional_direct
+checking iv_missing_cell
+checking iv_yx_order
+checking med_total
+checking rj_med_cde1
+corpus parity: 37/37 runnable cases of 296
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.49s
+

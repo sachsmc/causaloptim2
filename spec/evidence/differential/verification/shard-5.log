@@ -1,0 +1,44 @@
+
+running 1 test
+test corpus_parity ... checking diff-10
+checking diff-107
+checking diff-114
+checking diff-121
+checking diff-129
+checking diff-136
+checking diff-143
+checking diff-150
+checking diff-158
+checking diff-165
+checking diff-172
+checking diff-18
+checking diff-187
+checking diff-194
+checking diff-200
+checking diff-208
+checking diff-215
+checking diff-222
+checking diff-23
+checking diff-237
+checking diff-244
+checking diff-251
+checking diff-3
+checking diff-37
+checking diff-44
+checking diff-51
+checking diff-59
+checking diff-66
+checking diff-73
+checking diff-80
+checking diff-88
+checking diff-95
+checking iv_bivariate
+checking iv_monotone
+checking meas_error_outcome
+checking med_xleft_explicit
+checking rj_med_nde1
+corpus parity: 37/37 runnable cases of 296
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 18.24s
+
