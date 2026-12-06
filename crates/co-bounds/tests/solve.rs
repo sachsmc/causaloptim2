@@ -247,13 +247,15 @@ fn solve_err(m: &Model) -> co_bounds::SolveError {
 }
 
 #[test]
-fn symbolic_parameters_are_rejected_with_q121() {
+fn symbolic_parameters_are_supported() {
     let m = model(
         r#", "constraints": ["p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta"], "parameters": [{"name": "delta", "lower": "0", "upper": "1"}]"#,
     );
-    let e = solve_err(&m);
-    assert_eq!(e.codes(), vec!["Q121"]);
-    assert_eq!(e.diagnostics[0].path.as_deref(), Some("/constraints/0"));
+    let result = solve(&m, &SolveOptions::default(), &CddBackend)
+        .unwrap()
+        .result;
+    assert_eq!(result.schema_version, "1.2.0");
+    assert!(result.joint_domain.is_some());
 }
 
 #[test]
@@ -313,7 +315,7 @@ fn bound_result_round_trips_and_validates() {
     // newer minor version (this reader implements 1.1: kind "average", card V1)
     let e = bad(
         "\"schema_version\": \"1.0.0\"",
-        "\"schema_version\": \"1.2.0\"",
+        "\"schema_version\": \"1.3.0\"",
     );
     assert!(e.to_string().contains("upgrade"), "{e}");
     // key that is not the identifier form of its event

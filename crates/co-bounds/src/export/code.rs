@@ -22,7 +22,7 @@ use super::{
     constraint_atoms, dictionary_lines, header_lines, join_atoms, meaning, term_atoms, Atom,
     ExportError,
 };
-use crate::ast::{Bound, BoundKind, BoundResult, ObservableConstraint, Relation};
+use crate::ast::{Bound, BoundKind, BoundResult, Observable, ObservableConstraint, Rat, Relation};
 
 /// Reserved words of R, Python, JavaScript, Julia and Stan (plus `np`, the NumPy alias) that a
 /// base name may not equal.
@@ -211,8 +211,10 @@ const BUILTINS: &[&str] = &[
     // Python
     "float",
     "KeyError",
+    "ValueError",
     // JavaScript
     "Object",
+    "Number",
     "Array",
     "ArrayBuffer",
     "Math",
@@ -226,6 +228,9 @@ const BUILTINS: &[&str] = &[
     "isa",
     "AbstractDict",
     "AbstractString",
+    "Real",
+    "isfinite",
+    "ArgumentError",
 ];
 
 /// Function names of the Stan Math library (`stanc --dump-stan-math-signatures`): stanc rejects a
@@ -386,12 +391,123 @@ fn constraint_test(c: &ObservableConstraint, style: Num) -> (String, Relation) {
     (expr(&constraint_atoms(c), style), c.relation)
 }
 
+// Reuse the mature generators by lowering each parameter to a fresh, portable input
+// identifier.  It is an input coordinate, not a probability; the mapping in the
+// header is the public contract and avoids collisions with keywords and local names.
+fn lower_parameters(b: &BoundResult) -> (BoundResult, Vec<(String, String)>) {
+    let mut out = b.clone();
+    out.joint_domain = None;
+    let mut mapping = Vec::new();
+    let mut index = 0usize;
+    for name in b.parameters.keys() {
+        let alias = loop {
+            let candidate = format!("p_ExportParameter_{index}");
+            index += 1;
+            if b.observables.get(&candidate).is_none() {
+                break candidate;
+            }
+        };
+        let ob = Observable {
+            event: [("ExportParameter".into(), (index - 1) as u32)]
+                .into_iter()
+                .collect(),
+            given: Default::default(),
+            intervention: Default::default(),
+            display: Some(format!("parameter {name}")),
+        };
+        out.observables.0.push((alias.clone(), ob));
+        mapping.push((name.clone(), alias));
+    }
+    for t in out.lower.terms.iter_mut().chain(&mut out.upper.terms) {
+        for (name, value) in std::mem::take(&mut t.parameter_coefficients) {
+            let alias = &mapping
+                .iter()
+                .find(|(n, _)| *n == name)
+                .expect("declared parameter")
+                .1;
+            t.coefficients.insert(alias.clone(), value);
+        }
+    }
+    out.observable_constraints.clear();
+    for c in b.joint_domain.as_deref().unwrap_or_default() {
+        let mut coefficients = c.coefficients.clone();
+        for (name, value) in &c.parameter_coefficients {
+            let alias = &mapping
+                .iter()
+                .find(|(n, _)| n == name)
+                .expect("declared parameter")
+                .1;
+            coefficients.insert(alias.clone(), value.clone());
+        }
+        out.observable_constraints.push(ObservableConstraint {
+            relation: c.relation,
+            constant: c.constant.clone(),
+            coefficients,
+        });
+    }
+    for (name, alias) in &mapping {
+        let range = &b.parameters[name];
+        for (constant, coefficient) in [
+            (-range.lower.0.clone(), crate::num::one()),
+            (range.upper.0.clone(), -crate::num::one()),
+        ] {
+            out.observable_constraints.push(ObservableConstraint {
+                relation: Relation::Ge,
+                constant: Rat(constant),
+                coefficients: [(alias.clone(), Rat(coefficient))].into_iter().collect(),
+            });
+        }
+    }
+    out.parameters.clear();
+    (out, mapping)
+}
+
+fn parameterized(
+    b: &BoundResult,
+    name: &str,
+    render: fn(&BoundResult, &str, bool) -> String,
+    prefix: &str,
+) -> String {
+    let (lowered, mapping) = lower_parameters(b);
+    let mut source = render(&lowered, name, true);
+    // Replace the synthetic probability dictionary entry with its actual meaning.
+    for (parameter, alias) in &mapping {
+        let fake = format!("P(ExportParameter = {})", alias.rsplit('_').next().unwrap());
+        source = source.replace(&fake, &format!("parameter {parameter}"));
+    }
+    source = source
+        .replace(
+            "The standard probability constraints (nonnegativity, sums to one) are not checked.",
+            "The complete joint domain and declared parameter ranges are checked.",
+        )
+        .replace(
+            "The standard probability constraints are not checked.",
+            "The complete joint domain and declared parameter ranges are checked.",
+        );
+    let mut heading = format!("{prefix}Joint-domain checks and parameter ranges are enforced by {name}_check.\n{prefix}All coordinates must be finite numbers; tolerance must be finite and nonnegative.\n{prefix}Bounds are returned even for invalid inputs; check validity before using them.\n");
+    for (parameter, alias) in &mapping {
+        let range = &b.parameters[parameter];
+        let _ = writeln!(
+            heading,
+            "{prefix}Parameter {parameter}: input {alias}, range [{}, {}]",
+            range.lower, range.upper
+        );
+    }
+    heading + &source
+}
+
 // ---------------------------------------------------------------------------------------------
 // R
 
 /// R source: `NAME_lower`, `NAME_upper`, `NAME_check` (vectorised; arguments recycled as in
 /// `pmax`) and `NAME(data = NULL, ..., tol = 1e-10)` returning a data frame.
 pub fn r(b: &BoundResult, name: &str) -> String {
+    if b.joint_domain.is_some() {
+        return parameterized(b, name, r_impl, "# ");
+    }
+    r_impl(b, name, false)
+}
+fn r_impl(b: &BoundResult, name: &str, validate: bool) -> String {
     let o = obs(b);
     let mut s = header(
         b,
@@ -456,8 +572,17 @@ pub fn r(b: &BoundResult, name: &str) -> String {
         s,
         "{name}_check <- function(\n{arglist},\n    tol = 1e-10) {{\n  ok <- TRUE"
     );
+    if validate {
+        let _ = writeln!(s, "  if (!is.numeric(tol) || length(tol) != 1L || !is.finite(tol) || tol < 0) stop(\"invalid tolerance\")");
+        for x in &o {
+            let _ = writeln!(s, "  if (!is.numeric({x}) || length({x}) == 0L) stop(\"invalid coordinate {x}\")\n  ok <- ok & is.finite({x})");
+        }
+    }
     for c in &b.observable_constraints {
         let (e, rel) = constraint_test(c, Num::Plain);
+        if validate {
+            let _ = writeln!(s, "  ok <- ok & is.finite({e})");
+        }
         match rel {
             Relation::Ge => {
                 let _ = writeln!(s, "  ok <- ok & ({e} >= -tol)");
@@ -508,6 +633,12 @@ fn py_doc_escape(s: &str) -> String {
 /// `NAME(data=None, tol=1e-10, **observables)` reads a mapping (dict, pandas DataFrame, NumPy
 /// structured array) by identifier.
 pub fn python(b: &BoundResult, name: &str) -> String {
+    if b.joint_domain.is_some() {
+        return parameterized(b, name, python_impl, "# ");
+    }
+    python_impl(b, name, false)
+}
+fn python_impl(b: &BoundResult, name: &str, validate: bool) -> String {
     let o = obs(b);
     let hdr = header(
         b,
@@ -575,10 +706,24 @@ pub fn python(b: &BoundResult, name: &str) -> String {
         s,
         "\ndef {name}_check(\n{sig}\n    tol=1e-10,\n):\n    \"\"\"True where every testable implication (observable constraint) holds within tol.\n\n    The standard probability constraints (nonnegativity, sums to one) are not checked.\n    \"\"\""
     );
+    if validate {
+        for x in &o {
+            let _ = writeln!(s, "    if np.asarray({x}).dtype.kind not in 'iuf':\n        raise TypeError('coordinate {x} must be numeric')");
+        }
+    }
     conv(&mut s);
     let _ = writeln!(s, "    ok = np.full(shape, True)");
+    if validate {
+        let _ = writeln!(s, "    if not np.isscalar(tol) or not np.isfinite(tol) or tol < 0:\n        raise ValueError('invalid tolerance')");
+        for x in &o {
+            let _ = writeln!(s, "    ok = ok & np.isfinite({x})");
+        }
+    }
     for c in &b.observable_constraints {
         let (e, rel) = constraint_test(c, Num::Plain);
+        if validate {
+            let _ = writeln!(s, "    ok = ok & np.isfinite({e})");
+        }
         match rel {
             Relation::Ge => {
                 let _ = writeln!(s, "    ok = ok & ({e} >= -tol)");
@@ -624,6 +769,12 @@ def {name}(data=None, tol=1e-10, **observables):
 /// object of column arrays. Exports through `module.exports` when available (CommonJS/Node);
 /// otherwise the functions are globals.
 pub fn js(b: &BoundResult, name: &str) -> String {
+    if b.joint_domain.is_some() {
+        return parameterized(b, name, js_impl, "// ");
+    }
+    js_impl(b, name, false)
+}
+fn js_impl(b: &BoundResult, name: &str, validate: bool) -> String {
     let o = obs(b);
     let mut s = header(
         b,
@@ -683,10 +834,16 @@ pub fn js(b: &BoundResult, name: &str) -> String {
         s,
         "/**\n * Testable implications: true if every observable constraint holds within tol.\n * The standard probability constraints (nonnegativity, sums to one) are not checked.\n * @param {{Object<string, number>}} p observables by identifier\n * @param {{number}} [tol=1e-10] tolerance\n * @returns {{boolean}}\n */\nfunction {name}_check(p, tol = 1e-10) {{"
     );
+    if validate {
+        let _ = writeln!(s, "  if (!Number.isFinite(tol) || tol < 0 || p == null || typeof p !== 'object') return false;\n  for (const k of {name}_observables) if (!Number.isFinite(p[k])) return false;");
+    }
     locals(&mut s, &constraint_symbols(&b.observable_constraints));
     let _ = writeln!(s, "  let ok = true;");
     for c in &b.observable_constraints {
         let (e, rel) = constraint_test(c, Num::Plain);
+        if validate {
+            let _ = writeln!(s, "  ok = ok && Number.isFinite({e});");
+        }
         match rel {
             Relation::Ge => {
                 let _ = writeln!(s, "  ok = ok && ({e} >= -tol);");
@@ -750,6 +907,12 @@ if (typeof module !== \"undefined\" && module.exports) {{
 /// `int NAME_check(vector p, real tol)` and `vector NAME(vector p)` (`[lower, upper]'`), where
 /// `p` holds the observables in dictionary order.
 pub fn stan(b: &BoundResult, name: &str) -> String {
+    if b.joint_domain.is_some() {
+        return parameterized(b, name, stan_impl, "// ");
+    }
+    stan_impl(b, name, false)
+}
+fn stan_impl(b: &BoundResult, name: &str, validate: bool) -> String {
     let o = obs(b);
     let k = o.len();
     let mut s = header(
@@ -810,8 +973,23 @@ pub fn stan(b: &BoundResult, name: &str) -> String {
         &format!("{name}_check"),
     );
     let _ = writeln!(s, "    int ok = 1;");
+    if validate && k > 0 {
+        let _ = writeln!(
+            s,
+            "    for (i in 1:{k}) if (is_nan(p[i]) || is_inf(p[i])) return 0;"
+        );
+    }
+    if validate {
+        let _ = writeln!(
+            s,
+            "    if (is_nan(tol) || is_inf(tol) || tol < 0) return 0;"
+        );
+    }
     for c in &b.observable_constraints {
         let (e, rel) = constraint_test(c, Num::Float);
+        if validate {
+            let _ = writeln!(s, "    if (is_nan({e}) || is_inf({e})) return 0;");
+        }
         match rel {
             Relation::Ge => {
                 let _ = writeln!(s, "    if ({e} < -tol) {{\n      ok = 0;\n    }}");
@@ -836,6 +1014,12 @@ pub fn stan(b: &BoundResult, name: &str) -> String {
 /// them with `.`), and `NAME(data; tol)` which broadcasts over the columns of a `NamedTuple`,
 /// a `Dict` (`String` or `Symbol` keys) or any table with `getproperty` columns (DataFrame).
 pub fn julia(b: &BoundResult, name: &str) -> String {
+    if b.joint_domain.is_some() {
+        return parameterized(b, name, julia_impl, "# ");
+    }
+    julia_impl(b, name, false)
+}
+fn julia_impl(b: &BoundResult, name: &str, validate: bool) -> String {
     let o = obs(b);
     let mut s = header(
         b,
@@ -895,8 +1079,17 @@ pub fn julia(b: &BoundResult, name: &str) -> String {
         s,
         "\"\"\"\n    {name}_check({sig}; tol = 1e-10)\n\nTestable implications: `true` if every observable constraint holds within `tol`.\nThe standard probability constraints (nonnegativity, sums to one) are not checked.\n\"\"\"\nfunction {name}_check(\n{arglist}\n    ;\n    tol = 1e-10,\n)\n    ok = true"
     );
+    if validate {
+        let _ = writeln!(s, "    (tol isa Real && isfinite(tol) && tol >= 0) || throw(ArgumentError(\"invalid tolerance\"))");
+        for x in &o {
+            let _ = writeln!(s, "    ({x} isa Real && isfinite({x})) || return false");
+        }
+    }
     for c in &b.observable_constraints {
         let (e, rel) = constraint_test(c, Num::Float);
+        if validate {
+            let _ = writeln!(s, "    ok &= isfinite({e})");
+        }
         match rel {
             Relation::Ge => {
                 let _ = writeln!(s, "    ok &= ({e}) >= -tol");
@@ -971,9 +1164,10 @@ mod tests {
                 i = find(i + 2, b"*/") + 2;
             } else if lang != Lang::Js && lang != Lang::R && rest.starts_with(b"\"\"\"") {
                 i = find(i + 3, b"\"\"\"") + 3;
-            } else if b[i] == b'"' {
+            } else if b[i] == b'"' || b[i] == b'\'' {
+                let quote = b[i];
                 i += 1;
-                while b[i] != b'"' {
+                while b[i] != quote {
                     i += if b[i] == b'\\' { 2 } else { 1 };
                 }
                 i += 1;
@@ -1078,6 +1272,10 @@ mod tests {
                 (Lang::Py, python(b, name)),
                 (Lang::Js, js(b, name)),
                 (Lang::Jl, julia(b, name)),
+                (Lang::R, r_impl(b, name, true)),
+                (Lang::Py, python_impl(b, name, true)),
+                (Lang::Js, js_impl(b, name, true)),
+                (Lang::Jl, julia_impl(b, name, true)),
             ] {
                 for id in identifiers(&src, lang) {
                     if id.starts_with(name) || id.starts_with("p_") || id.contains('.') {

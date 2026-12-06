@@ -113,7 +113,11 @@ pub(crate) fn term_ml(b: &BoundResult, t: &Term, names: &MathNames, p: &str) -> 
                     s.push_str(&number_ml(a));
                     s.push_str("<mo>&#x2062;</mo>");
                 }
-                s.push_str(&observable_ml(&observable(b, sym), names, p));
+                s.push_str(&if b.parameters.contains_key(sym) {
+                    mi(sym)
+                } else {
+                    observable_ml(&observable(b, sym), names, p)
+                });
             }
         }
     }
@@ -210,6 +214,12 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
     body.push_str(&bound_ml(b, "Upper bound", &b.upper, &names, o));
     if let Some(l) = legend_ml(&names, &o.prob) {
         body.push_str(&l);
+    }
+    if b.joint_domain.is_some() {
+        body.push_str("<p>Joint feasibility and parameter ranges:</p>\n");
+        for line in super::joint_lines(b) {
+            let _ = writeln!(body, "<p><code>{}</code></p>", esc(&line));
+        }
     }
     let comment: String = header_lines(b)
         .iter()

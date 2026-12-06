@@ -71,7 +71,7 @@ Q103 (zero denominator) is also reported at parse time. Well-formedness and reso
 | Q111 | shorthand misuse: option not allowed for this shorthand, duplicate option, X = Y, a mediator equal to X or Y |
 | W112 | the same variable appears twice in one event list with different levels (`p{Y = 1; Y = 0}`): the empty event, probability 0; warning |
 | Q120 | the query fails `OnlyR` for the partition and the engine does not relax it (E2/E4; the message names the offending term; proposal §3.3 allows enlarging the right side instead) |
-| Q121 | `prob_constraint` with symbolic `parameters` not yet supported (until card X2); constant probability constraints are solved since card E5 |
+| Q121 | probability constraint unsupported by an engine without X2; X2 supports symbolic parameters |
 
 The 1.x graph-specific checks ("cannot intervene on Z1 because it has children on the left side", Condition 6) are
 subsumed by the automatic side assignment plus the exact `OnlyR` test (proposal §3.3, Tier A1). They are reported as
@@ -387,8 +387,37 @@ constants and declared `parameters`. The constraint is the linear restriction `�
 Σ_j e_j θ_j` on `q`. `OnlyR` is required for every `p{…}`, as for the query. Parameters enter only on the right-hand
 side of the LP. Constant constraints are solved since card E5 (co-bounds: the dual of `opt_effect` generalised to the
 rows `B q ≤ d` and `B q = d`; the observable constraints then describe `{P q : q feasible}`, and contradictory
-constraints are rejected with `B305`). Until card X2 lands, engines reject a `prob_constraint` that uses `parameters`
-with Q121. Example: `p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`.
+constraints are rejected with `B305`). X2 supports declared parameters in these rows. Example:
+`p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta`. Strict probability inequalities are rejected even though `REL` also
+admits them for response-type restrictions. Parameter products and parameter-dependent coefficients of probabilities
+are not linear expressions and are rejected; parameters are not permitted in the objective.
+
+For `B_le q <= d_le(θ)` and `B_eq q = d_eq(θ)`, together with `q >= 0`, `1ᵀq = 1` and `Pq = p`,
+the feasible dual set is independent of `(p, θ)`. Its vertices map to affine functions of both; the lower bound is
+their maximum and the upper bound their minimum. Evaluation requires every declared parameter, including unused ones,
+and checks its closed range and the **joint** feasibility domain in `(p, θ)`, not merely the observable domain.
+The domain includes the restrictions induced by dual rays and lines. An infeasible point has no bounds. A default is
+metadata for callers, not an implicit value supplied by evaluation.
+
+Fixed-parameter validity is a Lean theorem, stated pointwise.
+`CausalOptim.Bound.dual_certificate_le_lowerBound` (`CausalOptim/Bounds.lean:328`) and
+`CausalOptim.Bound.upperBound_le_dual_certificate` (`CausalOptim/Bounds.lean:340`) take arbitrary
+`Bmat` and `d` (for any finite row index `κ`), so for any fixed `θ`, substituting `d(θ)` gives a Lean
+weak-duality certificate for the LP with rows `B q ≥ d(θ)`. The engine's `B_le q ≤ d_le(θ)` rows enter
+after negation, `(-B_le) q ≥ -d_le(θ)`, and an equality row `B_eq q = d_eq(θ)` enters as the pair of
+opposite inequalities, exactly as `CausalOptim/Observation.lean`'s `addEqVec_le_iff` (`addEqRows` /
+`addEqVec`) and its fused certificate forms encode it (the equality multiplier is then free). Provided
+the feasible set at that `(p, θ)` is nonempty, each dual-feasible certificate therefore bounds
+`lowerBound` / `upperBound` at that point — this covers the parameterized rows pointwise, with `θ`
+entering only through `d(θ)`.
+
+What these theorems do not cover — and are not claimed to cover — is the implementation around them:
+that the engine's vertex enumeration is complete (that the enumerated vertices attain the pointwise
+optima), the joint-domain projection in `(p, θ)` (including the restrictions induced by dual rays and
+lines), and the Rust certificate serialization (co-cert rejects parameterized terms, and `solve` emits
+no certificates for parameterized results). Sharpness of the printed symbolic bounds at a point
+additionally rests on the unverified enumeration/completeness step, not on the certificate theorems
+alone. See `corpus/sensitivity/` for 2.0-only examples.
 
 ## 7. Factual events and the left side
 

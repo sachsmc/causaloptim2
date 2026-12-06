@@ -105,6 +105,11 @@ fn main() {
     } else if let Some(p) = &gmp_prefix {
         b.include(Path::new(p).join("include"));
     }
+    // lrslib first: with `mini-gmp` it needs the mini-gmp objects in libcopolycdd, and static
+    // archives are searched in link order.
+    if env::var("CARGO_FEATURE_LRS").is_ok() {
+        build_lrs(&crate_dir, &out, &target, mini, gmp_prefix.as_deref());
+    }
     b.compile("copolycdd");
 
     if !mini {
@@ -119,6 +124,91 @@ fn main() {
             None => println!("cargo:rustc-link-lib=gmp"),
         }
     }
+}
+
+/// Whether lrslib's 128-bit arithmetic (`__int128`) is available on this target.
+fn has_int128(target: &str) -> bool {
+    env::var("CARGO_CFG_TARGET_POINTER_WIDTH").as_deref() == Ok("64")
+        && !target.starts_with("wasm32")
+        && env::var("CARGO_CFG_TARGET_ENV").as_deref() != Ok("msvc")
+}
+
+/// Feature `lrs`: the vendored lrslib 7.3a (`vendor/lrslib`), compiled as lrslib's own hybrid
+/// `lrs` binary is (makefile target `lrs`): one copy per arithmetic with `-DMA`, 64-bit and
+/// 128-bit integers with overflow checks (`-DSAFE -DLRSLONG [-DB128]`) and GMP (`-DGMP`). Each
+/// copy is `csrc/shim_lrs.c`, which `#include`s `lrslib.c`. The GMP copy uses the same GMP
+/// as cddlib (system, `GMP_PREFIX`, or the vendored mini-gmp with `mini-gmp`).
+fn build_lrs(crate_dir: &Path, out: &Path, target: &str, mini: bool, gmp_prefix: Option<&str>) {
+    if target.starts_with("wasm32") {
+        panic!("co-poly: the `lrs` feature is native-only (spec/decisions/wasm.md)");
+    }
+    let lrs = crate_dir.join("vendor/lrslib");
+    let arith = lrs.join("lrsarith-011");
+    let gen = out.join("lrsgen");
+    fs::create_dir_all(&gen).unwrap();
+    let shim = crate_dir.join("csrc/shim_lrs.c");
+    let int128 = has_int128(target);
+    println!(
+        "cargo:rustc-cfg=co_lrs_b128_{}",
+        if int128 { "yes" } else { "no" }
+    );
+    println!("cargo::rustc-check-cfg=cfg(co_lrs_b128_yes)");
+    println!("cargo::rustc-check-cfg=cfg(co_lrs_b128_no)");
+
+    let gmpdef = if mini {
+        "#define GMP\n#define MGMP\n"
+    } else {
+        "#define GMP\n"
+    };
+    let mut units: Vec<(&str, String, PathBuf)> = vec![
+        (
+            "co_lrs_1.c",
+            "#define SAFE\n#define LRSLONG\n".into(),
+            shim.clone(),
+        ),
+        (
+            "co_lrslong_1.c",
+            "#define SAFE\n#define LRSLONG\n".into(),
+            arith.join("lrslong.c"),
+        ),
+        ("co_lrs_gmp.c", gmpdef.into(), shim.clone()),
+        ("co_lrsgmp.c", gmpdef.into(), arith.join("lrsgmp.c")),
+        ("co_lrsdriver.c", String::new(), lrs.join("lrsdriver.c")),
+    ];
+    if int128 {
+        units.push((
+            "co_lrs_2.c",
+            "#define SAFE\n#define B128\n#define LRSLONG\n".into(),
+            shim.clone(),
+        ));
+        units.push((
+            "co_lrslong_2.c",
+            "#define SAFE\n#define B128\n#define LRSLONG\n".into(),
+            arith.join("lrslong.c"),
+        ));
+    }
+    let mut b = cc::Build::new();
+    b.warnings(false).opt_level(3);
+    for (name, defs, src) in units {
+        // SIGNALS / TIMES defined = lrslib's signal handlers and getrusage timing *off* (sic);
+        // LRS_QUIET: no banners; no OpenMP. lrslib relies on glibc's implicit
+        // stdlib/unistd includes.
+        let body = format!(
+            "#include <stdlib.h>\n#include <unistd.h>\n#define MA\n#define SIGNALS\n#define TIMES\n#define LRS_QUIET\n{defs}#include \"{}\"\n",
+            src.display()
+        );
+        fs::write(gen.join(name), body).unwrap();
+        b.file(gen.join(name));
+    }
+    b.include(&lrs).include(&arith);
+    if mini {
+        // lrsgmp.h includes "mini-gmp.h" with MGMP; use co-poly's vendored copy (compiled
+        // once, in the cddlib library).
+        b.include(crate_dir.join("vendor/mini-gmp"));
+    } else if let Some(p) = gmp_prefix {
+        b.include(Path::new(p).join("include"));
+    }
+    b.compile("copolylrs");
 }
 
 /// Port of the `SED_GMP` rule in cddlib's `lib-src/Makefile.gmp.am`, which generates the

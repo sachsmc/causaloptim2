@@ -13,7 +13,7 @@ The assignment uses only the outcome variables. Whether every term then satisfie
 * causaloptim 1.1.0 test-suite and vignette models: 20 graphs, 30 (graph, query) cases: **30 equal**, **0 strict subset**, **0 different**.
 * In every case the automatic right side is the unique ⊆-minimal admissible right side found by brute force over all bipartitions (column "BF").
 * `spec/examples/`: 9 files load; all side assignments pass Conditions 1, 2 and 5.
-* Golden corpus (`corpus/`, card F3): 40 `.cobound` files, all loaded and checked by `tests/corpus.rs` (table at the end).
+* Corpus (`corpus/`): 41 `.cobound` files, all loaded and checked by `tests/corpus.rs` (table at the end). This includes hand-authored sensitivity cases, which are not 1.x reference cases.
 * Property tests (`tests/proptest_sides.rs`): 4000 random DAGs with 1–7 variables, up to 3 random latent sets and 1–3 outcomes, plus an exhaustive check of all 14,693 (DAG, district structure, outcome set) combinations with at most 4 variables: the automatic right side is always the unique ⊆-minimal admissible right side, and every admissible right side contains it. **No counterexample found.** (This is what Lean card L3 relies on.)
 
 ## causaloptim 1.1.0 models
@@ -94,7 +94,7 @@ Excluded:
 | `spec/examples/ods-iv.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {S, X, Y} | {S, X, Y} | override | yes | 64 / 8 | none |
 | `spec/examples/two-ivs.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | automatic | yes | 64 / 16 | none |
 
-## Golden corpus (`corpus/`)
+## Corpus (`corpus/`)
 
 | File | Query | Outcomes | Auto R | R used | Origin | BF | \|q\| / \|p\| | Added |
 |---|---|---|---|---|---|---|---|---|
@@ -138,3 +138,4 @@ Excluded:
 | `corpus/cases/rj_med_nde1.cobound` | `p{Y(M(X = 1), X = 1) = 1} - p{Y(M(X = 1), X = 0) = 1}` | {Y} | {M, Y} | {M, Y} | override | yes | 64 / 8 | none |
 | `corpus/cases/two_ivs.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {X, Y} | {X, Y} | override | yes | 64 / 16 | none |
 | `corpus/cases/unconfounded_xy.cobound` | `p{Y(X = 1) = 1} - p{Y(X = 0) = 1}` | {Y} | {Y} | {Y} | override | yes | 4 / 4 | none |
+| `corpus/sensitivity/iv_defiers.cobound` | `ATE(X -> Y)` | {Y} | {X, Y} | {X, Y} | automatic | yes | 16 / 8 | none |

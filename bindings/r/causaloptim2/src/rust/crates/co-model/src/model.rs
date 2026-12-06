@@ -13,8 +13,8 @@ pub type VarId = usize;
 /// A set of variables.
 pub type VarSet = BTreeSet<VarId>;
 
-/// The newest `.cobound` minor version this reader implements (schema 1.1.x).
-pub const SUPPORTED_MINOR: u64 = 1;
+/// The newest `.cobound` minor version this reader implements (schema 1.2.x).
+pub const SUPPORTED_MINOR: u64 = 2;
 
 /// Reserved words of the query grammar that cannot be names.
 pub const RESERVED_WORDS: [&str; 7] = ["p", "ATE", "CDE", "NDE", "NIE", "PNS", "via"];

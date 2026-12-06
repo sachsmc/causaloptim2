@@ -190,7 +190,11 @@ pub(crate) fn latex_term(
     let piece = |a: &Atom<'_>| match a.sym {
         None => latex_number(a),
         Some(s) => {
-            let o = latex_observable(&observable(b, s), names, prob);
+            let o = if b.parameters.contains_key(s) {
+                latex_var(s)
+            } else {
+                latex_observable(&observable(b, s), names, prob)
+            };
             if a.unit() {
                 o
             } else {
@@ -306,6 +310,12 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
     }
     if let Some(l) = legend(&names, &o.prob) {
         let _ = writeln!(body, "where\n\\[\n{l}.\n\\]");
+    }
+    if b.joint_domain.is_some() {
+        body.push_str("\\paragraph{Joint feasibility and parameter ranges.}\n");
+        for line in super::joint_lines(b) {
+            let _ = writeln!(body, "\\noindent\\texttt{{{}}}\\\\", escape_text(&line));
+        }
     }
     if o.standalone {
         out.push_str(

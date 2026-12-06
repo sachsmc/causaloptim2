@@ -9,7 +9,7 @@
   "properties": {
     "$schema": {"type": "string"},
     "schema_version": {
-      "description": "Semantic version of the bound-result format; schema 1.1.0 adds the bound kind 'average' and optional observable `do` for experimental arms. Results requiring neither feature use 1.0.0. Same compatibility policy as .cobound (spec/README.md §3).",
+      "description": "Semantic version of the bound-result format; 1.1 adds the bound kind 'average' (card V1) and experimental `do`, 1.2 adds parameter coefficients and the joint feasibility domain (card X2). Writers use the oldest applicable version (1.0.0 when none of these features is present). Same compatibility policy as .cobound (spec/README.md §3).",
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
@@ -45,6 +45,19 @@
       "type": "array",
       "items": {"$ref": "#/$defs/observable_constraint"},
       "default": []
+    },
+    "parameters": {
+      "description": "Schema 1.2 parameter names and closed exact ranges.",
+      "type": "object", "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"type": "object", "required": ["lower", "upper"], "additionalProperties": false,
+        "properties": {"lower": {"$ref": "#/$defs/rational"}, "upper": {"$ref": "#/$defs/rational"}}}
+    },
+    "joint_domain": {
+      "description": "Schema 1.2 complete joint feasibility conditions, each affine expression relative to zero.",
+      "type": "array", "items": {"type": "object", "required": ["relation", "constant", "coefficients", "parameter_coefficients"], "additionalProperties": false,
+        "properties": {"relation": {"enum": [">=", "=="]}, "constant": {"$ref": "#/$defs/rational"},
+          "coefficients": {"type": "object", "propertyNames": {"$ref": "#/$defs/symbol"}, "additionalProperties": {"$ref": "#/$defs/nonzero_rational"}},
+          "parameter_coefficients": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/nonzero_rational"}}}}
     },
     "sharpness": {"$ref": "#/$defs/sharpness"},
     "model_used": {
@@ -138,6 +151,7 @@
       "properties": {
         "constant": true,
         "coefficients": true,
+        "parameter_coefficients": {"type": "object", "propertyNames": {"$ref": "#/$defs/name"}, "additionalProperties": {"$ref": "#/$defs/nonzero_rational"}},
         "label": {"type": "string"},
         "active": {"type": "object"}
       },

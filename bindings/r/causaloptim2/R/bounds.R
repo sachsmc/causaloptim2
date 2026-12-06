@@ -8,7 +8,7 @@
 #'   1.0.0), or the model as JSON text (single string).
 #'
 #' @return An object of class `co_bounds`. Its fields mirror the
-#'   bound-result JSON (schema `bound-result.schema.json` v1.0.0):
+#'   bound-result JSON (schema version 1.0 or 1.2 for sensitivity models):
 #'   `query`, `query_expanded`, `constraints`, `lower`, `upper`,
 #'   `observables`, `observable_constraints`, `sharpness`, `provenance`.
 #'   The raw JSON string is also available as the `json` attribute.
@@ -78,7 +78,7 @@ print.co_bounds <- function(x, ...) {
   parts <- character(0)
   cc <- term$constant
   if (!is.null(cc) && !identical(cc, "0")) parts <- c(parts, cc)
-  coefs <- term$coefficients
+  coefs <- c(term$coefficients, term$parameter_coefficients)
   if (!is.null(coefs)) {
     for (nm in names(coefs)) {
       cv <- coefs[[nm]]
@@ -102,14 +102,19 @@ print.co_bounds <- function(x, ...) {
 #' is keyed by identifier-form observable symbols, e.g. `p_X_1_Y_0__Z_1`.
 #'
 #' @param bounds A `co_bounds` object from [solve_cobound()].
-#' @param probs A named numeric vector (or list) of probabilities. Names
-#'   must be observable symbols in identifier form. Decimal inputs are read
-#'   exactly (`0.1` as `1/10`).
+#' @param probs A named vector or list of probabilities, using observable
+#'   identifiers. Numeric values are converted to decimal strings; character
+#'   rational strings such as `"1/3"` preserve exact fractions.
+#' @param parameters For a parameterized result, a named vector or list of
+#'   values for every declared parameter. Omit for an ordinary result. All
+#'   observable and parameter coordinates must be present for joint evaluation.
 #'
 #' @return A list with `lower`, `upper` (exact rational strings "p/q"),
 #'   `lower_term` / `upper_term` (first active term indices), `valid`
 #'   (logical), `violations` (indices of violated observable
-#'   constraints), and `lower_active` / `upper_active`.
+#'   constraints), and `lower_active` / `upper_active`. Term and violation
+#'   indices are zero-based. Parameterized evaluation errors on infeasible
+#'   joint points instead of returning bounds.
 #'
 #' @examples
 #' \dontrun{
@@ -119,7 +124,7 @@ print.co_bounds <- function(x, ...) {
 #' }
 #'
 #' @export
-evaluate_bounds <- function(bounds, probs) {
+evaluate_bounds <- function(bounds, probs, parameters = NULL) {
   if (!inherits(bounds, "co_bounds")) {
     stop("`bounds` must be a co_bounds object from solve_cobound()")
   }
@@ -130,6 +135,30 @@ evaluate_bounds <- function(bounds, probs) {
   }
   # `evaluate_bounds_rs` takes a VECSXP list; a named numeric vector needs
   # as.list() (length-1 reals) to cross the extendr boundary.
-  res_json <- evaluate_bounds_rs(json_text, as.list(probs))
+  res_json <- if (is.null(parameters)) {
+    evaluate_bounds_rs(json_text, as.list(probs))
+  } else {
+    evaluate_parameters_rs(json_text, as.list(probs), as.list(parameters))
+  }
   jsonlite::fromJSON(res_json)
+}
+
+#' Evaluate a grid of parameter points
+#'
+#' Each point is evaluated independently in the complete joint feasibility
+#' domain. The output preserves input order and reports errors per point.
+#' @param bounds A `co_bounds` object from [solve_cobound()].
+#' @param probs Named observable probabilities, as numbers or exact strings.
+#' @param points A list of named parameter vectors or lists, one per point.
+#' @return A list of entries, each with `result` (as in [evaluate_bounds()])
+#'   and `error`; exactly one is NULL. Result arrays are lists, and indices
+#'   are zero-based.
+#' @export
+evaluate_parameter_grid <- function(bounds, probs, points) {
+  if (!inherits(bounds, "co_bounds")) stop("`bounds` must be a co_bounds object from solve_cobound()")
+  if (!is.list(points) || is.data.frame(points)) stop("`points` must be a list of named parameter vectors or lists")
+  json_text <- attr(bounds, "json")
+  if (is.null(json_text)) json_text <- jsonlite::toJSON(bounds, auto_unbox = TRUE)
+  points <- lapply(points, as.list)
+  jsonlite::fromJSON(evaluate_grid_rs(json_text, as.list(probs), points), simplifyVector = FALSE)
 }

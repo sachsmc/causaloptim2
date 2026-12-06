@@ -1,0 +1,9 @@
+{
+  "schema_version": "1.0.0",
+  "variables": [{"name": "Z", "levels": 2}, {"name": "X", "levels": 2}, {"name": "Y", "levels": 2}],
+  "edges": [{"from": "Z", "to": "X"}, {"from": "X", "to": "Y"}],
+  "latent_sets": [{"members": ["X", "Y"]}],
+  "query": "ATE(X -> Y)",
+  "constraints": ["p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta"],
+  "parameters": [{"name": "delta", "lower": "0", "upper": "1"}]
+}

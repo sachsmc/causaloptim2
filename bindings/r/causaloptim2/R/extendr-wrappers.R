@@ -23,5 +23,8 @@ solve_cobound_rs <- function(path_or_json) .Call(wrap__solve_cobound_rs, path_or
 #' @keywords internal
 evaluate_bounds_rs <- function(bounds_json, probs) .Call(wrap__evaluate_bounds_rs, bounds_json, probs)
 
+evaluate_parameters_rs <- function(bounds_json, probs, parameters) .Call(wrap__evaluate_parameters_rs, bounds_json, probs, parameters)
+evaluate_grid_rs <- function(bounds_json, probs, points) .Call(wrap__evaluate_grid_rs, bounds_json, probs, points)
+
 
 # nolint end
