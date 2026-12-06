@@ -98,7 +98,7 @@ fn prob_symbol(prob: &str) -> String {
 }
 
 /// One observable in LaTeX.
-fn latex_observable(o: &Observable, names: &MathNames, prob: &str) -> String {
+pub(crate) fn latex_observable(o: &Observable, names: &MathNames, prob: &str) -> String {
     let items = |m: &BTreeMap<String, u32>| {
         m.iter()
             .map(|(n, l)| format!("{} = {l}", latex_var(n)))

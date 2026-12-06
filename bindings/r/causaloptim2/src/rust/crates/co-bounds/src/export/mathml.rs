@@ -32,7 +32,7 @@ fn prob(p: &str) -> String {
     }
 }
 
-fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
+pub(crate) fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
     let items = |m: &BTreeMap<String, u32>| {
         m.iter()
             .map(|(n, l)| format!("{}<mo>=</mo><mn>{l}</mn>", mi(n)))
@@ -94,7 +94,7 @@ fn number_ml(a: &Atom<'_>) -> String {
     }
 }
 
-fn term_ml(b: &BoundResult, t: &Term, names: &MathNames, p: &str) -> String {
+pub(crate) fn term_ml(b: &BoundResult, t: &Term, names: &MathNames, p: &str) -> String {
     let mut s = String::from("<mrow>");
     for (i, a) in term_atoms(t).iter().enumerate() {
         if i > 0 {

@@ -174,6 +174,12 @@ must_fail(bpr, lambda d: d["lower"].update(kind="support_function"), "unknown bo
 must_fail(bpr, lambda d: d["provenance"].update(model_hash="sha256:" + "0" * 64), "model hash mismatch")
 must_fail(bpr, lambda d: d["sharpness"].update(label="probably"), "unknown sharpness label")
 must_fail(bpr, lambda d: d["observable_constraints"][0].update(relation="<="), "observable constraint relation <=")
+# A valid average cannot be combined with sensitivity fields until joint-domain
+# conditioning and evaluation are implemented. Keep Python and Rust in sync.
+average = json.loads((ex / "balke-pearl-covariate-average.bound.json").read_text(encoding="utf-8"))
+average.update(schema_version="1.2.0", parameters={"delta": {"lower": "0", "upper": "1"}}, joint_domain=[])
+issues = validate.check_bound(average, ex / "no-companion.bound.json")
+check(any("not supported together" in issue for issue in issues), "reject parameterized averages")
 print("validator mutation tests done")
 
 # 5 ------------------------------------------------------------------------

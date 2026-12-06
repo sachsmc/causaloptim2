@@ -186,6 +186,8 @@ const RESERVED: &[&str] = &[
     "NA_character_",
     // Julia: every module defines `include(path)`; `function include(data; tol)` would replace it
     "include",
+    // Used by average exports to detect unavailable conditional cells.
+    "isnan",
 ];
 
 /// Free identifiers (functions, types, globals) that the generated R, Python, JavaScript and
@@ -297,7 +299,7 @@ pub fn check_name(name: &str, format: super::Format) -> Result<(), ExportError> 
 
 /// Number style of a language.
 #[derive(Clone, Copy)]
-enum Num {
+pub(crate) enum Num {
     /// `2`, `1/3` (R, Python, JavaScript: integer literals are doubles or divide exactly).
     Plain,
     /// `2.0`, `1.0/3.0` (Stan, Julia: avoid integer division and big-integer literals).
@@ -316,7 +318,7 @@ fn number(a: &Atom<'_>, style: Num) -> String {
 }
 
 /// An affine expression in code (identifier symbols).
-fn expr(atoms: &[Atom<'_>], style: Num) -> String {
+pub(crate) fn expr(atoms: &[Atom<'_>], style: Num) -> String {
     let piece = |a: &Atom<'_>| match a.sym {
         None => number(a, style),
         Some(s) if a.unit() => s.to_string(),

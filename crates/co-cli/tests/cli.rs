@@ -555,6 +555,174 @@ fn solve_with_certificates_and_verify() {
         .stderr(predicate::str::contains("no certificates"));
 }
 
+fn cov_data(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../co-cov/tests/data/{name}"))
+}
+
+#[test]
+fn covariates_text_json_and_average_export() {
+    let dir = tempfile::tempdir().unwrap();
+    // data: a joint distribution of (S, Z, X, Y) as a CSV with a prob column
+    let csv = dir.path().join("joint.csv");
+    let mut text = String::from("S,Z,X,Y,prob\n");
+    for (i, (s, z, x, y)) in (0..16u32)
+        .map(|c| ((c >> 3) & 1, (c >> 2) & 1, (c >> 1) & 1, c & 1))
+        .enumerate()
+    {
+        text.push_str(&format!("{s},{z},{x},{y},{}/136\n", i + 1));
+    }
+    std::fs::write(&csv, text).unwrap();
+    cli()
+        .args(["covariates", "--covariate", "S", "--samples", "30"])
+        .arg(cov_data("jonzon_e.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .arg("--data")
+        .arg(&csv)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "== ca: covariate-averaged over S ==",
+        ))
+        .stdout(predicate::str::contains("AVERAGE over S {"))
+        .stdout(predicate::str::contains("hint, not a guarantee"))
+        .stdout(predicate::str::contains("== at the data =="))
+        .stdout(predicate::str::contains("ca = co at all"));
+    let ca = dir.path().join("ca.bound.json");
+    let out = cli()
+        .args([
+            "covariates",
+            "--covariate",
+            "S",
+            "--samples",
+            "30",
+            "--format",
+            "json",
+            "--exact",
+        ])
+        .arg(cov_data("jonzon_c.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .arg("--data")
+        .arg(&csv)
+        .arg("--average-out")
+        .arg(&ca)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["co"]["status"], "available");
+    assert_eq!(v["ca"]["lower"]["kind"], "average");
+    assert!(v["audit"]["sharpness"]["gap_draws"].as_u64().unwrap() > 0);
+    assert!(v["audit"]["sharpness"]["counterexample"]["observed"]["rows"].is_array());
+    let at = &v["at_data"];
+    // the exported ca evaluates to the same values with `eval`
+    let doc = std::fs::read_to_string(&ca).unwrap();
+    co_bounds::AnyBoundResult::from_json_any(&doc).unwrap();
+    // The export command accepts the schema 1.1 average result as well as affine results.
+    let exported = cli()
+        .args(["export", "--format", "json"])
+        .arg(&ca)
+        .output()
+        .unwrap();
+    assert!(
+        exported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&exported.stderr)
+    );
+    let roundtrip: Value = serde_json::from_slice(&exported.stdout).unwrap();
+    assert_eq!(roundtrip, serde_json::from_str::<Value>(&doc).unwrap());
+    cli()
+        .args(["export", "--format", "text", "--style", "1x"])
+        .arg(&ca)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--style report"));
+    cli()
+        .args([
+            "export",
+            "--format",
+            "text",
+            "--style",
+            "report",
+            "--uppercase",
+        ])
+        .arg(&ca)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("MAX"));
+    let ev = cli()
+        .args(["eval", "--exact"])
+        .arg(&ca)
+        .arg("--data")
+        .arg(&csv)
+        .output()
+        .unwrap();
+    assert!(
+        ev.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ev.stderr)
+    );
+    let e: Value = serde_json::from_slice(&ev.stdout).unwrap();
+    assert_eq!(e["rows"][0]["lower"], at["ca"][0]);
+    assert_eq!(e["rows"][0]["upper"], at["ca"][1]);
+    assert_eq!(
+        e["rows"][0]["lower_detail"]["strata"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    cli()
+        .args(["eval", "--format", "text"])
+        .arg(&ca)
+        .arg("--data")
+        .arg(&csv)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("stratum 1: weight"));
+}
+
+#[test]
+fn covariates_unavailable_ancillary_and_errors() {
+    // Figure 4: co unavailable in 2.0
+    cli()
+        .args(["covariates", "--covariate", "S", "--samples", "0"])
+        .arg(cov_data("jonzon_fig4.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("co unavailable in 2.0"))
+        .stdout(predicate::str::contains("not auditable"));
+    // role ancillary needs --levels
+    cli()
+        .args(["covariates", "--covariate", "W", "--format", "json"])
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("V501"));
+    cli()
+        .args(["covariates", "--covariate", "W", "--levels", "3"])
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("role ancillary"))
+        .stdout(predicate::str::contains("p[W=2] * MAX {"));
+    // the covariate must not be named like a base variable, and --base needs a placed covariate
+    cli()
+        .args(["covariates", "--covariate", "W", "--levels", "2"])
+        .arg(cov_data("jonzon_base.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .code(3);
+}
+
 fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
     cli()
         .arg("solve")
