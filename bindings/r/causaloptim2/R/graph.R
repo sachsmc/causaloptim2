@@ -122,8 +122,8 @@ NULL
 
 #' Build an igraph from a model
 #'
-#' Latent sets become latent vertices named `U1`, `U2`, …; every observed variable carries
-#' the vertex attributes `levels` (and `nvals`, the causaloptim 1.x name) and `latent`.
+#' Latent sets become latent vertices named `U1`, `U2`, …, skipping names already in use.
+#' Every observed variable carries `levels` (and `nvals`, the causaloptim 1.x name) and `latent`.
 #'
 #' @param m A `co_model`.
 #' @return An `igraph` object.
@@ -138,7 +138,9 @@ to_igraph <- function(m) {
   levels_v <- vapply(doc$variables, function(v) as.integer(v$levels), integer(1))
   n_lat <- length(doc$latent_sets %||% list())
   g <- igraph::make_empty_graph(n = length(names_v) + n_lat, directed = TRUE)
-  lat_names <- if (n_lat) paste0("U", seq_len(n_lat)) else character(0)
+  lat_names <- if (n_lat) {
+    setdiff(paste0("U", seq_len(n_lat + length(names_v))), names_v)[seq_len(n_lat)]
+  } else character(0)
   g <- igraph::set_vertex_attr(g, "name", value = c(names_v, lat_names))
   g <- igraph::set_vertex_attr(g, "levels", value = c(levels_v, rep(NA_integer_, n_lat)))
   g <- igraph::set_vertex_attr(g, "nvals", value = c(levels_v, rep(NA_integer_, n_lat)))

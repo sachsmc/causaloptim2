@@ -10,8 +10,10 @@ check_query(m)
 \item{m}{A \code{co_model}.}
 }
 \value{
-A data frame with one row per probability: \code{path}, \code{term}, \code{text}, \code{expanded},
-\code{holds} (the \code{OnlyR} decision) and \code{syntactic} (the paper's syntactic Conditions 5–6).
+A data frame with one row per probability in the query and probability constraints:
+\code{path}, \code{term}, \code{text}, \code{expanded}, \code{holds} (the \code{OnlyR} decision, or \code{NA} if it could
+not be decided) and \code{syntactic} (the paper's syntactic Conditions 5–6).
+Details including Q120 failures are in the \code{diagnostics} attribute.
 }
 \description{
 Admissibility (\code{OnlyR}) of the query of a model

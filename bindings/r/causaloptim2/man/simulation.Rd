@@ -5,7 +5,7 @@
 \title{Simulation helpers}
 \description{
 Ports of the causaloptim 1.x sampling functions (\code{R/utils.R}, \code{R/causal-model.R}): draw
-response-type distributions from the model's polytope, map them to observables with \verb{p = P q},
+response-type distributions from the model's allowed response types, map them to observables with \verb{p = P q},
 and study how well the bounds cover the true query value.
 }
 \keyword{internal}

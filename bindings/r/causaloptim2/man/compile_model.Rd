@@ -19,9 +19,9 @@ solved by default).}
 A \code{co_problem}.
 }
 \description{
-Compilation is the cheap first stage: response types, the \code{P} matrix, the objective \code{alpha}, the
-dual H-representation and the Conditions are all computed, but no vertex is enumerated. Use
-it for methodologists' intermediates (\code{spec/api.md} §6) and for live diagnostics.
+Constructs response types, the \code{P} matrix, the objective \code{alpha}, and the LP, without
+enumerating vertices. For graph diagnostics and size estimates use \code{\link[=check_model]{check_model()}} and
+\code{\link[=model_size]{model_size()}}.
 }
 \seealso{
 \code{\link[=response_types]{response_types()}}, \code{\link[=p_matrix]{p_matrix()}}, \code{\link[=objective]{objective()}}, \code{\link[=lp]{lp()}}, \code{\link[=solve]{solve()}}

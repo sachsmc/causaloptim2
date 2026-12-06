@@ -14,8 +14,10 @@
 #'   `Freq`, or `prob` column; or a named vector of cell counts using observable names.
 #'   Named cells must refer to the same set of variables. Conditional observables are
 #'   normalised within their conditioning stratum, exactly.
-#' * `data`: individual-level data, one row per unit, one column per observed variable; factor
-#'   levels are read as `0..k-1` (in the order of the model's labels when the bound knows them).
+#' * `data`: individual-level data, one row per unit, one column per observed variable. Use
+#'   zero-based integer indices or the model's declared labels. Character and factor values are
+#'   matched by label, never by factor order. Without a declared label mapping, strings such
+#'   as `"0"` and `"1"` are interpreted as indices, and nonnumeric labels are rejected.
 #'
 #' @param b A `co_bounds`.
 #' @param probs,counts,data The data (see Details).
@@ -38,6 +40,10 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     stop("give exactly one of `probs`, `counts` and `data`", call. = FALSE)
   }
   req <- .co_data_json(b, probs = probs, counts = counts, data = data)
+  .co_evaluate_request(b, req, exact)
+}
+
+.co_evaluate_request <- function(b, req, exact) {
   res <- .co_call("evaluate", bounds = b$json, data = req, exact = isTRUE(exact))
   rows <- res$rows %||% list()
   if (!length(rows)) {
@@ -125,67 +131,61 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     stop("`counts` and `data` must be a data frame, table or array", call. = FALSE)
   }
   nms <- names(x)
+  if (anyDuplicated(nms)) stop("data column names must be unique", call. = FALSE)
   wcol <- NULL
   if (!is.null(weight)) {
     wcol <- match(weight, nms)
     if (is.na(wcol)) wcol <- NULL
   }
   var_cols <- setdiff(seq_along(nms), wcol)
+  if (!is.null(b)) var_cols <- var_cols[nms[var_cols] %in% .co_observed_vars(b)]
   vars <- nms[var_cols]
+  encoding <- .co_variable_encoding(b)
+  indices <- lapply(var_cols, function(j) .co_encode_levels(x[[j]], nms[j], encoding[[nms[j]]]))
   rows <- lapply(seq_len(nrow(x)), function(i) {
-    levels <- lapply(var_cols, function(j) {
-      v <- x[[j]][i]
-      if (is.factor(v)) {
-        lab <- if (!is.null(b)) .co_labels_for(b, nms[j]) else NULL
-        label <- as.character(v)
-        if (!is.null(lab)) {
-          v <- match(label, unlist(lab)) - 1L
-          if (is.na(v)) stop(sprintf("unknown level %s for %s", sQuote(label), sQuote(nms[j])), call. = FALSE)
-        } else if (all(grepl("^[0-9]+$", levels(x[[j]])))) {
-          v <- as.integer(label)
-        } else {
-          v <- as.integer(v) - 1L
-        }
-      } else if (is.character(v) && !is.na(v)) {
-        lab <- if (!is.null(b)) .co_labels_for(b, nms[j]) else NULL
-        if (!is.null(lab)) {
-          v <- match(v, unlist(lab)) - 1L
-        } else if (grepl("^[0-9]+$", v)) {
-          v <- as.integer(v)
-        }
-      }
-      if (length(v) != 1L || is.na(v) || !is.numeric(v) || !is.finite(v) || v < 0 || v != floor(v)) {
-        stop(sprintf("invalid level for %s", sQuote(nms[j])), call. = FALSE)
-      }
-      as.integer(v)
-    })
+    levels <- lapply(indices, `[[`, i)
     if (!is.null(wcol)) c(levels, list(x[[wcol]][i])) else levels
   })
   list(variables = I(vars), rows = rows)
 }
 
-#' Names of the model's variables
-#' @keywords internal
-.co_model_vars <- function(b) {
-  m <- b$model
-  if (is.null(m)) {
-    return(character(0))
-  }
-  vapply(m$document$variables, function(v) as.character(v$name), character(1))
+.co_observed_vars <- function(b) {
+  unique(as.character(unlist(lapply(b$result$observables, function(o) c(names(o$event), names(o$given))))))
 }
 
-#' @keywords internal
-.co_labels_for <- function(b, variable) {
-  m <- b$model
-  if (is.null(m)) {
-    return(NULL)
-  }
-  for (v in m$document$variables) {
-    if (identical(v$name, variable)) {
-      return(v$labels %||% NULL)
+.co_variable_encoding <- function(b) {
+  vars <- b$model$document$variables
+  if (is.null(vars)) return(b$result$extensions[["x-causaloptim2-r-encoding"]]$variables)
+  stats::setNames(lapply(vars, function(v) {
+    out <- list(levels = v$levels)
+    if (!is.null(v$labels)) out$labels <- as.list(v$labels)
+    out
+  }), vapply(vars, `[[`, character(1), "name"))
+}
+
+.co_encode_levels <- function(v, variable, encoding) {
+  lab <- unlist(encoding$labels, use.names = FALSE)
+  if (is.factor(v)) v <- as.character(v)
+  if (is.character(v)) {
+    if (length(lab)) {
+      if (anyDuplicated(lab)) {
+        stop(sprintf("ambiguous level labels for %s; use zero-based level indices", sQuote(variable)), call. = FALSE)
+      }
+      v <- match(v, lab) - 1L
+    } else {
+      if (any(!is.na(v) & !grepl("^[0-9]+$", v))) {
+        stop(sprintf("no declared level labels for %s; use zero-based level indices", sQuote(variable)), call. = FALSE)
+      }
+      v <- as.numeric(v)
     }
   }
-  NULL
+  if (!is.numeric(v) || any(!is.finite(v) | v < 0 | v != floor(v) | v > .Machine$integer.max)) {
+    stop(sprintf("invalid or unknown level for %s", sQuote(variable)), call. = FALSE)
+  }
+  if (length(encoding$levels) && any(v >= encoding$levels)) {
+    stop(sprintf("level out of range for %s (expected 0 to %d)", sQuote(variable), encoding$levels - 1L), call. = FALSE)
+  }
+  as.integer(v)
 }
 
 #' The observable probability vector a bound uses

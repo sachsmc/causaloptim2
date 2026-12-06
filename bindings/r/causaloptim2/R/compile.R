@@ -1,8 +1,8 @@
 #' Compile a model into the LP problem
 #'
-#' Compilation is the cheap first stage: response types, the `P` matrix, the objective `alpha`, the
-#' dual H-representation and the Conditions are all computed, but no vertex is enumerated. Use
-#' it for methodologists' intermediates (`spec/api.md` §6) and for live diagnostics.
+#' Constructs response types, the `P` matrix, the objective `alpha`, and the LP, without
+#' enumerating vertices. For graph diagnostics and size estimates use [check_model()] and
+#' [model_size()].
 #'
 #' @param m A `co_model`.
 #' @param hyperarc Use the hyperarc encoding (`|H| <= |R|` LP variables). Not available in this
@@ -52,24 +52,26 @@ print.co_problem <- function(x, ...) {
 #' Check a model
 #'
 #' Runs the graph and Condition checks (Conditions 1–4 for the chosen partition, `OnlyR` for
-#' each probability, latent sets that span the sides) without enumerating vertices. The
-#' diagnostics are returned as a data frame and errors are **not** raised, so this is usable for
-#' live validation while editing.
+#' each probability, latent sets that span the sides) even on graphs with no query. This does
+#' not solve the LP. It uses structural checks first and asks the compiler for exact query
+#' checks only when needed. Model and query diagnostics are returned, not thrown.
 #'
 #' @param m A `co_model`.
-#' @param merge_columns Merge identical columns before checking (rarely matters).
+#' @param merge_columns Retained for compatibility; does not affect diagnostics.
 #' @return A list with `ok`, `diagnostics` (data frame), `sides`, `size` and `only_r`.
 #' @export
 check_model <- function(m, merge_columns = TRUE) {
   .co_check_model(m)
-  req <- .co_call_raw("check", list(model = m$json, options = list(merge_columns = isTRUE(merge_columns))))
-  df <- .co_diagnostics_df(req$result$diagnostics)
+  result <- tryCatch(.co_call("check", model = m$json, exact = TRUE), co_error = function(e) {
+    list(diagnostics = e$diagnostics)
+  })
+  df <- .co_diagnostics_df(result$diagnostics)
   list(
     ok = !any(df$severity == "error"),
     diagnostics = df,
-    sides = list(left = as.character(unlist(req$result$sides$left)), right = as.character(unlist(req$result$sides$right))),
-    size = req$result$size,
-    only_r = req$result$only_r
+    sides = list(left = as.character(unlist(result$sides$left)), right = as.character(unlist(result$sides$right))),
+    size = result$size,
+    only_r = result$only_r
   )
 }
 
@@ -86,17 +88,16 @@ check_model <- function(m, merge_columns = TRUE) {
 #' Side partition of a model
 #'
 #' @param m A `co_model`.
-#' @param alternatives Also list the admissible alternative partitions (smallest first, at most
-#'   64), each with its estimated size.
+#' @param alternatives Check up to 64 candidate partitions and list the admissible ones,
+#'   ordered by estimated response-type count. See the `diagnostics` attribute if a
+#'   candidate cannot be checked within the construction limits.
 #' @return A list with `left`, `right` and `origin`; with `alternatives = TRUE`, also
-#'   `alternatives`, a data frame of partitions and their estimated `n_response_types`.
+#'   `alternatives`, a data frame of partitions and their estimated `n_response_types`,
+#'   `log10_response_types` and `n_observables`.
 #' @export
 sides <- function(m, alternatives = FALSE) {
   .co_check_model(m)
-  c <- .co_call("compile",
-    model = m$json,
-    options = list(merge_columns = TRUE, alternatives = isTRUE(alternatives))
-  )
+  c <- .co_call("check", model = m$json, exact = TRUE, alternatives = isTRUE(alternatives))
   out <- list(
     left = as.character(unlist(c$sides$left)),
     right = as.character(unlist(c$sides$right)),
@@ -108,9 +109,13 @@ sides <- function(m, alternatives = FALSE) {
       left = vapply(alts, function(a) paste(unlist(a$left), collapse = ","), character(1)),
       right = vapply(alts, function(a) paste(unlist(a$right), collapse = ","), character(1)),
       n_right = vapply(alts, function(a) length(unlist(a$right)), integer(1)),
+      n_response_types = vapply(alts, function(a) as.numeric(a$size$n_response_types %||% NA_real_), numeric(1)),
+      log10_response_types = vapply(alts, function(a) as.numeric(a$size$log10_response_types %||% Inf), numeric(1)),
+      n_observables = vapply(alts, function(a) as.numeric(a$size$n_observables %||% NA_real_), numeric(1)),
       stringsAsFactors = FALSE
     )
   }
+  attr(out, "diagnostics") <- .co_diagnostics_df(c$diagnostics)
   out
 }
 
@@ -131,7 +136,8 @@ model_used <- function(m) {
 
 #' Estimated problem size
 #'
-#' `|q|` (right-side response types) and `|p|` (observable probabilities) before compiling.
+#' `|q|` (right-side response types) and `|p|` (observable probabilities) for the initial
+#' partition, before enumeration, pruning, merging or query-driven side enlargement.
 #'
 #' @param m A `co_model`.
 #' @return A list with `n_response_types`, `log10_response_types`, `n_observables`,
@@ -139,25 +145,25 @@ model_used <- function(m) {
 #' @export
 model_size <- function(m) {
   .co_check_model(m)
-  c <- .co_call("compile", model = m$json, options = list(merge_columns = TRUE))
-  c$size
+  .co_call("check", model = m$json)$size
 }
 
 # ------------------------------------------------------------------ intermediates
 
 #' Response types of a compiled problem
 #'
-#' One row per (merged) right-side response type: its code name, the familiar label where one
-#' exists (`X:complier Y:never-taker`), its 1.x `q` name, the merged column it belongs to, and
-#' one column per right-side variable giving the index of its response function. The response
+#' By default there is one row per LP column, with the same name and order as in `P`.
+#' Each row lists its full response types in `members`. A label, 1.x `q` name or response
+#' function index is given only when it is shared by all members of that column. The response
 #' function tables themselves (one per variable) are attached as the `functions` attribute.
 #'
 #' @param problem A `co_problem` from [compile_model()].
-#' @return A data frame with one row per response type. The `functions` attribute is a list with
+#' @param full Show one row per unmerged response type instead (with its destination LP column).
+#' @return A data frame. The `functions` attribute is a list with
 #'   one entry per right-side variable: its name, its parents and the table of its response
 #'   functions.
 #' @export
-response_types <- function(problem) {
+response_types <- function(problem, full = FALSE) {
   .co_check_problem(problem)
   rt <- problem$compile$response_types
   types <- rt$types %||% list()
@@ -166,11 +172,24 @@ response_types <- function(problem) {
     name = vapply(types, function(t) as.character(t$name), character(1)),
     label = vapply(types, function(t) as.character(t$name), character(1)),
     name_1x = vapply(types, function(t) as.character(t$name_1x %||% NA_character_), character(1)),
-    merged_column = vapply(types, function(t) as.integer(t$merged_column) + 1L, integer(1)),
+    merged_column = vapply(seq_along(types), function(i) {
+      as.integer(types[[i]]$merged_column %||% (i - 1L)) + 1L
+    }, integer(1)),
     stringsAsFactors = FALSE
   )
+  vars <- make.unique(c(names(out), "members", vars))[-seq_len(ncol(out) + 1L)]
   for (i in seq_along(vars)) {
-    out[[vars[i]]] <- vapply(types, function(t) as.integer(unlist(t$functions)[i]) + 1L, integer(1))
+    out[[vars[i]]] <- vapply(types, function(t) as.integer(t$functions[[i]]) + 1L, integer(1))
+  }
+  if (!isTRUE(full)) {
+    cols <- as.character(unlist(problem$compile$column_names))
+    groups <- split(seq_len(nrow(out)), factor(out$merged_column, levels = seq_along(cols)))
+    members <- unname(lapply(groups, function(idx) out[idx, , drop = FALSE]))
+    shared <- function(col) if (length(unique(col)) == 1L) col[[1L]] else col[NA_integer_]
+    out <- lapply(out, function(col) unname(vapply(groups, function(idx) shared(col[idx]), col[NA_integer_])))
+    out <- data.frame(out, check.names = FALSE, stringsAsFactors = FALSE)
+    out$name <- cols
+    out$members <- I(members)
   }
   attr(out, "functions") <- rt$variables
   out
@@ -180,7 +199,8 @@ response_types <- function(problem) {
 #'
 #' `p = P q` (Prop. 2 of Sachs et al. 2023). `type = "P"` is the 0/1 matrix over the merged
 #' columns; `"Pstar"` is `LambdaP` with the conditioning-side marginals as entries (symbolic); and
-#' `"Lambda"` is the diagonal `Lambda`.
+#' `"Lambda"` is the diagonal `Lambda`. Unconditioned rows, including experimental-arm rows,
+#' have weight `1`.
 #'
 #' @param problem A `co_problem`.
 #' @param type `"P"`, `"Pstar"` or `"Lambda"`.
@@ -214,20 +234,16 @@ p_matrix <- function(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE) {
   lam <- c$Lambda
   blocks <- lam$row_block
   marg <- as.character(unlist(lam$left_marginals))
+  weights <- vapply(blocks, function(b) if (is.null(b)) "1" else marg[b + 1L], character(1))
   if (type == "Lambda") {
     out <- matrix("0", nr, nr, dimnames = list(rows, rows))
-    for (i in seq_len(nr)) {
-      b <- blocks[[i]]
-      if (!is.null(b)) out[i, i] <- marg[b + 1L]
-    }
+    diag(out) <- weights
     return(out)
   }
   out <- matrix("0", nr, nc, dimnames = list(rows, cols))
   for (j in seq_len(nc)) {
-    for (i in which(m[, j] != 0)) {
-      b <- blocks[[i]]
-      out[i, j] <- if (is.null(b)) "1" else marg[b + 1L]
-    }
+    i <- which(m[, j] != 0)
+    out[i, j] <- weights[i]
   }
   out
 }
@@ -456,34 +472,39 @@ canonical_query <- function(text) {
 #' @export
 expand_query <- function(m) {
   .co_check_model(m)
-  c <- .co_call("compile", model = m$json, options = list(merge_columns = TRUE))
-  c$query_expanded
+  .co_call("query_paths", model = m$json)$expanded
 }
 
 #' Admissibility (`OnlyR`) of the query of a model
 #'
 #' @param m A `co_model`.
-#' @return A data frame with one row per probability: `path`, `term`, `text`, `expanded`,
-#'   `holds` (the `OnlyR` decision) and `syntactic` (the paper's syntactic Conditions 5–6).
+#' @return A data frame with one row per probability in the query and probability constraints:
+#'   `path`, `term`, `text`, `expanded`, `holds` (the `OnlyR` decision, or `NA` if it could
+#'   not be decided) and `syntactic` (the paper's syntactic Conditions 5–6).
+#'   Details including Q120 failures are in the `diagnostics` attribute.
 #' @export
 check_query <- function(m) {
   .co_check_model(m)
-  c <- .co_call("compile", model = m$json, options = list(merge_columns = TRUE))
-  rows <- lapply(c$only_r, function(p) {
+  c <- check_model(m)
+  terms <- Filter(function(t) !startsWith(t$path, "/observation/"), c$only_r)
+  rows <- lapply(terms, function(p) {
     data.frame(
       path = as.character(p$path), term = as.integer(p$term) + 1L,
       text = as.character(p$text), expanded = as.character(p$expanded),
-      holds = isTRUE(p$holds), syntactic = isTRUE(p$syntactic),
+      holds = p$holds %||% NA, syntactic = isTRUE(p$syntactic),
       stringsAsFactors = FALSE
     )
   })
-  if (!length(rows)) {
-    return(data.frame(
+  out <- if (!length(rows)) {
+    data.frame(
       path = character(), term = integer(), text = character(), expanded = character(),
       holds = logical(), syntactic = logical()
-    ))
+    )
+  } else {
+    do.call(rbind, rows)
   }
-  do.call(rbind, rows)
+  attr(out, "diagnostics") <- c$diagnostics
+  out
 }
 
 #' Intervention paths of the query
@@ -499,90 +520,14 @@ check_query <- function(m) {
 #' @export
 intervention_paths <- function(m) {
   .co_check_model(m)
-  q <- parse_query(m$document$query %||% "", m)
-  if (is.null(q$ast)) {
-    .co_abort(q$diagnostics)
-  }
-  ed <- edges(m)
-  parents <- split(ed$from, ed$to)
-  args_of <- function(term) {
-    out <- list()
-    for (a in term$args %||% list()) {
-      if (identical(a$type, "set")) {
-        out[[as.character(a$var$name)]] <- list(kind = "set", level = as.integer(a$level$value))
-      } else if (identical(a$type, "nested")) {
-        out[[as.character(a$var$name)]] <- list(kind = "nested", term = a)
-      }
-    }
-    out
-  }
-  # All simple directed paths (ancestor, ..., outcome), top-down.
-  all_paths <- function(outcome) {
-    acc <- list()
-    rec <- function(node, prefix) {
-      pa <- parents[[node]] %||% character(0)
-      if (!length(pa)) {
-        acc[[length(acc) + 1L]] <<- c(node, prefix)
-        return(invisible(NULL))
-      }
-      for (p in pa) rec(p, c(node, prefix))
-      invisible(NULL)
-    }
-    rec(outcome, character(0))
-    acc
-  }
-  entries_for <- function(term) {
-    outcome <- as.character(term$var$name)
-    acc <- list()
-    for (p in all_paths(outcome)) {
-      # p = u_m, ..., u_0 (from the candidate forced variable to the outcome)
-      m_len <- length(p)
-      if (m_len < 2L) next
-      ctx <- args_of(term)
-      cut <- FALSE
-      for (j in seq_len(m_len - 1L)) {
-        u <- p[m_len - j + 1L] # u_1 .. u_{m-1} walking up from the outcome
-        a <- ctx[[u]]
-        if (!is.null(a) && identical(a$kind, "set")) {
-          cut <- TRUE
-          break
-        }
-        if (!is.null(a) && identical(a$kind, "nested")) ctx <- args_of(a$term)
-      }
-      if (cut) next
-      l <- p[1]
-      a <- ctx[[l]]
-      if (is.null(a) || !identical(a$kind, "set")) next
-      acc[[length(acc) + 1L]] <- list(
-        variable = l, path = paste(p, collapse = " -> "), level = a$level
-      )
-    }
-    acc
-  }
-  acc <- list()
-  ti <- 0L
-  for (t in q$ast$expr$terms %||% list()) {
-    f <- t$body$factor
-    if (is.null(f) || !identical(f$type, "prob")) next
-    ti <- ti + 1L
-    for (ei in seq_along(f$events)) {
-      ev <- f$events[[ei]]
-      if (!identical(ev$type, "counterfactual")) next
-      for (e in entries_for(ev$term)) {
-        acc[[length(acc) + 1L]] <- data.frame(
-          term = ti, event = ei, variable = e$variable, path = e$path,
-          level = e$level, stringsAsFactors = FALSE
-        )
-      }
-    }
-  }
-  if (!length(acc)) {
-    return(data.frame(
-      term = integer(), event = integer(), variable = character(), path = character(),
-      level = integer()
-    ))
-  }
-  do.call(rbind, acc)
+  rows <- .co_call("query_paths", model = m$json, paths = TRUE)$paths
+  data.frame(
+    term = vapply(rows, `[[`, integer(1), "term"),
+    event = vapply(rows, `[[`, integer(1), "event"),
+    variable = vapply(rows, `[[`, character(1), "variable"),
+    path = vapply(rows, `[[`, character(1), "path"),
+    level = vapply(rows, `[[`, integer(1), "level")
+  )
 }
 
 #' Query shorthands

@@ -21,6 +21,9 @@ A data frame with \code{n} rows and one column per observable (identifier form).
 Draws a response-type distribution \code{q} from \code{sampler} (uniform on the simplex by default) and
 returns the implied distribution of the observables, \verb{p = P q}, exactly as the engine computes
 it (over the unmerged response types, so this is the 1.x sampling scheme).
+Response-type restrictions (including monotone edges) filter those types. Sampling with
+additional linear probability constraints is not supported: these restrict mixtures of types,
+and a draw from the simplex need not satisfy them. All three simulation helpers reject such models.
 }
 \examples{
 m <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")

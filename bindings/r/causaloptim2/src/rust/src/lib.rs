@@ -46,6 +46,9 @@ use co_model::Model;
 use extendr_api::prelude::*;
 use serde_json::{json, Value};
 
+mod inspection;
+type Reply = Result<(Value, Vec<Value>), Vec<Value>>;
+
 /// Diagnostic code of a certificate failure (`spec/api.md` §0).
 const CERT_FAILED: &str = "C401";
 
@@ -299,7 +302,7 @@ fn op_compile(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         .map_err(|e| vec![err_value("M001", e.to_string())])?;
     let size = model.size_estimate(&c.sides.right);
     let problem = c.problem();
-    let mut result = json!({
+    let result = json!({
         "model_hash": hash,
         "sides": {"left": c.sides.left_names(&model), "right": c.sides.right_names(&model)},
         "side_origin": c.sides.origin,
@@ -335,47 +338,8 @@ fn op_compile(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         "structural_zeros": c.structural_zeros.iter().map(|o| o.symbol.clone()).collect::<Vec<_>>(),
         "variables": model.variables().iter().map(|v| json!({"name": v.name, "levels": v.levels, "labels": v.labels})).collect::<Vec<_>>(),
     });
-    if req["options"]["alternatives"].as_bool().unwrap_or(false) {
-        let outcomes = model.role_outcomes();
-        let alts: Vec<Value> = model
-            .alternative_right_sides(&outcomes, 64)
-            .iter()
-            .map(|r| {
-                json!({
-                    "left": model.names(&{
-                        let mut l = co_model::VarSet::new();
-                        for v in 0..model.n_vars() {
-                            if !r.contains(&v) { l.insert(v); }
-                        }
-                        l
-                    }),
-                    "right": model.names(r),
-                })
-            })
-            .collect();
-        result["alternatives"] = json!(alts);
-    }
     let diagnostics = diag_values(c.diagnostics);
     Ok((result, diagnostics))
-}
-
-fn op_check(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
-    let model = parse_model(&req["model"])?;
-    let opts = compile_opts(&req["options"]);
-    let c = compile(&model, &opts).map_err(|e| diag_values(e.diagnostics))?;
-    let size = model.size_estimate(&c.sides.right);
-    let hash = co_bounds::model_hash(model.document())
-        .map_err(|e| vec![err_value("M001", e.to_string())])?;
-    let result = json!({
-        "model_hash": hash,
-        "sides": {"left": c.sides.left_names(&model), "right": c.sides.right_names(&model)},
-        "side_origin": c.sides.origin,
-        "model_used": c.model_used,
-        "size": size,
-        "only_r": c.only_r,
-        "diagnostics": diag_values(c.diagnostics.clone()),
-    });
-    Ok((result, diag_values(c.diagnostics)))
 }
 
 fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
@@ -1128,7 +1092,8 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     match op {
         "model" => op_model(req),
         "compile" => op_compile(req),
-        "check" => op_check(req),
+        "check" => inspection::check(req),
+        "query_paths" => inspection::query_paths(req),
         "solve" => op_solve(req),
         "solve_at" => op_solve_at(req),
         "evaluate" => op_evaluate(req),

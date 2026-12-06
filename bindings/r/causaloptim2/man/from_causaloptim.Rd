@@ -52,6 +52,9 @@ partition.
 \item \code{edge.monotone} becomes the model's monotone edges.
 \item Variable names that violate the 2.0 name rule are renamed and reported in \code{renames}; the
 query and the constraints are rewritten accordingly.
+\item Legacy variable-valued constraint arguments expand over binary levels on each side
+independently, rather than pairing the levels as a new 2.0 constraint would. They use
+flat potential outcomes and single-letter bound variable names, as in the 1.x parser.
 \item The query is rewritten so that 2.0's Rule P reproduces 1.1.0's completion. A query whose
 1.x meaning depends on the left side (the D4 case of \code{spec/query-language.md} §5.7, where
 1.1.0 silently accepts a query it should reject) is \strong{not} converted: an error is raised

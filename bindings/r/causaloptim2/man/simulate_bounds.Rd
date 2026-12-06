@@ -21,5 +21,5 @@ A data frame with \code{n_sim} rows: \code{truth}, \code{lower}, \code{upper}, \
 \description{
 For each replicate: a random response-type distribution \code{q}, the true query value \verb{alpha'q + c0},
 and the bounds at \verb{p = P q}. Reports the width of the interval and whether it covers the
-truth.
+truth. Like \code{\link[=sample_distribution]{sample_distribution()}}, it does not support linear probability constraints.
 }

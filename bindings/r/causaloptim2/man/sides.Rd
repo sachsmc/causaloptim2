@@ -9,12 +9,14 @@ sides(m, alternatives = FALSE)
 \arguments{
 \item{m}{A \code{co_model}.}
 
-\item{alternatives}{Also list the admissible alternative partitions (smallest first, at most
-64), each with its estimated size.}
+\item{alternatives}{Check up to 64 candidate partitions and list the admissible ones,
+ordered by estimated response-type count. See the \code{diagnostics} attribute if a
+candidate cannot be checked within the construction limits.}
 }
 \value{
 A list with \code{left}, \code{right} and \code{origin}; with \code{alternatives = TRUE}, also
-\code{alternatives}, a data frame of partitions and their estimated \code{n_response_types}.
+\code{alternatives}, a data frame of partitions and their estimated \code{n_response_types},
+\code{log10_response_types} and \code{n_observables}.
 }
 \description{
 Side partition of a model

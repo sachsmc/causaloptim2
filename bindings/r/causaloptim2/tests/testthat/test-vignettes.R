@@ -160,3 +160,35 @@ test_that("the 1.x text export is readable by causaloptim 1.x interpret_bounds()
   v1x <- do.call(f1x, as.list(num_p(p)))
   within_1e12(endpoints(v1x), endpoints(evaluate(b, probs = p)))
 })
+
+test_that("legacy variable-valued restrictions are binary and crossed, not paired", {
+  skip_if_not_installed("causaloptim", minimum_version = "1.1.0")
+  g <- causaloptim::initialize_graph(igraph::graph_from_literal(X -+ Y, M -+ Y, Ur -+ X:M:Y))
+  effect <- "p{Y(X = 1, M = 1) = 1} - p{Y(X = 0, M = 0) = 1}"
+  restriction <- "Y(X = 1, M = M) >= Y(X = 0, M = M)"
+  parsed <- causaloptim::parse_constraints(restriction, c("X", "M", "Y"))
+  expect_equal(nrow(parsed), 4L)
+  # In installed 1.1.0, analyze_graph can lose the list of variable names needed by
+  # its expander. Send the exact restrictions produced by the exported parser.
+  side <- function(y, args) paste0(y, "(", gsub("; ", ", ", args, fixed = TRUE), ")")
+  explicit <- with(parsed, paste(side(leftout, leftcond), operator, side(rightout, rightcond)))
+  old <- causaloptim::analyze_graph(g, explicit, effect)
+  oracle <- causaloptim::interpret_bounds(causaloptim::optimize_effect_2(old)$bounds, old$parameters)
+  p <- stats::setNames(rep(1 / 8, 8), old$parameters)
+  expected <- endpoints(do.call(oracle, as.list(p)))
+  expect_equal(expected, c(0, 3 / 4))
+
+  m <- from_causaloptim(g, effect, restriction)
+  expect_setequal(constraints(m), c(
+    "Y(X = 1, M = 0) >= Y(X = 0, M = 0)", "Y(X = 1, M = 1) >= Y(X = 0, M = 0)",
+    "Y(X = 1, M = 0) >= Y(X = 0, M = 1)", "Y(X = 1, M = 1) >= Y(X = 0, M = 1)"
+  ))
+  for (input in list(m, from_causaloptim(old))) {
+    b <- solve(input)
+    within_1e12(endpoints(evaluate(b, probs = p)), expected)
+    within_1e12(endpoints(evaluate(from_json(to_json(b)), probs = p)), expected)
+  }
+  paired <- solve(set_constraints(m, restriction))
+  p2 <- stats::setNames(rep(1 / 8, 8), observables(paired))
+  expect_equal(endpoints(evaluate(paired, probs = p2)), c(-1 / 2, 3 / 4))
+})

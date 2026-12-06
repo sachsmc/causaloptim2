@@ -4,19 +4,21 @@
 \alias{response_types}
 \title{Response types of a compiled problem}
 \usage{
-response_types(problem)
+response_types(problem, full = FALSE)
 }
 \arguments{
 \item{problem}{A \code{co_problem} from \code{\link[=compile_model]{compile_model()}}.}
+
+\item{full}{Show one row per unmerged response type instead (with its destination LP column).}
 }
 \value{
-A data frame with one row per response type. The \code{functions} attribute is a list with
+A data frame. The \code{functions} attribute is a list with
 one entry per right-side variable: its name, its parents and the table of its response
 functions.
 }
 \description{
-One row per (merged) right-side response type: its code name, the familiar label where one
-exists (\verb{X:complier Y:never-taker}), its 1.x \code{q} name, the merged column it belongs to, and
-one column per right-side variable giving the index of its response function. The response
+By default there is one row per LP column, with the same name and order as in \code{P}.
+Each row lists its full response types in \code{members}. A label, 1.x \code{q} name or response
+function index is given only when it is shared by all members of that column. The response
 function tables themselves (one per variable) are attached as the \code{functions} attribute.
 }

@@ -43,6 +43,10 @@ write_cobound <- function(m, path) {
 
 #' Read and write bound results
 #'
+#' R writes the model's level labels and cardinalities as a namespaced JSON extension, when
+#' available. Reloaded bounds can evaluate labeled data without solving the model again.
+#' For bound results without that extension, use zero-based level indices in empirical data.
+#'
 #' @param b A `co_bounds`.
 #' @param path A file path.
 #' @return `read_bounds()` returns a `co_bounds` (without its model, so evaluation and export
@@ -60,7 +64,7 @@ read_bounds <- function(path) {
       message = sprintf("%s is not a bound-result JSON file", path)
     )))
   }
-  structure(list(result = parsed, json = txt, model = NULL, problem = NULL), class = "co_bounds")
+  .co_read_bound_result(parsed, txt)
 }
 
 #' @rdname read_bounds
@@ -69,9 +73,7 @@ write_bounds <- function(b, path) {
   .co_check_bounds(b)
   con <- file(path, open = "wb")
   on.exit(close(con))
-  writeBin(charToRaw(enc2utf8(paste0(jsonlite::toJSON(b$result,
-    auto_unbox = TRUE, null = "null", pretty = TRUE, digits = NA
-  ), "\n"))), con)
+  writeBin(charToRaw(enc2utf8(paste0(to_json(b), "\n"))), con)
   invisible(path)
 }
 
@@ -86,7 +88,15 @@ to_json <- function(x, pretty = TRUE) {
     return(if (isTRUE(pretty)) x$json else .co_model_json(x$document))
   }
   if (inherits(x, "co_bounds")) {
-    return(as.character(jsonlite::toJSON(x$result, auto_unbox = TRUE, null = "null",
+    result <- x$result
+    vars <- .co_variable_encoding(x)
+    if (length(vars)) {
+      enc <- list(variables = vars)
+      map <- attr(x, "names_1x")
+      if (length(map)) enc$names_1x <- as.list(map)
+      result$extensions[["x-causaloptim2-r-encoding"]] <- enc
+    }
+    return(as.character(jsonlite::toJSON(result, auto_unbox = TRUE, null = "null",
       pretty = pretty, digits = NA
     )))
   }
@@ -107,14 +117,20 @@ from_json <- function(text) {
     return(read_cobound_text(text))
   }
   if (!is.null(parsed$lower) && !is.null(parsed$upper)) {
-    return(structure(list(result = parsed, json = text, model = NULL, problem = NULL),
-      class = "co_bounds"
-    ))
+    return(.co_read_bound_result(parsed, text))
   }
   .co_abort(list(list(
     code = "X001", severity = "error",
     message = "the JSON is neither a .cobound model nor a bound result"
   )))
+}
+
+.co_read_bound_result <- function(parsed, text) {
+  b <- structure(list(result = parsed, json = text, model = NULL, problem = NULL),
+    class = "co_bounds")
+  map <- parsed$extensions[["x-causaloptim2-r-encoding"]]$names_1x
+  if (length(map)) attr(b, "names_1x") <- unlist(map, use.names = TRUE)
+  b
 }
 
 #' @keywords internal

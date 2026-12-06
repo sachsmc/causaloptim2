@@ -14,5 +14,6 @@ A list with \code{n_response_types}, \code{log10_response_types}, \code{n_observ
 \code{per_variable} and \code{complexity}.
 }
 \description{
-\verb{|q|} (right-side response types) and \verb{|p|} (observable probabilities) before compiling.
+\verb{|q|} (right-side response types) and \verb{|p|} (observable probabilities) for the initial
+partition, before enumeration, pruning, merging or query-driven side enlargement.
 }

@@ -1,7 +1,7 @@
 #' Simulation helpers
 #'
 #' Ports of the causaloptim 1.x sampling functions (`R/utils.R`, `R/causal-model.R`): draw
-#' response-type distributions from the model's polytope, map them to observables with `p = P q`,
+#' response-type distributions from the model's allowed response types, map them to observables with `p = P q`,
 #' and study how well the bounds cover the true query value.
 #'
 #' @name simulation
@@ -13,6 +13,9 @@ NULL
 #' Draws a response-type distribution `q` from `sampler` (uniform on the simplex by default) and
 #' returns the implied distribution of the observables, `p = P q`, exactly as the engine computes
 #' it (over the unmerged response types, so this is the 1.x sampling scheme).
+#' Response-type restrictions (including monotone edges) filter those types. Sampling with
+#' additional linear probability constraints is not supported: these restrict mixtures of types,
+#' and a draw from the simplex need not satisfy them. All three simulation helpers reject such models.
 #'
 #' @param m A `co_model`.
 #' @param n Number of draws.
@@ -25,8 +28,7 @@ NULL
 #' sample_distribution(m, n = 3)
 #' @export
 sample_distribution <- function(m, n = 1, sampler = NULL) {
-  .co_check_model(m)
-  prob <- compile_model(m)
+  prob <- .co_sampling_problem(m)
   P <- .co_full_p(prob)
   q <- .co_draw_simplex(n, ncol(P), sampler)
   out <- q %*% t(P)
@@ -47,8 +49,9 @@ sample_distribution <- function(m, n = 1, sampler = NULL) {
 #' @return A data frame of character rationals with `n` rows.
 #' @export
 sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler = NULL) {
-  .co_check_model(m)
-  prob <- compile_model(m)
+  .co_check_sample_size(n, "n")
+  .co_check_sample_size(denominator, "denominator")
+  prob <- .co_sampling_problem(m)
   P <- .co_full_p(prob)
   k <- ncol(P)
   out <- matrix("0", n, nrow(P), dimnames = list(NULL, rownames(P)))
@@ -82,6 +85,7 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
 
 #' @keywords internal
 .co_draw_simplex <- function(n, k, sampler = NULL) {
+  .co_check_sample_size(n, "n")
   out <- matrix(0, n, k)
   for (r in seq_len(n)) {
     out[r, ] <- .co_simplex_draw(k, sampler)
@@ -100,7 +104,26 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
   if (length(u) != k) {
     stop(sprintf("the sampler returned %d values, expected %d", length(u), k), call. = FALSE)
   }
+  if (!is.numeric(u) || any(!is.finite(u) | u < 0) || !is.finite(sum(u)) || sum(u) == 0) {
+    stop("the sampler must return non-negative finite weights with positive finite sum", call. = FALSE)
+  }
   u / sum(u)
+}
+
+.co_check_sample_size <- function(n, name) {
+  if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n < 1 ||
+      n != floor(n) || n > .Machine$integer.max) {
+    stop(sprintf("`%s` must be a positive R integer", name), call. = FALSE)
+  }
+}
+
+.co_sampling_problem <- function(m) {
+  pr <- compile_model(m)
+  if (length(pr$compile$constraint_rows)) {
+    .co_abort(list(list(code = "X105", severity = "error",
+      message = "simulation does not support additional linear probability constraints")))
+  }
+  pr
 }
 
 #' The dense `P` matrix over the unmerged response types
@@ -120,7 +143,7 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
 #'
 #' For each replicate: a random response-type distribution `q`, the true query value `alpha'q + c0`,
 #' and the bounds at `p = P q`. Reports the width of the interval and whether it covers the
-#' truth.
+#' truth. Like [sample_distribution()], it does not support linear probability constraints.
 #'
 #' @param m A `co_model`.
 #' @param b A `co_bounds` for `m`; computed when `NULL`.
@@ -129,11 +152,15 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
 #' @return A data frame with `n_sim` rows: `truth`, `lower`, `upper`, `width`, `covered`.
 #' @export
 simulate_bounds <- function(m, b = NULL, n_sim = 1000, sampler = NULL) {
-  .co_check_model(m)
+  .co_check_sample_size(n_sim, "n_sim")
+  prob <- .co_sampling_problem(m)
   if (is.null(b)) {
     b <- solve(m)
   }
-  prob <- compile_model(m)
+  .co_check_bounds(b)
+  if (!identical(provenance(b)$model_hash, model_hash(m))) {
+    stop("`b` was not solved for `m`", call. = FALSE)
+  }
   P <- .co_full_p(prob)
   obj <- objective(prob, full = TRUE)
   if (is.null(obj)) {

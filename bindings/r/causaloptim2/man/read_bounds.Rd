@@ -19,5 +19,7 @@ write_bounds(b, path)
 work but certificates need the model); \code{write_bounds()} returns \code{path} invisibly.
 }
 \description{
-Read and write bound results
+R writes the model's level labels and cardinalities as a namespaced JSON extension, when
+available. Reloaded bounds can evaluate labeled data without solving the model again.
+For bound results without that extension, use zero-based level indices in empirical data.
 }

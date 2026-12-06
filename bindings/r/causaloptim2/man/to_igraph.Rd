@@ -13,6 +13,6 @@ to_igraph(m)
 An \code{igraph} object.
 }
 \description{
-Latent sets become latent vertices named \code{U1}, \code{U2}, …; every observed variable carries
-the vertex attributes \code{levels} (and \code{nvals}, the causaloptim 1.x name) and \code{latent}.
+Latent sets become latent vertices named \code{U1}, \code{U2}, …, skipping names already in use.
+Every observed variable carries \code{levels} (and \code{nvals}, the causaloptim 1.x name) and \code{latent}.
 }

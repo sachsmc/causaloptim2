@@ -27,6 +27,9 @@
 #' * `edge.monotone` becomes the model's monotone edges.
 #' * Variable names that violate the 2.0 name rule are renamed and reported in `renames`; the
 #'   query and the constraints are rewritten accordingly.
+#' * Legacy variable-valued constraint arguments expand over binary levels on each side
+#'   independently, rather than pairing the levels as a new 2.0 constraint would. They use
+#'   flat potential outcomes and single-letter bound variable names, as in the 1.x parser.
 #' * The query is rewritten so that 2.0's Rule P reproduces 1.1.0's completion. A query whose
 #'   1.x meaning depends on the left side (the D4 case of `spec/query-language.md` §5.7, where
 #'   1.1.0 silently accepts a query it should reject) is **not** converted: an error is raised
@@ -79,10 +82,10 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     x
   }
   query_2x <- .co_1x_rename(effectt, renames)
-  constraints_2x <- vapply(as.character(constraints %||% character(0)),
-    function(s) .co_1x_rename(s, renames), character(1),
-    USE.NAMES = FALSE
-  )
+  legacy_binders <- names(info$levels)[nchar(names(info$levels)) == 1L]
+  constraints_2x <- unlist(lapply(as.character(constraints %||% character(0)), function(s) {
+    .co_1x_expand_constraint(.co_1x_rename(s, renames), renamed(legacy_binders))
+  }), use.names = FALSE)
   if (!length(constraints_2x)) constraints_2x <- NULL
   parents <- stats::setNames(lapply(info$parents, renamed), renamed(names(info$parents)))
   rewritten <- .co_1x_rewrite_query(query_2x, parents, renamed(names(info$levels)))
@@ -113,6 +116,38 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     m, out = renamed(as.character(form$out)), given = renamed(as.character(form$cond))
   )
   m
+}
+
+# Expand the flat 1.x syntax without executing constraint text or depending on causaloptim.
+.co_1x_expand_constraint <- function(text, legacy_binders) {
+  con <- parse_constraint(text)$ast
+  if (!identical(con$type, "response_type")) return(text)
+  is_quantifier <- function(a) identical(a$type, "forall")
+  if (!any(vapply(c(.co_flat_args(con$lhs), .co_flat_args(con$rhs)), is_quantifier, logical(1)))) return(text)
+  unsupported <- function() {
+    .co_abort(list(list(code = "X104", severity = "error",
+      message = "1.x level quantifiers use flat potential outcomes and single-letter bound variable names")))
+  }
+  expand_side <- function(t) {
+    if (identical(t$type, "level")) return(as.character(t$value))
+    if (any(vapply(t$args, function(a) identical(a$type, "nested"), logical(1)))) unsupported()
+    quant <- vapply(t$args, is_quantifier, logical(1))
+    if (!any(quant)) return(.co_print_cf(t))
+    con_args <- t$args[quant]
+    if (any(!vapply(con_args, function(a) a$bound$name %in% legacy_binders, logical(1)))) unsupported()
+    fixed <- t$args[!quant]
+    # expand_cond() in 1.1.0 uses paste recycling within a side (not a Cartesian
+    # product); parse_constraints() crosses the two resulting vectors.
+    vapply(seq_len(max(2L, length(fixed))), function(i) {
+      t$args <- if (length(fixed)) fixed[(i - 1L) %% length(fixed) + 1L] else list()
+      t$args <- c(t$args, lapply(con_args, function(a) {
+        list(type = "set", var = a$var, level = list(value = (i - 1L) %% 2L))
+      }))
+      .co_print_cf(t)
+    }, character(1))
+  }
+  as.vector(outer(expand_side(con$lhs), expand_side(con$rhs), paste,
+    sep = paste0(" ", con$rel$rel, " ")))
 }
 
 #' @keywords internal

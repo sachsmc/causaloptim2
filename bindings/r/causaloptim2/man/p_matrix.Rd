@@ -21,5 +21,6 @@ A matrix: numeric for \code{"P"}, character for \code{"Pstar"}, and the diagonal
 \description{
 \verb{p = P q} (Prop. 2 of Sachs et al. 2023). \code{type = "P"} is the 0/1 matrix over the merged
 columns; \code{"Pstar"} is \code{LambdaP} with the conditioning-side marginals as entries (symbolic); and
-\code{"Lambda"} is the diagonal \code{Lambda}.
+\code{"Lambda"} is the diagonal \code{Lambda}. Unconditioned rows, including experimental-arm rows,
+have weight \code{1}.
 }

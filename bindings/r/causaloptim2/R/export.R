@@ -30,7 +30,8 @@ export <- function(b, format, file = NULL, ...) {
     stop("unknown export options: ", paste(unknown, collapse = ", "), call. = FALSE)
   }
   if (!is.null(opts$order)) opts$order <- I(as.character(opts$order))
-  res <- .co_call("export", bounds = b$json, format = format, options = opts)
+  bounds_json <- if (format == "json") to_json(b, pretty = FALSE) else b$json
+  res <- .co_call("export", bounds = bounds_json, format = format, options = opts)
   text <- as.character(res$text)
   if (!is.null(file)) {
     con <- file(file, open = "wb")

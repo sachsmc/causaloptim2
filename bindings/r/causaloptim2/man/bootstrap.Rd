@@ -13,7 +13,8 @@ bootstrap(
   strata = NULL,
   seed = NULL,
   counts = NULL,
-  exact = FALSE
+  exact = FALSE,
+  missing_strata = c("error", "na")
 )
 }
 \arguments{
@@ -27,25 +28,34 @@ bootstrap(
 
 \item{method}{\code{"percentile"} or \code{"basic"} (the reflected percentile interval).}
 
-\item{strata}{Optional column name; rows are resampled within each stratum.}
+\item{strata}{Optional vector of column names in \code{data} or \code{counts} defining the strata.}
 
 \item{seed}{Optional seed for reproducibility.}
 
 \item{counts}{A table of cell counts (see \code{\link[=evaluate]{evaluate()}}); alternative to \code{data}.}
 
 \item{exact}{Return \code{gmp::bigq} values for the point bounds.}
+
+\item{missing_strata}{For a replicate with no observations in a required conditioning
+stratum, \code{"error"} (default) reports the first undefined replicate; \code{"na"} retains all
+draws with \code{NA} endpoints for undefined draws. The latter returns \code{NA} confidence
+intervals if any draw is undefined; it does not omit, redraw or impute those draws.
+The original input must always define the point bounds.}
 }
 \value{
 A list with \code{point} (the bounds at the observed data), \code{ci} (a list with \code{lower} and
 \code{upper}, each a named vector \code{c(lo, hi)}: the confidence interval for the lower bound and
-for the upper bound), \code{level}, \code{method}, \code{n_boot} and \code{replicates} (a data frame with the
-replicate bounds).
+for the upper bound), \code{level}, \code{method}, \code{n_boot}, \code{strata}, \code{missing_strata} and
+\code{replicates} (a data frame with the replicate bounds and \code{defined} indicator).
 }
 \description{
 Resamples the data and evaluates the bounds at every replicate, giving a confidence interval
 for the lower bound and for the upper bound. Individual-level \code{data} is bootstrapped
-nonparametrically over rows (within \code{strata} when given); \code{counts} is resampled from the
-multinomial distribution with the observed cell probabilities.
+nonparametrically over rows; \code{counts} is resampled from a multinomial with the observed
+cell probabilities. With \code{strata}, both inputs are resampled separately within each stratum,
+holding the observed stratum sizes fixed (a conditional rather than i.i.d. bootstrap).
+For bounds that use conditional probabilities, stratify by the conditioning variables
+if their sample sizes are fixed by design.
 }
 \seealso{
 \code{\link[=evaluate]{evaluate()}}

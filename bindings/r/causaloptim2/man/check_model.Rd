@@ -9,14 +9,14 @@ check_model(m, merge_columns = TRUE)
 \arguments{
 \item{m}{A \code{co_model}.}
 
-\item{merge_columns}{Merge identical columns before checking (rarely matters).}
+\item{merge_columns}{Retained for compatibility; does not affect diagnostics.}
 }
 \value{
 A list with \code{ok}, \code{diagnostics} (data frame), \code{sides}, \code{size} and \code{only_r}.
 }
 \description{
 Runs the graph and Condition checks (Conditions 1–4 for the chosen partition, \code{OnlyR} for
-each probability, latent sets that span the sides) without enumerating vertices. The
-diagnostics are returned as a data frame and errors are \strong{not} raised, so this is usable for
-live validation while editing.
+each probability, latent sets that span the sides) even on graphs with no query. This does
+not solve the LP. It uses structural checks first and asks the compiler for exact query
+checks only when needed. Model and query diagnostics are returned, not thrown.
 }

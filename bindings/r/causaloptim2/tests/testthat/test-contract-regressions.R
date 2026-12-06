@@ -1,0 +1,201 @@
+test_that("saved bounds keep the model encoding independent of factor order", {
+  m <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  m <- set_levels(m, c(X = 2L, Y = 2L), list(X = c("off", "on"), Y = c("no", "yes")))
+  b <- solve(m)
+  d <- data.frame(X = factor(rep(c("off", "on"), each = 2L)),
+                  Y = factor(rep(c("no", "yes"), each = 2L), levels = c("yes", "no")))
+  expected <- evaluate(b, data = d)
+  expect_true(expected$valid)
+  expect_equal(c(expected$lower, expected$upper), c(0, 1))
+  f <- tempfile(fileext = ".json")
+  write_bounds(b, f)
+  for (saved in list(read_bounds(f), from_json(to_json(b, pretty = FALSE)), from_json(export(b, "json")))) {
+    expect_null(saved$model)
+    expect_identical(evaluate(saved, data = d), expected)
+    expect_identical(evaluate(saved, counts = transform(d[c(1, 3), ], count = 2L)), expected)
+  }
+  # A bound from an engine without this extension cannot infer nonnumeric labels.
+  bare <- from_json(b$json)
+  expect_error(evaluate(bare, data = d), "no declared level labels")
+  numeric_labels <- data.frame(X = c(0L, 0L, 1L, 1L), Y = factor(c(0, 0, 1, 1), levels = c(1, 0)))
+  expect_identical(evaluate(bare, data = numeric_labels), expected)
+})
+
+test_that("empirical ingestion rejects out-of-range levels even in an unused cell", {
+  b <- solve(model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+  d <- expand.grid(Z = 0:1, X = 0:1, Y = 0:1)
+  d <- rbind(d, data.frame(Z = 0L, X = 2L, Y = 0L))
+  for (bound in list(b, from_json(to_json(b)))) {
+    expect_error(evaluate(bound, data = d), "level out of range.*X")
+    expect_error(evaluate(bound, counts = transform(d, count = 1L)), "level out of range.*X")
+    expect_error(evaluate(bound, probs = transform(d, prob = 1/9)), "level out of range.*X")
+  }
+})
+
+test_that("bootstrap does not discard or resample empty strata", {
+  b <- solve(model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+  d <- data.frame(Z = 0:1, X = 0:1, Y = 0:1)
+  point <- evaluate(b, data = d)
+  stopifnot(point$valid)
+  input <- list(list(data = d), list(counts = transform(d, count = 1L)))
+  for (args in input) {
+    run <- function(...) do.call(bootstrap, c(list(b = b, n_boot = 8, seed = 1, ...), args))
+    expect_error(run(), "replicate.*empty conditioning stratum")
+    loose <- run(missing_strata = "na")
+    expect_equal(nrow(loose$replicates), 8L)
+    expect_true(any(loose$replicates$defined))
+    expect_true(any(!loose$replicates$defined))
+    expect_identical(is.na(loose$replicates$lower), !loose$replicates$defined)
+    expect_true(all(is.na(unlist(loose$ci))))
+    fixed <- run(strata = "Z")
+    expect_true(all(fixed$replicates$defined))
+    expect_true(all(fixed$replicates$lower == point$lower))
+    expect_true(all(fixed$replicates$upper == point$upper))
+    expect_equal(unname(unlist(fixed$ci)), rep(c(point$lower, point$upper), each = 2L))
+  }
+  expect_error(bootstrap(b, data = d[1, ], strata = "Z", missing_strata = "na"), "no observations in the conditioning stratum")
+})
+
+test_that("stratified counts use the product of within-stratum multinomials", {
+  b <- solve(model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+  d <- expand.grid(Z = 0:1, X = 0:1, Y = 0:1)
+  d$count <- c(2L, 3L, 5L, 1L, 1L, 4L, 1L, 2L)
+  got <- bootstrap(b, counts = d, strata = "Z", seed = 12L, n_boot = 6L)
+  set.seed(12L)
+  expected <- lapply(seq_len(6L), function(i) {
+    draw <- d
+    for (z in 0:1) {
+      idx <- d$Z == z
+      w <- d$count[idx]
+      draw$count[idx] <- stats::rmultinom(1L, sum(w), w)[, 1L]
+    }
+    evaluate(b, counts = draw)
+  })
+  expect_identical(attr(got$replicates, "p"), lapply(expected, function(e) attr(e, "p")[[1L]]))
+  expect_identical(got$replicates$lower, vapply(expected, `[[`, numeric(1), "lower"))
+  expect_identical(got$replicates$upper, vapply(expected, `[[`, numeric(1), "upper"))
+})
+
+test_that("simulators refuse extra linear rows for both equalities and inequalities", {
+  m <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  for (rel in c("==", "<=")) {
+    constrained <- add_constraint(m, paste("p{Y(X = 1) = 1}", rel, "0"))
+    for (fn in list(sample_distribution, sample_distribution_rational, simulate_bounds)) {
+      e <- tryCatch(fn(constrained), co_error = identity)
+      expect_s3_class(e, "co_error")
+      expect_identical(e$diagnostics$code, "X105")
+    }
+  }
+  restricted <- add_constraint(m, "Y(X = 1) == 0")
+  set.seed(1)
+  b <- solve(restricted)
+  ev <- evaluate(b, probs = sample_distribution_rational(restricted, n = 5))
+  expect_true(all(ev$valid))
+  expect_true(all(ev$upper <= 0))
+  expect_true(all(simulate_bounds(restricted, b, n_sim = 5)$covered))
+  expect_error(sample_distribution(m, sampler = function(k) rep(0, k)), "positive finite sum")
+})
+
+test_that("igraph latent names cannot shadow substantive U names", {
+  skip_if_not_installed("igraph")
+  m <- model("U1[3] -> Y; U1 <-> Y; U2 -> Y; U2 <-> Y")
+  g <- to_igraph(m)
+  expect_setequal(igraph::V(g)$name, c("U1", "U2", "U3", "U4", "Y"))
+  rec <- from_igraph(g)
+  expect_equal(variables(rec), variables(m))
+  expect_equal(edges(rec), edges(m))
+  expect_equal(latent_sets(rec), latent_sets(m))
+})
+
+test_that("intervention paths come from expanded events, including nonroot cuts", {
+  m <- model("Z -> X -> Y", query = "ATE(X -> Y)")
+  path <- intervention_paths(m)
+  expect_identical(path$term, 1:2)
+  expect_identical(path$event, c(1L, 1L))
+  expect_identical(path$level, c(1L, 0L))
+  expect_identical(path$path, rep("X -> Y", 2))
+  expect_equal(intervention_paths(set_query(m, "p{Y(X = 1) = 1}")), path[1, ])
+  expect_identical(intervention_paths(set_query(m, "p{Y(Z = 1) = 1}"))$path, "Z -> X -> Y")
+
+  g <- "W1 -> W2 -> W3; W1 -> W3"
+  spec <- model(g, query = "p{W3(W2(W1 = 0), W1 = 1) = 1; W3(W2 = 0, W1 = 1) = 0}")
+  p <- intervention_paths(spec)
+  expect_identical(p$term, rep(1L, 4L))
+  expect_setequal(paste(p$event, p$path, p$level), c(
+    "1 W1 -> W2 -> W3 0", "1 W1 -> W3 1", "2 W1 -> W3 1", "2 W2 -> W3 0"
+  ))
+})
+
+test_that("Pstar equals Lambda P for conditional, joint and mixed regimes", {
+  iv <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  arm <- set_observation(iv, "joint", arms = list(list(do = list(X = 1L), observe = "Y")))
+  joint <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  for (m in list(iv, joint, arm)) {
+    problem <- compile_model(m)
+    P <- p_matrix(problem)
+    L <- p_matrix(problem, "Lambda")
+    Pstar <- p_matrix(problem, "Pstar")
+    const <- !grepl("__Z_", rownames(P), fixed = TRUE)
+    expect_true(all(diag(L)[const] == "1"))
+    expect_true(all(diag(L)[!const] %in% c("p_Z_0", "p_Z_1")))
+    expect_true(all(L[row(L) != col(L)] == "0"))
+    expected <- Pstar
+    expected[] <- ifelse(P == 1, diag(L)[row(P)], "0")
+    expect_identical(Pstar, expected)
+    if (identical(m, arm)) expect_true(any(const) && any(!const))
+  }
+})
+
+test_that("response type rows align with merged LP columns without losing membership", {
+  m <- model("X -> Y; X <-> Y", query = "p{Y=1}")
+  prob <- compile_model(m)
+  merged <- response_types(prob)
+  full <- response_types(prob, full = TRUE)
+  P <- p_matrix(prob)
+  Pfull <- p_matrix(compile_model(m, merge_columns = FALSE))
+  expect_equal(nrow(merged), 4L)
+  expect_equal(nrow(full), 8L)
+  expect_identical(merged$name, colnames(P))
+  expect_setequal(unlist(lapply(merged$members, `[[`, "name_1x")), full$name_1x)
+  for (i in seq_len(nrow(merged))) {
+    members <- merged$members[[i]]
+    expect_true(all(members$merged_column == i))
+    expect_true(all(Pfull[, members$name, drop = FALSE] == P[, i]))
+  }
+  expect_identical(response_types(compile_model(m, merge_columns = FALSE), full = TRUE)$name, colnames(Pfull))
+})
+
+test_that("graph diagnostics and estimates do not require a query or enumerate types", {
+  g <- model("Z -> X -> Y")
+  expect_true(check_model(g)$ok)
+  expect_false("L208" %in% check_model(g)$diagnostics$code)
+  expect_equal(nrow(check_query(g)), 0L)
+  expect_null(expand_query(g))
+  large <- model("P[12] -> Y[4]", query = "p{Y(P = 0) = 1}")
+  expect_equal(model_size(large)$n_response_types, 4^12)
+  expect_equal(model_size(large)$n_observables, 48)
+  expect_true(check_model(large)$ok)
+  expect_true(check_query(large)$holds)
+  expect_error(compile_model(large), "L204")
+})
+
+test_that("query checks diagnose individual OnlyR failures and alternatives use query outcomes", {
+  iv <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  alt <- sides(iv, alternatives = TRUE)$alternatives
+  expect_identical(alt$right, c("X,Y", "X,Y,Z"))
+  expect_equal(alt$n_response_types, c(16, 32))
+  expect_equal(alt$n_observables, c(8, 8))
+  expect_true(all(check_query(iv)$holds))
+
+  treated <- set_query(iv, "p{Y(X = 1) = 1; X = 1} - p{Y(X = 0) = 1; X = 1}")
+  fixed <- set_sides(treated, "Z", c("X", "Y"))
+  expect_false(check_model(fixed)$ok)
+  q <- check_query(fixed)
+  expect_identical(q$holds, c(FALSE, FALSE))
+  expect_true(any(attr(q, "diagnostics")$code == "Q120"))
+  expect_identical(sides(fixed, alternatives = TRUE)$alternatives$right, "X,Y,Z")
+  expect_identical(sides(treated)$origin, "enlarged")
+  expect_true(all(check_query(treated)$holds))
+  one_bad <- set_query(fixed, "p{Y(X=1)=1} - p{Y(X=0)=1; X=1}")
+  expect_identical(check_query(one_bad)$holds, c(TRUE, FALSE))
+})
