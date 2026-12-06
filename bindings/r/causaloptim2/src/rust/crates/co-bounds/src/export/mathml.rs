@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use super::latex::MathNames;
-use super::{header_lines, observable, term_atoms, Atom, ExportOptions, Notation};
+use super::{given_part, header_lines, observable, term_atoms, Atom, ExportOptions, Notation};
 use crate::ast::{Bound, BoundKind, BoundResult, Observable, Term};
 
 /// Escape XML text.
@@ -39,6 +39,10 @@ fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
             .collect::<Vec<_>>()
             .join("<mo separator=\"true\">,</mo>")
     };
+    let wrap_do = |s: String| {
+        format!("<mi mathvariant=\"normal\">do</mi><mo stretchy=\"false\">(</mo>{s}<mo stretchy=\"false\">)</mo>")
+    };
+    let sep = "<mo separator=\"true\">,</mo>";
     match names.notation {
         Notation::Full => {
             let mut s = format!(
@@ -46,8 +50,8 @@ fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
                 prob(p),
                 items(&o.event)
             );
-            if !o.given.is_empty() {
-                let _ = write!(s, "<mo>|</mo>{}", items(&o.given));
+            if let Some(g) = given_part(o, &items, &wrap_do, sep) {
+                let _ = write!(s, "<mo>|</mo>{g}");
             }
             s.push_str("<mo stretchy=\"false\">)</mo>");
             format!("<mrow>{s}</mrow>")
@@ -70,10 +74,11 @@ fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
                 } else {
                     format!("{}<mo>|</mo>{}", d(&o.event), d(&o.given))
                 }
-            } else if o.given.is_empty() {
-                items(&o.event)
             } else {
-                format!("{}<mo>|</mo>{}", items(&o.event), items(&o.given))
+                match given_part(o, &items, &wrap_do, sep) {
+                    None => items(&o.event),
+                    Some(g) => format!("{}<mo>|</mo>{g}", items(&o.event)),
+                }
             };
             format!("<msub><mi>p</mi><mrow>{sub}</mrow></msub>")
         }

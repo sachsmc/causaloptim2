@@ -10,7 +10,7 @@
 //! The equations of the affine hull are listed only beyond the standard ones (cells of a
 //! stratum summing to one).
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 
 use num_traits::{One, Zero};
 
@@ -52,9 +52,11 @@ pub fn canonical_facet(domain: &Domain, row: &[Q]) -> Vec<Q> {
     v
 }
 
-/// Strata: for each observable, the index of its conditioning configuration.
-pub fn strata(givens: &[BTreeMap<String, u32>]) -> Vec<usize> {
-    let mut keys: Vec<&BTreeMap<String, u32>> = Vec::new();
+/// Strata: for each observable, the index of its stratum key. The engine passes
+/// [`co_lp::Observable::stratum_key`] (observed table, conditioning configuration, arm), which
+/// for the joint regime groups the cells by conditioning configuration as 1.x does.
+pub fn strata<K: PartialEq>(givens: &[K]) -> Vec<usize> {
+    let mut keys: Vec<&K> = Vec::new();
     givens
         .iter()
         .map(|g| match keys.iter().position(|k| *k == g) {
@@ -93,9 +95,9 @@ fn is_standard(domain: &Domain, strata: &[usize], f: &[Q]) -> bool {
 
 /// Compute the observable constraints of the polytope spanned by `columns` (each lists the
 /// rows of `P` holding a 1) over `domain` (whose symbols are the rows of `P`).
-pub fn observable_constraints(
+pub fn observable_constraints<K: PartialEq>(
     domain: &Domain,
-    givens: &[BTreeMap<String, u32>],
+    givens: &[K],
     columns: &[Vec<u32>],
     backend: &dyn PolyBackend,
 ) -> Result<ObservableConstraints, BackendError> {
@@ -129,9 +131,9 @@ pub fn observable_constraints(
 /// describe `F`; the backend removes redundant rows and finds the implicit equations. Also
 /// returns the domain of `F` (the identities of `domain` plus the equations of `F`), the
 /// right one for canonical terms. `F` must be nonempty.
-pub fn observable_constraints_from_dual(
+pub fn observable_constraints_from_dual<K: PartialEq>(
     domain: &Domain,
-    givens: &[BTreeMap<String, u32>],
+    givens: &[K],
     dual: &DualProblem,
     generators: &Generators,
     backend: &dyn PolyBackend,
@@ -172,11 +174,7 @@ pub fn observable_constraints_from_dual(
     Ok((oc, f_domain))
 }
 
-fn finish(
-    hrep: HMatrix,
-    domain: &Domain,
-    givens: &[BTreeMap<String, u32>],
-) -> ObservableConstraints {
+fn finish<K: PartialEq>(hrep: HMatrix, domain: &Domain, givens: &[K]) -> ObservableConstraints {
     let st = strata(givens);
     let mut facets: Vec<CanonicalRow> = Vec::new();
     for (i, r) in hrep.rows.iter().enumerate() {
@@ -214,7 +212,7 @@ fn finish(
 
 /// The standard identities (each stratum's cells sum to one, where that holds on the
 /// domain), as an [`num::rref_last`] basis over `[constant, p…]`.
-pub fn standard_identities(domain: &Domain, givens: &[BTreeMap<String, u32>]) -> Vec<Vec<Q>> {
+pub fn standard_identities<K: PartialEq>(domain: &Domain, givens: &[K]) -> Vec<Vec<Q>> {
     let m = domain.symbols().len();
     let st = strata(givens);
     let n_strata = st.iter().copied().max().map_or(0, |x| x + 1);

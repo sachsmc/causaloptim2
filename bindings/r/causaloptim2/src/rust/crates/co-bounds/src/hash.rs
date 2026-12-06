@@ -26,6 +26,60 @@ fn sorted_pairs(it: impl Iterator<Item = (String, String)>) -> Value {
     Value::Array(v.into_iter().map(|(a, b)| json!([a, b])).collect())
 }
 
+/// Sort an array of strings and remove duplicates (other values are left alone).
+fn sorted_names(v: &mut Value) {
+    if let Value::Array(a) = v {
+        if a.iter().all(Value::is_string) {
+            a.sort_by(|x, y| x.as_str().cmp(&y.as_str()));
+            a.dedup();
+        }
+    }
+}
+
+/// Sort an array by the JCS form of its elements and remove duplicates.
+fn sorted_by_jcs(v: &mut Value) {
+    if let Value::Array(a) = v {
+        let mut keyed: Vec<(String, Value)> = a.drain(..).map(|x| (jcs(&x), x)).collect();
+        keyed.sort_by(|x, y| x.0.cmp(&y.0));
+        keyed.dedup_by(|x, y| x.0 == y.0);
+        a.extend(keyed.into_iter().map(|(_, x)| x));
+    }
+}
+
+/// The canonical observation object (`spec/README.md` §4, schema 1.1): `description`s dropped
+/// (top level, tables, arms), the name lists `variables` and `observe` sorted, and the lists
+/// `tables`, `cells`, `missing_cells` and `arms` sorted by the JCS form of their elements and
+/// deduplicated. Joint and selection objects (schema 1.0) are unchanged by this.
+fn canonical_observation(mut obs: Value) -> Value {
+    let Value::Object(m) = &mut obs else {
+        return obs;
+    };
+    m.remove("description");
+    for key in ["tables", "arms"] {
+        if let Some(Value::Array(items)) = m.get_mut(key) {
+            for it in items.iter_mut() {
+                if let Value::Object(o) = it {
+                    o.remove("description");
+                    for names in ["variables", "observe"] {
+                        if let Some(v) = o.get_mut(names) {
+                            sorted_names(v);
+                        }
+                    }
+                    if let Some(v) = o.get_mut("missing_cells") {
+                        sorted_by_jcs(v);
+                    }
+                }
+            }
+        }
+    }
+    for key in ["tables", "cells", "arms"] {
+        if let Some(v) = m.get_mut(key) {
+            sorted_by_jcs(v);
+        }
+    }
+    obs
+}
+
 /// The canonical model object of a `.cobound` document.
 pub fn canonical_model(doc: &CoboundFile) -> Result<Value, HashError> {
     let mut vars: Vec<(String, i64)> = doc
@@ -60,7 +114,7 @@ pub fn canonical_model(doc: &CoboundFile) -> Result<Value, HashError> {
         Some(o) => {
             let mut m: Map<String, Value> = o.fields.clone();
             m.insert("regime".into(), Value::String(o.regime.clone()));
-            Value::Object(m)
+            canonical_observation(Value::Object(m))
         }
     };
     let mut constraints: Vec<String> = Vec::new();

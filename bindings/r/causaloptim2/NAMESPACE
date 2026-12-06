@@ -2,7 +2,5 @@
 
 S3method(print,co_bounds)
 export(evaluate_bounds)
-export(evaluate_bounds_rs)
 export(solve_cobound)
-export(solve_cobound_rs)
 useDynLib(causaloptim2, .registration = TRUE)

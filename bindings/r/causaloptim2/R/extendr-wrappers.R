@@ -8,7 +8,7 @@
 #' otherwise the input is treated as JSON text.
 #'
 #' @param path_or_json Path to a .cobound file, or .cobound JSON text.
-#' @export
+#' @keywords internal
 solve_cobound_rs <- function(path_or_json) .Call(wrap__solve_cobound_rs, path_or_json)
 
 #' Evaluate bounds at a probability distribution.
@@ -20,7 +20,7 @@ solve_cobound_rs <- function(path_or_json) .Call(wrap__solve_cobound_rs, path_or
 #' @param bounds_json JSON text of a bound result (from `solve_cobound_rs`).
 #' @param probs Named numeric vector of observable probabilities (or exact
 #'   "p/q" strings), keyed by F2 code identifiers.
-#' @export
+#' @keywords internal
 evaluate_bounds_rs <- function(bounds_json, probs) .Call(wrap__evaluate_bounds_rs, bounds_json, probs)
 
 

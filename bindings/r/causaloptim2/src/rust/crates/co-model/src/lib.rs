@@ -21,13 +21,15 @@ pub mod confounding;
 pub mod diag;
 pub mod file;
 pub mod model;
+pub mod observation;
 pub mod sides;
 pub mod size;
 
 pub use confounding::{AddedConfounding, ConfoundingDiff, ModelUsed, SharpnessReason};
 pub use diag::{Diagnostic, EdgeRef, Fix, FixAction, LoadError, Severity, Side};
 pub use file::CoboundFile;
-pub use model::{LatentSet, Model, Observation, Parameter, SidesOverride, VarId, VarSet, Variable};
+pub use model::{LatentSet, Model, Parameter, SidesOverride, VarId, VarSet, Variable};
+pub use observation::{Assignment, ExperimentalArm, Observation, ObservedTable, Regime};
 pub use sides::{minimal_sets, RightReason, SideAssignment, SideOrigin, TooManyVariables};
 pub use size::{Complexity, SizeEstimate, VariableSize};
 

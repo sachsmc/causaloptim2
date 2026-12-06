@@ -6,11 +6,12 @@
 \usage{
 solve_cobound_rs(path_or_json)
 }
+\arguments{
+\item{path_or_json}{Path to a .cobound file, or .cobound JSON text.}
+}
 \description{
 Returns the bound result as pretty-printed JSON (bound-result schema
 version 1.0.0). The file-path check looks for an existing path;
 otherwise the input is treated as JSON text.
 }
-\arguments{
-\item{path_or_json}{Path to a .cobound file, or .cobound JSON text.}
-}
+\keyword{internal}

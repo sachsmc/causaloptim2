@@ -14,8 +14,8 @@ the URL `https://github.com/sachsmc/causaloptim2` returns 404 because the
 repository is private/not yet published. It will resolve once the repository
 is made public. "New submission" is expected for a first CRAN submission.
 
-Tarball: `causaloptim2_0.1.0.tar.gz`, 6,235,676 bytes (~5.9 MiB), of which
-`src/rust/vendor.tar.xz` is ~5.7 MB (78 vendored crates, xz-compressed).
+Tarball: `causaloptim2_0.1.0.tar.gz`, 6,244,403 bytes (~5.95 MiB), of which
+`src/rust/vendor.tar.xz` is ~5.9 MB (78 vendored crates, xz-compressed).
 The larger CRAN size guidance only gives a NOTE above 5 MB; the vendored
 crates are required by the CRAN Rust policy.
 

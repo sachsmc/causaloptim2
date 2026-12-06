@@ -6,14 +6,15 @@
 \usage{
 evaluate_bounds_rs(bounds_json, probs)
 }
-\description{
-\code{bounds_json} is the JSON output of \code{solve_cobound_rs}; \code{probs} is a named
-numeric vector in R (observable symbol -> probability). Returns JSON with
-exact rationals as "p/q" strings.
-}
 \arguments{
 \item{bounds_json}{JSON text of a bound result (from \code{solve_cobound_rs}).}
 
 \item{probs}{Named numeric vector of observable probabilities (or exact
 "p/q" strings), keyed by F2 code identifiers.}
 }
+\description{
+\code{bounds_json} is the JSON output of \code{solve_cobound_rs}; \code{probs} is a named
+numeric vector in R (observable symbol -> probability). Returns JSON with
+exact rationals as "p/q" strings.
+}
+\keyword{internal}

@@ -33,4 +33,3 @@ sha2 = "0.10"
 co-bounds = { path = ".", features = ["cdd"] }
 co-poly = { path = "../co-poly" }
 proptest = "1"
-
