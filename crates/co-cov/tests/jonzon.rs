@@ -136,6 +136,211 @@ fn sharpness_verdict_requires_compatible_data() {
     assert!(good.at_data.as_ref().unwrap().co_violations.is_empty());
     let verdict = good.sharpness_verdict();
     assert!(verdict.contains("ca is sharp at these data"), "{verdict}");
+
+    // Public Rust callers may disable construction of co's observable constraints.
+    // An empty violation list in that case is not evidence of compatibility.
+    for dependent in [false, true] {
+        let data = joint(dependent);
+        let req = CovariateRequest {
+            base: Some(&base),
+            augmented: Some(&aug),
+            covariate: "S",
+            levels: None,
+            data: Some(&data),
+        };
+        for samples in [0, 12] {
+            let mut opts = CovariateOptions {
+                samples,
+                ..Default::default()
+            };
+            opts.solve.observable_constraints = false;
+            let a = covariate_bounds(&req, &opts, &CddBackend).unwrap();
+            assert!(!a.co.constraints_checked());
+            assert!(a.at_data.as_ref().unwrap().co_violations.is_empty());
+            assert_eq!(a.to_json(true)["co_constraints_checked"], false);
+            let verdict = a.sharpness_verdict();
+            assert!(
+                verdict.contains("no at-data sharpness verdict"),
+                "{verdict}"
+            );
+            assert!(verdict.contains("compatibility is unchecked"), "{verdict}");
+            assert!(!verdict.contains("ca is sharp at these data"), "{verdict}");
+            assert!(
+                !verdict.contains("ca is not sharp at these data"),
+                "{verdict}"
+            );
+            if samples > 0 {
+                assert!(verdict.contains("sampled distributions"), "{verdict}");
+            }
+        }
+    }
+}
+
+#[test]
+fn signed_gap_verdicts_and_witnesses() {
+    let base = Model::from_json_str(
+        &serde_json::json!({
+            "schema_version": "1.0.0",
+            "variables": [{"name":"X","levels":2}, {"name":"Y","levels":2}],
+            "edges": [{"from":"X","to":"Y"}],
+            "latent_sets": [],
+            "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+        })
+        .to_string(),
+    )
+    .unwrap();
+    let mut doc = base.document().clone();
+    // Take the S variable and X/Y latent set from an existing fixture to keep the
+    // example's base unconfounded while augmenting it with confounding.
+    let fixture = load("jonzon_e.cobound");
+    doc.variables.push(
+        fixture
+            .document()
+            .variables
+            .iter()
+            .find(|v| v.name == "S")
+            .unwrap()
+            .clone(),
+    );
+    doc.latent_sets.push(
+        load("jonzon_base.cobound")
+            .document()
+            .latent_sets
+            .iter()
+            .find(|s| s.members.contains(&"X".to_string()) && s.members.contains(&"Y".to_string()))
+            .unwrap()
+            .clone(),
+    );
+    let aug = Model::from_cobound(doc).unwrap();
+    let a = analyse(&aug, Some(&base), 1, None);
+    assert!(a.co.is_sharp());
+    let au = a.audit.as_ref().unwrap();
+    let sh = au.sharpness.as_ref().unwrap();
+    assert_eq!(
+        (
+            au.used,
+            sh.gap_draws,
+            sh.ca_narrower,
+            au.containment.co_eq_ca
+        ),
+        (1, 0, 1, 0)
+    );
+    let cx = sh.narrower_counterexample.as_ref().unwrap();
+    assert_eq!(
+        cx.ca,
+        Interval {
+            lower: q("11/91"),
+            upper: q("11/91")
+        }
+    );
+    assert_eq!(
+        cx.co,
+        Interval {
+            lower: q("-8/17"),
+            upper: q("9/17")
+        }
+    );
+    assert!(cx.gap_lower.is_negative() && cx.gap_upper.is_negative());
+    let att = cx.co_attained.as_ref().expect("exact co endpoint witness");
+    assert_eq!(
+        att.value,
+        if att.side == "lower" {
+            cx.co.lower.clone()
+        } else {
+            cx.co.upper.clone()
+        }
+    );
+    assert!(!att.q.is_empty() && !cx.q.is_empty() && !cx.joint.cells.is_empty());
+    let verdict = a.sharpness_verdict();
+    assert!(
+        verdict.contains("ca is not valid there because co is sharp"),
+        "{verdict}"
+    );
+    assert!(verdict.contains("signed gaps"), "{verdict}");
+    assert!(!verdict.contains("ca = co at all"), "{verdict}");
+    assert!(!verdict.contains("no gap"), "{verdict}");
+    assert!(
+        a.to_json(true)["audit"]["sharpness"]["narrower_counterexample"]["observed"]["rows"]
+            .is_array()
+    );
+    assert!(a.to_text().contains("negative-gap witness"));
+
+    // Positive and negative gaps can coexist; both must be reported, never equality.
+    let mut mixed = a.clone();
+    let audit = mixed.audit.as_mut().unwrap();
+    let sh = audit.sharpness.as_mut().unwrap();
+    let mut pos = sh.narrower_counterexample.clone().unwrap();
+    pos.co.lower = &pos.ca.lower - num::one();
+    pos.co.upper = &pos.ca.upper - num::one();
+    pos.gap_lower = -num::one();
+    pos.gap_upper = num::one();
+    sh.gap_draws = 1;
+    sh.max_gap_upper = num::one();
+    sh.counterexample = Some(pos);
+    let verdict = mixed.sharpness_verdict();
+    assert!(verdict.contains("ca is not sharp"), "{verdict}");
+    assert!(verdict.contains("ca is narrower"), "{verdict}");
+    assert!(!verdict.contains("ca = co at all"), "{verdict}");
+
+    let mut at_data = a.clone();
+    at_data.audit = None;
+    let mut comparison = compare_at(&a.cm.result, &a.ca, a.co.result(), &cx.joint).unwrap();
+    assert!(comparison.co_violations.is_empty());
+    assert_eq!(comparison.ca, cx.ca);
+    assert_eq!(comparison.co.as_ref(), Some(&cx.co));
+    let co = comparison.co.as_mut().unwrap();
+    co.lower = &comparison.ca.lower - num::one();
+    co.upper = &comparison.ca.upper - num::one();
+    at_data.at_data = Some(comparison);
+    let verdict = at_data.sharpness_verdict();
+    assert!(
+        verdict.contains("ca is not sharp at these data"),
+        "{verdict}"
+    );
+    assert!(
+        verdict.contains("ca is narrower than co at these data"),
+        "{verdict}"
+    );
+    assert!(verdict.contains("-1 (lower), 1 (upper)"), "{verdict}");
+
+    // Non-sharp co cannot justify a negative-gap invalidity conclusion.
+    let post = load("iv_post_outcome.cobound");
+    let opts = CovariateOptions {
+        samples: 1,
+        seed: 4,
+        ..Default::default()
+    };
+    let req = CovariateRequest {
+        augmented: Some(&post),
+        covariate: "S",
+        ..Default::default()
+    };
+    let post_a = covariate_bounds(&req, &opts, &CddBackend).unwrap();
+    assert!(!post_a.co.is_sharp());
+    let post_sh = post_a.audit.as_ref().unwrap().sharpness.as_ref().unwrap();
+    assert_eq!(post_sh.ca_narrower, 1);
+    let verdict = post_a.sharpness_verdict();
+    assert!(
+        verdict.contains("does not establish invalidity"),
+        "{verdict}"
+    );
+    assert!(!verdict.contains("no gap"), "{verdict}");
+
+    // Equality control and a positive-gap control on real model draws.
+    let equal = analyse(
+        &load("jonzon_a.cobound"),
+        Some(&load("jonzon_base.cobound")),
+        12,
+        None,
+    );
+    assert!(equal.sharpness_verdict().contains("ca = co at all"));
+    let positive = analyse(
+        &load("jonzon_c.cobound"),
+        Some(&load("jonzon_base.cobound")),
+        12,
+        None,
+    );
+    assert!(positive.sharpness_verdict().contains("ca is not sharp"));
 }
 
 /// Paper Table 1: co⊆cm, co⊆ca, ca⊆cm, width(co)/width(cm), width(co)/width(ca),

@@ -192,6 +192,15 @@ contains it and `ancillary` otherwise. co is computed only when the S-augmented 
 relaxation (Conditions 1–2 with OnlyR); otherwise `co.status = "unavailable"` with the engine's diagnostics. The
 validity hint is labelled "hint, not a guarantee". Results on the paper's settings: `spec/reports/covariates.md`.
 
+The Rust option `CovariateOptions.solve.observable_constraints = false` leaves co's observable constraints
+unchecked: an empty Rust `at_data.co_violations` (JSON `at_data.violations.co`) is not evidence of compatibility and no at-data sharpness verdict is
+issued. `CoStatus::constraints_checked()` (JSON `co_constraints_checked`) exposes whether co constraints were
+computed. Sampled verdicts remain independent. Signed endpoint gaps are `co.lower - ca.lower` and
+`ca.upper - co.upper`: positive gaps mean ca is wider; negative gaps mean ca is narrower. The audit keeps
+`counterexample` for positive gaps and `narrower_counterexample` for negative gaps, including exact observed and
+response-type distributions and, when computed, a co endpoint witness. A negative gap establishes ca invalidity
+only when co is sharp; equality at samples is reported only when both endpoints agree at every used draw.
+
 ## 11. IO and 1.x conversion
 
 | Purpose | R | Python | Notes |

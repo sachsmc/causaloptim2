@@ -98,6 +98,7 @@ fn audit_json(a: &Audit, exact: bool) -> Value {
             "max_gap_lower": n(&s.max_gap_lower, exact),
             "max_gap_upper": n(&s.max_gap_upper, exact),
             "counterexample": s.counterexample.as_ref().map(|c| sharpness_cx_json(c, exact)),
+            "narrower_counterexample": s.narrower_counterexample.as_ref().map(|c| sharpness_cx_json(c, exact)),
         })),
         "containment": {
             "n": k.n,
@@ -144,6 +145,7 @@ impl CovariateAnalysis {
             "cm": self.cm.result,
             "ca": self.ca,
             "co": co,
+            "co_constraints_checked": self.co.constraints_checked(),
             "hint": self.hint.as_ref().map(|h| h.to_json()),
             "at_data": self.at_data.as_ref().map(|c| comparison_json(c, exact)),
             "audit": self.audit.as_ref().map(|a| audit_json(a, exact)),
@@ -290,10 +292,20 @@ impl CovariateAnalysis {
                     joint_text(&cx.joint)
                 );
             }
-            if let Some(cx) = a.sharpness.as_ref().and_then(|s| s.counterexample.as_ref()) {
+            for (label, cx) in a
+                .sharpness
+                .iter()
+                .flat_map(|s| {
+                    [
+                        ("positive-gap counterexample", s.counterexample.as_ref()),
+                        ("negative-gap witness", s.narrower_counterexample.as_ref()),
+                    ]
+                })
+                .filter_map(|(label, cx)| cx.map(|cx| (label, cx)))
+            {
                 let _ = writeln!(
                     out,
-                    "  sharpness counterexample (draw {}): ca = [{}, {}], co = [{}, {}], gap {} (lower), {} (upper)",
+                    "  {label} (draw {}): ca = [{}, {}], co = [{}, {}], gap {} (lower), {} (upper)",
                     cx.draw,
                     num::to_string(&cx.ca.lower),
                     num::to_string(&cx.ca.upper),

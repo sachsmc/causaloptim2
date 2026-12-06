@@ -42,7 +42,9 @@ impl Role {
 #[derive(Clone, Debug)]
 pub struct CovariateOptions {
     /// Options of the base and augmented solves (`compile.relax_sides` is forced off for the
-    /// augmented model: co must come from the admissible partition itself).
+    /// augmented model: co must come from the admissible partition itself). If observable
+    /// constraints are disabled, co compatibility is unchecked and no at-data sharpness
+    /// verdict is issued.
     pub solve: SolveOptions,
     /// Number of `P_V` draws for the audits (0: no audit).
     pub samples: usize,
@@ -107,6 +109,11 @@ impl CoStatus {
         self.result()
             .is_some_and(|r| r.sharpness.label == SharpnessLabel::Sharp)
     }
+
+    /// Whether co's observable constraints were computed, rather than disabled.
+    pub fn constraints_checked(&self) -> bool {
+        matches!(self, CoStatus::Available(s) if s.observable.is_some())
+    }
 }
 
 /// A closed interval `[lower, upper]`.
@@ -145,7 +152,8 @@ pub struct Comparison {
     pub cm_violations: Vec<usize>,
     /// Conditioned observable constraints of ca violated at the data.
     pub ca_violations: Vec<usize>,
-    /// Observable constraints of co violated at the data.
+    /// Observable constraints of co violated at the data; an empty list is not evidence
+    /// of compatibility if constraint computation was disabled.
     pub co_violations: Vec<usize>,
 }
 
@@ -179,10 +187,9 @@ pub struct ValidityCounterexample {
     pub q: Vec<(String, Q)>,
 }
 
-/// A sharpness counterexample: a `P_O` of the augmented model at which ca is strictly wider
-/// than co. Since co is valid, every `P_V` with this `P_O` has `θ ≥ co.lower` (resp. `≤
-/// co.upper`), so ca's end is not attained: ca is not sharp (Prop. 2: the conditional bounds
-/// are not uniformly sharp).
+/// A sampled discrepancy between ca and co, with signed endpoint gaps and exact data.
+/// A positive gap proves ca's end is unattainable (co is valid). A negative gap proves
+/// ca is invalid only when co is sharp; otherwise it is just a discrepancy.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SharpnessCounterexample {
     /// Index of the draw.
@@ -199,8 +206,8 @@ pub struct SharpnessCounterexample {
     pub gap_lower: Q,
     /// `ca.upper − co.upper`.
     pub gap_upper: Q,
-    /// The exact LP optimum of co's side with the larger gap at `P_O` (co-cert `mint_at`)
-    /// and an optimal response-type distribution of the co model: the end of co is attained.
+    /// The exact LP optimum of the relevant co side at `P_O` (co-cert `mint_at`)
+    /// and an optimal response-type distribution of the co model, when available.
     pub co_attained: Option<CoAttained>,
 }
 
@@ -241,15 +248,17 @@ pub struct SharpnessAudit {
     pub lower_gaps: usize,
     /// Draws with `ca.upper > co.upper`.
     pub upper_gaps: usize,
-    /// Draws where ca is strictly narrower than co at some end (ca invalid there, since co
-    /// is valid).
+    /// Draws where ca is strictly narrower than co at some end. This proves ca invalid
+    /// only if co is sharp.
     pub ca_narrower: usize,
-    /// The largest gaps.
+    /// The largest positive lower gap, or zero when no positive lower gap was found.
     pub max_gap_lower: Q,
-    /// The largest gaps.
+    /// The largest positive upper gap, or zero when no positive upper gap was found.
     pub max_gap_upper: Q,
-    /// The draw with the largest total gap.
+    /// The draw with the largest total positive gap.
     pub counterexample: Option<SharpnessCounterexample>,
+    /// An exact draw with a negative gap, maximizing the magnitude of a negative endpoint.
+    pub narrower_counterexample: Option<SharpnessCounterexample>,
 }
 
 /// Containment counts over the used draws.
@@ -714,6 +723,7 @@ fn run_audit(
             max_gap_lower: num::zero(),
             max_gap_upper: num::zero(),
             counterexample: None,
+            narrower_counterexample: None,
         }),
         containment: Containment::default(),
         average_matches: 0,
@@ -721,6 +731,7 @@ fn run_audit(
     let (mut w_co_cm, mut w_co_ca, mut w_ca_cm) =
         (Mean::default(), Mean::default(), Mean::default());
     let mut best_gap: Option<Q> = None;
+    let mut worst_negative: Option<Q> = None;
     for i in 0..n {
         let mode = Mode::of_draw(i);
         let Some(draw) = sampler.draw(mode, &mut rng) else {
@@ -853,6 +864,20 @@ fn run_audit(
                     q: sampler.named_q(&draw.q),
                     ca: c.ca.clone(),
                     co: coi.clone(),
+                    gap_lower: gl.clone(),
+                    gap_upper: gu.clone(),
+                    co_attained: None,
+                });
+            }
+            let min_gap = std::cmp::min(&gl, &gu);
+            if min_gap.is_negative() && worst_negative.as_ref().is_none_or(|b| min_gap < b) {
+                worst_negative = Some(min_gap.clone());
+                sh.narrower_counterexample = Some(SharpnessCounterexample {
+                    draw: i,
+                    joint: draw.joint.clone(),
+                    q: sampler.named_q(&draw.q),
+                    ca: c.ca.clone(),
+                    co: coi.clone(),
                     gap_lower: gl,
                     gap_upper: gu,
                     co_attained: None,
@@ -867,7 +892,12 @@ fn run_audit(
     // the co end of the sharpness counterexample is attained: exact LP at P_O (co-cert)
     if let (Some(sh), CoStatus::Available(solved)) = (&mut audit.sharpness, co) {
         if let Some(cx) = &mut sh.counterexample {
-            cx.co_attained = attained(solved, cx, backend);
+            cx.co_attained = attained(solved, cx, backend, false);
+        }
+        if co.is_sharp() {
+            if let Some(cx) = &mut sh.narrower_counterexample {
+                cx.co_attained = attained(solved, cx, backend, true);
+            }
         }
     }
     audit
@@ -877,6 +907,7 @@ fn attained(
     solved: &Solved,
     cx: &SharpnessCounterexample,
     backend: &dyn PolyBackend,
+    negative: bool,
 ) -> Option<CoAttained> {
     let lp = co_cert::BoundsLp::from_problem(solved.compiled.problem()).ok()?;
     let p = cx
@@ -886,7 +917,9 @@ fn attained(
     let dense = lp
         .dense_p(p.iter().map(|(k, v)| (k.as_str(), v.clone())))
         .ok()?;
-    let side = if cx.gap_lower >= cx.gap_upper {
+    let side = if (negative && cx.gap_lower <= cx.gap_upper)
+        || (!negative && cx.gap_lower >= cx.gap_upper)
+    {
         Side::Lower
     } else {
         Side::Upper
@@ -944,7 +977,9 @@ impl CovariateAnalysis {
         let co_sharp = co.sharpness.label == SharpnessLabel::Sharp;
         let mut out = Vec::new();
         if let Some(c) = &self.at_data {
-            if !c.co_violations.is_empty() {
+            if !self.co.constraints_checked() {
+                out.push("no at-data sharpness verdict: co compatibility is unchecked because observable constraints were disabled".into());
+            } else if !c.co_violations.is_empty() {
                 out.push("no at-data sharpness verdict: the data violate co's observable constraints and are incompatible with the S-augmented model".into());
             } else if let Some((gl, gu)) = c.gaps() {
                 if gl.is_positive() || gu.is_positive() {
@@ -953,11 +988,13 @@ impl CovariateAnalysis {
                         num::to_string(&gl),
                         num::to_string(&gu)
                     ));
-                } else if gl.is_negative() || gu.is_negative() {
-                    out.push("ca is narrower than co at these data: the data are outside the S-augmented model or ca is not valid here".into());
-                } else if co_sharp {
+                }
+                if gl.is_negative() || gu.is_negative() {
+                    out.push(format!("ca is narrower than co at these data: signed gaps = {} (lower), {} (upper); {}", num::to_string(&gl), num::to_string(&gu), if co_sharp { "ca is invalid here if the data are compatible with the S-augmented model" } else { "co is not guaranteed sharp, so this discrepancy alone does not establish invalidity" }));
+                }
+                if gl.is_zero() && gu.is_zero() && co_sharp {
                     out.push("ca is sharp at these data (ca = co, and co is sharp)".into());
-                } else {
+                } else if gl.is_zero() && gu.is_zero() {
                     out.push("ca = co at these data, but co is not guaranteed sharp".into());
                 }
             }
@@ -965,11 +1002,17 @@ impl CovariateAnalysis {
         if let Some(a) = &self.audit {
             if let Some(sh) = &a.sharpness {
                 if sh.ca_narrower > 0 {
+                    let cx = sh
+                        .narrower_counterexample
+                        .as_ref()
+                        .expect("negative gap has a witness");
                     out.push(format!(
-                        "ca is narrower than co at {} of {} sampled distributions, so ca is not valid there{} (co is valid; see the validity audit)",
+                        "ca is narrower than co at {} of {} sampled distributions (signed gaps at exact witness: {} lower, {} upper): {}",
                         sh.ca_narrower,
                         a.used,
-                        if co_sharp { "" } else { " if co is sharp" }
+                        num::to_string(&cx.gap_lower),
+                        num::to_string(&cx.gap_upper),
+                        if co_sharp { "ca is not valid there because co is sharp" } else { "co is not guaranteed sharp; the discrepancy alone does not establish invalidity" }
                     ));
                 }
                 if sh.gap_draws > 0 {
@@ -980,12 +1023,13 @@ impl CovariateAnalysis {
                         num::to_string(&sh.max_gap_lower),
                         num::to_string(&sh.max_gap_upper)
                     ));
-                } else if co_sharp && a.used > 0 {
+                }
+                if a.used > 0 && a.containment.co_eq_ca == a.used && co_sharp {
                     out.push(format!(
                         "ca = co at all {} sampled distributions: consistent with ca sharp (uniformly sharp conditional bounds, Prop. 2), not a proof",
                         a.used
                     ));
-                } else if a.used > 0 {
+                } else if a.used > 0 && a.containment.co_eq_ca == a.used {
                     out.push(
                         "no gap between ca and co at the samples, but co is not guaranteed sharp"
                             .into(),
