@@ -10,6 +10,10 @@
 //! * `eval <bounds.json> --data <file.csv|file.json> [--exact] [--format json|text]`: bounds
 //!   at data (probabilities, counts or individual rows), active terms, testable implications.
 //! * `matrices <file.cobound> [--format json|csv] [--out PATH]`: every intermediate (D11).
+//! * `export <bounds.json> --format latex|mathml|markdown|text|json|r|python|js|stan|julia
+//!   [--out FILE] [--name NAME] [--prob P|Pr] [--notation full|subscript] [--env cases|align]
+//!   [--standalone] [--uppercase] [--style report|1x] [--order X,Y,...] [--math]`: documents
+//!   and generated code (`co_bounds::export`).
 //!
 //! Exit status: 0 success; 1 the model or the bounds are rejected (diagnostics are printed);
 //! 2 invalid command line; 3 an input file cannot be read or parsed.
@@ -18,7 +22,7 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use co_bounds::{eval, matrices, solve, text, BoundResult, CddBackend, SolveOptions};
+use co_bounds::{eval, export, matrices, solve, text, BoundResult, CddBackend, SolveOptions};
 use co_lp::{CompileOptions, Diagnostic};
 use co_model::Model;
 use serde_json::{json, Value};
@@ -116,6 +120,97 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Export a bound result: LaTeX, MathML, Markdown, text, JSON, or generated R, Python,
+    /// JavaScript, Stan or Julia functions.
+    Export {
+        /// A bound-result JSON file (from `solve`).
+        bounds: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum)]
+        format: ExportFormat,
+        /// Write to this file instead of standard output.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Code: base name of the generated functions (NAME_lower, NAME_upper, NAME_check, NAME);
+        /// not a reserved word or a builtin used by the generated code (e.g. `c`, `Math`).
+        #[arg(long, default_value = "bounds")]
+        name: String,
+        /// Math: probability symbol (`P`, or `Pr` for \Pr).
+        #[arg(long, default_value = "P")]
+        prob: String,
+        /// Math: observable notation, `full` (P(X = 1 | Z = 0)) or `subscript` (p_{1|0}).
+        #[arg(long, value_enum, default_value_t = NotationArg::Full)]
+        notation: NotationArg,
+        /// LaTeX: layout.
+        #[arg(long, value_enum, default_value_t = EnvArg::Cases)]
+        env: EnvArg,
+        /// LaTeX/MathML: a complete document instead of a fragment.
+        #[arg(long)]
+        standalone: bool,
+        /// Documents: MAX/MIN instead of max/min.
+        #[arg(long)]
+        uppercase: bool,
+        /// Text: `report`, or `1x` for the causaloptim 1.x bound strings (MAX {...}).
+        #[arg(long, value_enum, default_value_t = StyleArg::Report)]
+        style: StyleArg,
+        /// Text, 1x style: variable order of the 1.x graph (digit order of the 1.x parameter
+        /// names), e.g. `--order Z,X,Y`; default the order of model_used.sides.
+        #[arg(long, value_delimiter = ',')]
+        order: Vec<String>,
+        /// Markdown: bounds as LaTeX math blocks.
+        #[arg(long)]
+        math: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum ExportFormat {
+    Latex,
+    Mathml,
+    Markdown,
+    Text,
+    Json,
+    R,
+    Python,
+    Js,
+    Stan,
+    Julia,
+}
+
+impl From<ExportFormat> for export::Format {
+    fn from(f: ExportFormat) -> export::Format {
+        match f {
+            ExportFormat::Latex => export::Format::Latex,
+            ExportFormat::Mathml => export::Format::Mathml,
+            ExportFormat::Markdown => export::Format::Markdown,
+            ExportFormat::Text => export::Format::Text,
+            ExportFormat::Json => export::Format::Json,
+            ExportFormat::R => export::Format::R,
+            ExportFormat::Python => export::Format::Python,
+            ExportFormat::Js => export::Format::Js,
+            ExportFormat::Stan => export::Format::Stan,
+            ExportFormat::Julia => export::Format::Julia,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum NotationArg {
+    Full,
+    Subscript,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum EnvArg {
+    Cases,
+    Align,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum StyleArg {
+    Report,
+    #[value(name = "1x")]
+    OneX,
 }
 
 /// A failure: exit status and what to print.
@@ -124,6 +219,8 @@ enum Failure {
     Rejected(Vec<Diagnostic>, Format),
     /// I/O or input format (exit 3).
     Input(String),
+    /// Invalid option value (exit 2).
+    Usage(String),
 }
 
 fn severity(d: &Diagnostic) -> &'static str {
@@ -382,6 +479,19 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
     Ok(())
 }
 
+fn cmd_export(
+    bounds: &Path,
+    format: export::Format,
+    opts: &export::ExportOptions,
+    out: Option<&Path>,
+) -> Result<(), Failure> {
+    let btext = std::fs::read_to_string(bounds)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
+    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let r = export::export(&b, format, opts).map_err(|e| Failure::Usage(e.to_string()))?;
+    write_out(out, &r.text)
+}
+
 fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result<(), Failure> {
     let model = load_model(file, Format::Text)?;
     let s = solve(&model, &SolveOptions::default(), &CddBackend)
@@ -409,6 +519,42 @@ fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result
 
 fn run(cli: Cli) -> Result<(), Failure> {
     match cli.command {
+        Command::Export {
+            bounds,
+            format,
+            out,
+            name,
+            prob,
+            notation,
+            env,
+            standalone,
+            uppercase,
+            style,
+            order,
+            math,
+        } => {
+            let opts = export::ExportOptions {
+                name,
+                prob,
+                notation: match notation {
+                    NotationArg::Full => export::Notation::Full,
+                    NotationArg::Subscript => export::Notation::Subscript,
+                },
+                env: match env {
+                    EnvArg::Cases => export::Layout::Cases,
+                    EnvArg::Align => export::Layout::Align,
+                },
+                standalone,
+                uppercase,
+                style: match style {
+                    StyleArg::Report => export::TextStyle::Report,
+                    StyleArg::OneX => export::TextStyle::Causaloptim1x,
+                },
+                order,
+                math,
+            };
+            cmd_export(&bounds, format.into(), &opts, out.as_deref())
+        }
         Command::Solve {
             file,
             format,
@@ -461,6 +607,10 @@ fn main() -> ExitCode {
         Err(Failure::Input(msg)) => {
             eprintln!("error: {msg}");
             ExitCode::from(3)
+        }
+        Err(Failure::Usage(msg)) => {
+            eprintln!("error: {msg}");
+            ExitCode::from(2)
         }
     }
 }
