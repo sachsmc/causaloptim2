@@ -123,7 +123,7 @@ fn synthetic_points(r: &BoundResult, n: usize) -> Vec<BTreeMap<String, Q>> {
     let mut groups: BTreeMap<String, Vec<&str>> = BTreeMap::new();
     for (s, o) in &r.observables.0 {
         groups
-            .entry(format!("{:?}", o.given))
+            .entry(format!("{:?} {:?}", o.given, o.intervention))
             .or_default()
             .push(s.as_str());
     }
@@ -869,4 +869,186 @@ fn generated_code_with_awkward_names() {
         names.len(),
         ran.join(", ")
     );
+}
+
+/// The card X1 observation-regime cases: interventional observables (`do`, experimental arms),
+/// marginal tables and missing cells go through every exporter. The generated code is run and
+/// compared with exact evaluation, LaTeX is compiled and MathML parsed.
+#[test]
+fn observation_regime_cases_export() {
+    const X1: [&str; 4] = [
+        "iv_experimental_arm",
+        "iv_bivariate",
+        "iv_missing_cell",
+        "iv_missing_x1_z1",
+    ];
+    let dir = work_dir("export_x1");
+    let cases: Vec<Case> = X1.iter().map(|c| load(c)).collect();
+    let arm = &cases[0];
+    let (do_sym, do_obs) = arm
+        .result
+        .observables
+        .0
+        .iter()
+        .find(|(_, o)| !o.intervention.is_empty())
+        .expect("the arm case has an interventional observable");
+    assert!(do_sym.contains("__do_"), "{do_sym}");
+    // every format renders the intervention
+    let full = ExportOptions::default();
+    let latex = export(&arm.result, Format::Latex, &full).unwrap().text;
+    assert!(latex.contains("\\mathrm{do}("), "{latex}");
+    let sub = ExportOptions {
+        notation: Notation::Subscript,
+        ..ExportOptions::default()
+    };
+    let latex_sub = export(&arm.result, Format::Latex, &sub).unwrap().text;
+    assert!(latex_sub.contains("\\mid \\mathrm{do}("), "{latex_sub}");
+    let mathml = export(&arm.result, Format::Mathml, &full).unwrap().text;
+    assert!(mathml.contains("<mi mathvariant=\"normal\">do</mi>"));
+    let md = export(&arm.result, Format::Markdown, &full).unwrap().text;
+    assert!(
+        md.contains(&do_obs.display_form().replace('|', "\\|")),
+        "{md}"
+    );
+    assert!(md.contains("| do("), "{md}");
+    let text = export(&arm.result, Format::Text, &full).unwrap().text;
+    assert!(text.contains(&do_obs.display_form()), "{text}");
+    // the 1.x names cannot express an intervention: identifier symbols are kept
+    assert!(co_bounds::export::text::name_1x(&arm.result, &[]).is_none());
+    let t1x = export(
+        &arm.result,
+        Format::Text,
+        &ExportOptions {
+            style: TextStyle::Causaloptim1x,
+            ..ExportOptions::default()
+        },
+    )
+    .unwrap()
+    .text;
+    assert!(t1x.contains(do_sym.as_str()), "{t1x}");
+    let json = export(&arm.result, Format::Json, &full).unwrap().text;
+    assert_eq!(BoundResult::from_json_str(&json).unwrap(), arm.result);
+    // generated code: R, Python, JavaScript and Julia equal exact evaluation
+    let mut files = Vec::new();
+    for c in &cases {
+        std::fs::write(
+            dir.join(format!("{}.csv", c.id)),
+            points_csv(c, &|s| s.to_string()),
+        )
+        .unwrap();
+        let opts = ExportOptions {
+            name: c.id.clone(),
+            ..ExportOptions::default()
+        };
+        for f in [
+            Format::R,
+            Format::Python,
+            Format::Js,
+            Format::Julia,
+            Format::Stan,
+        ] {
+            let e = export(&c.result, f, &opts).unwrap();
+            for (s, o) in &c.result.observables.0 {
+                assert!(e.text.contains(s.as_str()), "{f} {}: {s}", c.id);
+                assert!(e.text.contains(&o.display_form()), "{f} {}: {s}", c.id);
+            }
+            std::fs::write(dir.join(&e.filename), e.text).unwrap();
+        }
+        for (k, o) in latex_variants().into_iter().enumerate() {
+            let e = export(
+                &c.result,
+                Format::Latex,
+                &ExportOptions {
+                    standalone: true,
+                    ..o
+                },
+            )
+            .unwrap();
+            let p = dir.join(format!("{}_{k}.tex", c.id));
+            std::fs::write(&p, e.text).unwrap();
+            files.push(p);
+        }
+    }
+    let ids: Vec<&str> = cases.iter().map(|c| c.id.as_str()).collect();
+    let drivers = manifest().join("tests/codegen");
+    let langs: [(&str, &str, Option<PathBuf>); 4] = [
+        (
+            "R",
+            "driver.R",
+            tool("CO_RSCRIPT", vec!["Rscript".into()], &["--version"]),
+        ),
+        ("py", "driver.py", python()),
+        ("js", "driver.js", node()),
+        ("jl", "driver.jl", julia()),
+    ];
+    let mut ran = Vec::new();
+    for (ext, driver, prog) in langs {
+        let Some(prog) = prog else {
+            missing(&format!("interpreter for {ext}"));
+            continue;
+        };
+        let mut cmd = Command::new(&prog);
+        if ext == "jl" {
+            cmd.arg("--startup-file=no");
+        }
+        run_ok(
+            cmd.arg(drivers.join(driver)).arg(&dir).args(&ids),
+            &format!("{} {driver} (X1 cases)", prog.display()),
+        );
+        for c in &cases {
+            compare(
+                c,
+                &dir.join(format!("{}.{ext}.out", c.id)),
+                ext,
+                true,
+                &exact(c),
+            );
+        }
+        ran.push(ext);
+    }
+    if let Some(pdflatex) = tool("CO_PDFLATEX", vec!["pdflatex".into()], &["--version"]) {
+        for d in &files {
+            run_ok(
+                Command::new(&pdflatex)
+                    .args(["-interaction=nonstopmode", "-halt-on-error"])
+                    .arg(format!("-output-directory={}", dir.display()))
+                    .arg(d),
+                &format!("pdflatex {}", d.display()),
+            );
+        }
+        ran.push("pdflatex");
+    } else {
+        missing("pdflatex");
+    }
+    let mut html = Vec::new();
+    for c in &cases {
+        for (k, notation) in [Notation::Full, Notation::Subscript]
+            .into_iter()
+            .enumerate()
+        {
+            let e = export(
+                &c.result,
+                Format::Mathml,
+                &ExportOptions {
+                    notation,
+                    standalone: true,
+                    ..ExportOptions::default()
+                },
+            )
+            .unwrap();
+            let p = dir.join(format!("{}_{k}.html", c.id));
+            std::fs::write(&p, e.text).unwrap();
+            html.push(p);
+        }
+    }
+    if let Some(py) = tool("CO_PYTHON3", vec!["python3".into()], &["--version"]) {
+        run_ok(
+            Command::new(py)
+                .arg(manifest().join("tests/codegen/check_xml.py"))
+                .args(&html),
+            "check_xml.py",
+        );
+        ran.push("mathml");
+    }
+    eprintln!("X1 cases exported and checked: {}", ran.join(", "));
 }

@@ -242,5 +242,5 @@ fn corpus_cobound_files_resolve_directly() {
         }
         n += 1;
     }
-    assert_eq!(n, 36);
+    assert_eq!(n, 40);
 }

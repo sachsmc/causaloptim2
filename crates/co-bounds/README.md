@@ -48,6 +48,11 @@ generated from the exact AST. Math uses the display form, code the identifier fo
 generated file lists the observable dictionary and the model hash in its comments. CLI:
 `causaloptim2 export <bounds.json> --format <fmt> [--out FILE] [options]`.
 
+Interventional observables of experimental arms (card X1, bound-result 1.1 `do`) are written `P(Y = 1 \mid
+\mathrm{do}(X = 1))` in LaTeX/MathML (`p_{Y=1 \mid \mathrm{do}(X=1)}` in subscript notation; a result with an arm never
+gets the compact legend), `p[Y=1|do(X=1)]` in Markdown/text and `p_Y_1__do_X_1` in code. The 1.x text style keeps the
+identifier symbols for such results, since 1.x names `pXY_Z` cannot express an intervention.
+
 The base name `NAME` is checked by `export::code::check_name(name, format)`: `[A-Za-z][A-Za-z0-9_]*`, not a
 reserved word of any target language and not a builtin that any generated file calls (`c`, `list`, `Math`, `float`,
 …; the unit test `free_identifiers_are_rejected` scans the generated code to keep that list complete), so a name
@@ -76,8 +81,10 @@ used (e.g. `sort`) cannot be redefined in `Main`; include the file into a module
 
 Model (`M…`), query (`Q…`, `W…`) and construction (`L…`) codes come from co-model, co-query and co-lp. co-bounds adds
 `B301` (backend failure), `B302` (a dual polyhedron without vertices), `B303` (no query), `B304` (canonical model not
-buildable), `B305` (contradictory constraints) and `B306` (an invalid hidden variable, `co_bounds::hidden`), and
-reports `Q121` for parameterised probability constraints.
+buildable) and `B305` (contradictory constraints), and reports `Q121` for parameterised probability constraints. (`B306`,
+an invalid hidden variable of the provisional `extensions."x-hidden"`, is gone: card X1 replaced that extension by the
+`.cobound` 1.1 observation regimes, whose diagnostics are `M060`–`M063` and `L209`/`L210`;
+`spec/observation-regimes.md`.)
 
 ## Licensing
 
@@ -86,10 +93,14 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
 
 ## Tests
 
-* `cargo test -p co-bounds --test corpus`: corpus parity (38/38 cases: 36 from corpus `.cobound` files, 2 with hidden
-  latent variables from fixtures in `tests/data`; report in `spec/reports/co-bounds-corpus.md`, regenerated with
-  `CO_BOUNDS_UPDATE_REPORT=1 … --release`). `tests/data/interventional_direct_explicit.expected.json` is 1.x reference
-  data written by `Rscript corpus/tools/extract_fixtures.R`.
+* `cargo test -p co-bounds --test corpus`: corpus parity (42/42 cases: 40 from corpus `.cobound` files, including the
+  six observation-regime cases `ods_*` and `iv_bivariate`, `iv_experimental_arm`, `iv_missing_*`; 2 with latent
+  variables from fixtures in `tests/data` that use the `marginal` regime; report in `spec/reports/co-bounds-corpus.md`,
+  regenerated with `CO_BOUNDS_UPDATE_REPORT=1 … --release`). `tests/data/interventional_direct_explicit.expected.json` is
+  1.x reference data written by `Rscript corpus/tools/extract_fixtures.R`.
+* `tests/observation.rs` (card X1): validity and tightness of every observation regime on 200 random instances each
+  (`CO_X1_INSTANCES=<n>`), the semantics of the observation map against the joint model, experimental-arm testable
+  implications, pooled tables (`L207`/`L209`) and `L210`.
 * `tests/solve.rs`: tightness against the exact primal LP with `≤`, `≥` and `=` constraint rows, validity for random
   response-type distributions, `Q121`/`B305`, merged vs unmerged, serde round trip and the normative checks,
   evaluation from counts/JSON/CSV, the intermediates dump.
@@ -98,5 +109,6 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
   point to 1e-12 (and `_check` matches the exact testable implications); the 1.x text style through 1.x
   `interpret_bounds()`; LaTeX through `pdflatex`; MathML parsed as XML; golden snapshots (`UPDATE_GOLDEN=1`),
   including Stan. `CO_EXPORT_REQUIRE_TOOLS=1` turns a missing interpreter into a failure; `CO_STANC=/path/to/stanc`
-  also type-checks the Stan output with stanc3.
+  also type-checks the Stan output with stanc3. `observation_regime_cases_export` runs the same checks on the four X1
+  cases (`iv_experimental_arm` has a `do` observable).
 * `cargo run -p co-bounds --release --features cdd --example stage_timings [case …]`: per-stage timings.

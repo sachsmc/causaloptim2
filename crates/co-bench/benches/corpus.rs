@@ -11,6 +11,9 @@
 //!   stored in `corpus/cases/<case>.expected.json` (`dual.min` gives the lower bound, `dual.max`
 //!   the upper). 1.1.0 counterpart: `scdd_min_s` / `scdd_max_s` (rcdd `scdd` on the same matrix,
 //!   with the options `opt_effect()` passes).
+//! * Cases with no 1.1.0 baseline (the card X1 observation-regime cases `iv_bivariate`,
+//!   `iv_experimental_arm`, `iv_missing_cell`, `iv_missing_x1_z1`) are benchmarked too; `compare`
+//!   lists them as informational and they never enter the gate.
 //! * `calibration/bigint`: a fixed exact-integer workload that uses no workspace code;
 //!   `bench/compare --scale auto` uses it to rescale the reference-machine baseline on other
 //!   machines (CI).
@@ -40,7 +43,8 @@ use serde_json::Value;
 
 struct Case {
     id: String,
-    /// The `.cobound` text (corpus file, or the hidden-variable fixture in co-bounds).
+    /// The `.cobound` text (corpus file, or the co-bounds fixture with a `marginal` observation
+    /// regime for cases whose 1.x model has an unobserved variable).
     cobound: Option<String>,
     /// Stored dual H-representations (rcdd rows): (lower, upper).
     hreps: Option<(HRep, HRep)>,
@@ -189,12 +193,10 @@ fn benches(c: &mut Criterion) {
                 b.iter(|| {
                     slowed(factor, || {
                         // Parse -> bounds. A diagnostic (expected-error case) is also a timed outcome.
+                        // The observation regime (card X1) is part of the model and is
+                        // applied by `co_lp::compile` inside `solve`.
                         let r = Model::from_json_str(black_box(text)).map(|model| {
-                            let opts = SolveOptions {
-                                hidden: co_bounds::hidden::from_extensions(&model),
-                                ..SolveOptions::default()
-                            };
-                            solve(&model, &opts, &backend).map(|s| s.result)
+                            solve(&model, &SolveOptions::default(), &backend).map(|s| s.result)
                         });
                         black_box(r)
                     })

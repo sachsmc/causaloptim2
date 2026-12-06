@@ -1,8 +1,8 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "metadata": {
     "title": "Interventional direct effect with latent copies Am = A, Ay = A (explicitly nested query)",
-    "description": "The fixture interventional_direct.cobound with the query written as the explicit nesting Y(Ay = a, M(Am = 1)), the parent-normal form of the implicit query. 1.1.0 mis-completes the implicit query silently (deviation D4, spec/query-language.md §5.7); on this explicit query it is correct. Its 1.x reference data are interventional_direct_explicit.expected.json (corpus/tools/extract_fixtures.R), and the corpus harness compares the implicit case against them. Am and Ay are declared, restricted to the identity, and hidden (extensions.x-hidden, co_bounds::SolveOptions::hidden; provisional until card X1 adds observation regimes)."
+    "description": "The fixture interventional_direct.cobound with the query written as the explicit nesting Y(Ay = a, M(Am = 1)), the parent-normal form of the implicit query. 1.1.0 mis-completes the implicit query silently (deviation D4, spec/query-language.md §5.7); on this explicit query it is correct. Its 1.x reference data are interventional_direct_explicit.expected.json (corpus/tools/extract_fixtures.R), and the corpus harness compares the implicit case against them. Am and Ay are declared, restricted to the identity, and left out of the observed table (marginal observation regime, card X1)."
   },
   "variables": [
     {"name": "A", "levels": 2},
@@ -23,7 +23,7 @@
     {"members": ["M", "Y"], "name": "Ur"}
   ],
   "sides": {"left": ["A", "Am", "Ay"], "right": ["M", "Y"]},
+  "observation": {"regime": "marginal", "tables": [{"variables": ["A", "M", "Y"]}]},
   "constraints": ["Am(A = 0) = 0", "Am(A = 1) = 1", "Ay(A = 0) = 0", "Ay(A = 1) = 1"],
-  "query": "p{Y(Ay = 1, M(Am = 1)) = 1} - p{Y(Ay = 0, M(Am = 1)) = 1}",
-  "extensions": {"x-hidden": ["Am", "Ay"]}
+  "query": "p{Y(Ay = 1, M(Am = 1)) = 1} - p{Y(Ay = 0, M(Am = 1)) = 1}"
 }

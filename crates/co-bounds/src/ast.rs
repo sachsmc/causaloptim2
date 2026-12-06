@@ -15,6 +15,14 @@ use crate::num::{self, Q};
 /// The schema version this crate writes.
 pub const SCHEMA_VERSION: &str = "1.0.0";
 
+/// Bound-result schema 1.1.0: adds the optional `do` (intervention) of an observable, for the
+/// experimental arms of Tier A2. Writers emit 1.1.0 only when an observable has a `do` part, so
+/// every result expressible in 1.0 stays 1.0.
+pub const SCHEMA_VERSION_1_1: &str = "1.1.0";
+
+/// The newest bound-result minor version this reader implements.
+pub const SUPPORTED_MINOR: u32 = 1;
+
 /// An exact rational that serialises as a canonical reduced string and only deserialises from
 /// one (bound-result schema `rational`).
 #[derive(Clone, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
@@ -242,13 +250,18 @@ pub struct Observable {
     pub event: BTreeMap<String, u32>,
     /// Conditioning set: variable → level.
     pub given: BTreeMap<String, u32>,
-    /// Display form, e.g. `p[X=1,Y=0|Z=1]`.
+    /// Intervention of an experimental arm (schema 1.1): variable → level; empty for
+    /// observational data.
+    #[serde(rename = "do", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub intervention: BTreeMap<String, u32>,
+    /// Display form, e.g. `p[X=1,Y=0|Z=1]` or `p[Y=1|do(X=1)]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display: Option<String>,
 }
 
 impl Observable {
-    /// The identifier form `p_X_1_Y_0__Z_1` of the event and given (`spec/observable-naming.md`).
+    /// The identifier form `p_X_1_Y_0__Z_1` (or `p_Y_1__do_X_1`) of the event, given and
+    /// intervention (`spec/observable-naming.md`).
     pub fn symbol(&self) -> String {
         let items = |m: &BTreeMap<String, u32>| {
             m.iter()
@@ -260,6 +273,10 @@ impl Observable {
         if !self.given.is_empty() {
             s.push_str("__");
             s.push_str(&items(&self.given));
+        }
+        if !self.intervention.is_empty() {
+            s.push_str("__do_");
+            s.push_str(&items(&self.intervention));
         }
         s
     }
@@ -273,9 +290,17 @@ impl Observable {
                 .join(",")
         };
         let mut s = format!("p[{}", items(&self.event));
-        if !self.given.is_empty() {
+        if !self.given.is_empty() || !self.intervention.is_empty() {
             s.push('|');
             s.push_str(&items(&self.given));
+            if !self.intervention.is_empty() {
+                if !self.given.is_empty() {
+                    s.push(',');
+                }
+                s.push_str("do(");
+                s.push_str(&items(&self.intervention));
+                s.push(')');
+            }
         }
         s.push(']');
         s
@@ -598,12 +623,26 @@ impl BoundResult {
             ));
         } else if ma != Some("1") {
             out.push(format!(
-                "schema_version {} has an unsupported major version (this reader implements 1.0)",
+                "schema_version {} has an unsupported major version (this reader implements 1.{SUPPORTED_MINOR})",
                 self.schema_version
             ));
-        } else if mi != Some("0") {
+        } else if mi
+            .and_then(|m| m.parse::<u32>().ok())
+            .is_none_or(|m| m > SUPPORTED_MINOR)
+        {
             out.push(format!(
-                "schema_version {} is newer than this reader (1.0); upgrade causaloptim2",
+                "schema_version {} is newer than this reader (1.{SUPPORTED_MINOR}); upgrade causaloptim2",
+                self.schema_version
+            ));
+        } else if mi == Some("0")
+            && self
+                .observables
+                .0
+                .iter()
+                .any(|(_, o)| !o.intervention.is_empty())
+        {
+            out.push(format!(
+                "schema_version {} has no interventional observables (`do` needs 1.1)",
                 self.schema_version
             ));
         }
@@ -629,9 +668,20 @@ impl BoundResult {
             if o.event.is_empty() {
                 out.push(format!("observable {s}: empty event"));
             }
-            for n in o.event.keys().chain(o.given.keys()) {
+            let mut seen = std::collections::BTreeSet::new();
+            for n in o
+                .event
+                .keys()
+                .chain(o.given.keys())
+                .chain(o.intervention.keys())
+            {
                 if !valid_name(n) {
                     out.push(format!("observable {s}: invalid variable name {n:?}"));
+                }
+                if !seen.insert(n) {
+                    out.push(format!(
+                        "observable {s}: variable {n} appears in more than one of event, given and do"
+                    ));
                 }
             }
             if *s != o.symbol() {

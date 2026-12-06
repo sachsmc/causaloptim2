@@ -68,8 +68,9 @@ found is verified before it is returned.
 * `primal` is keyed by the LP's response-type (column) names.
 * Zero entries are omitted, except in `at`, which lists every observable.
 * `term` indexes `lower.terms` / `upper.terms`.
-* `lp_of_result` rebuilds the LP from the model and `provenance.options` (`merge_columns`, `relax_sides`, `hidden`).
-  It first checks `provenance.model_hash`.
+* `lp_of_result` rebuilds the LP from the model and `provenance.options` (`merge_columns`, `relax_sides`).
+  It first checks `provenance.model_hash`. The observation regime (`.cobound` 1.1, card X1) is part of the model;
+  results that record the provisional `hidden` option of card E5 are rejected.
 
 ## Deviations from causaloptim 1.1.0
 

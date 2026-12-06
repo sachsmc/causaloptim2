@@ -407,10 +407,22 @@ pub(crate) fn observable(b: &BoundResult, sym: &str) -> Observable {
         .unwrap_or_else(|| parse_identifier(sym))
 }
 
-/// Best-effort parse of an identifier `p_X_1_Y_0__Z_1` (only used for symbols missing from the
-/// dictionary, which a validated bound result never has).
+/// Best-effort parse of an identifier `p_X_1_Y_0__Z_1` or `p_Y_1__do_X_1` (only used for symbols
+/// missing from the dictionary, which a validated bound result never has).
 fn parse_identifier(sym: &str) -> Observable {
     let body = sym.strip_prefix("p_").unwrap_or(sym);
+    // The intervention marker `__do_` is followed by a variable name (a letter); a given item
+    // `do_<level>` after `__` is followed by a digit (`spec/observable-naming.md`).
+    let do_at = body.match_indices("__do_").map(|(i, _)| i).find(|&i| {
+        body[i + 5..]
+            .chars()
+            .next()
+            .is_some_and(|c| !c.is_ascii_digit())
+    });
+    let (body, dv) = match do_at {
+        Some(i) => (&body[..i], &body[i + 5..]),
+        None => (body, ""),
+    };
     let (ev, gv) = body.split_once("__").unwrap_or((body, ""));
     let items = |s: &str| {
         let toks: Vec<&str> = s.split('_').filter(|t| !t.is_empty()).collect();
@@ -424,8 +436,27 @@ fn parse_identifier(sym: &str) -> Observable {
     Observable {
         event: items(ev),
         given: items(gv),
+        intervention: items(dv),
         display: None,
     }
+}
+
+/// The given part of an observable for math output: the given items, then the intervention
+/// wrapped by `wrap_do` (e.g. `do(X = 1)`), joined by `sep`. `None` when both are empty.
+pub(crate) fn given_part(
+    o: &Observable,
+    items: &dyn Fn(&std::collections::BTreeMap<String, u32>) -> String,
+    wrap_do: &dyn Fn(String) -> String,
+    sep: &str,
+) -> Option<String> {
+    let mut parts = Vec::new();
+    if !o.given.is_empty() {
+        parts.push(items(&o.given));
+    }
+    if !o.intervention.is_empty() {
+        parts.push(wrap_do(items(&o.intervention)));
+    }
+    (!parts.is_empty()).then(|| parts.join(sep))
 }
 
 /// The plain meaning `P(X = 1, Y = 0 | Z = 1)` of an observable (used in code comments).
@@ -436,10 +467,9 @@ pub(crate) fn meaning(o: &Observable) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
-    if o.given.is_empty() {
-        format!("P({})", items(&o.event))
-    } else {
-        format!("P({} | {})", items(&o.event), items(&o.given))
+    match given_part(o, &items, &|s| format!("do({s})"), ", ") {
+        None => format!("P({})", items(&o.event)),
+        Some(g) => format!("P({} | {g})", items(&o.event)),
     }
 }
 
@@ -564,6 +594,20 @@ mod tests {
     fn identifier_parse_fallback() {
         let o = parse_identifier("p_X_1_Y_0__Z_12");
         assert_eq!(o.symbol(), "p_X_1_Y_0__Z_12");
+        let o = parse_identifier("p_Y_1__do_X_1");
+        assert_eq!(o.event.len(), 1);
+        assert!(o.given.is_empty());
+        assert_eq!(o.intervention["X"], 1);
+        assert_eq!(o.symbol(), "p_Y_1__do_X_1");
+        assert_eq!(meaning(&o), "P(Y = 1 | do(X = 1))");
+        // a given variable named `do` is not an intervention
+        let o = parse_identifier("p_Y_1__do_0");
+        assert_eq!(o.given["do"], 0);
+        assert!(o.intervention.is_empty());
+        let o = parse_identifier("p_Y_1__Z_0__do_X_1");
+        assert_eq!(o.given["Z"], 0);
+        assert_eq!(o.intervention["X"], 1);
+        assert_eq!(o.symbol(), "p_Y_1__Z_0__do_X_1");
     }
 
     fn iv() -> BoundResult {
@@ -648,6 +692,7 @@ mod tests {
         let o = Observable {
             event: [("W1".to_string(), 12)].into_iter().collect(),
             given: Default::default(),
+            intervention: Default::default(),
             display: None,
         };
         odd.observables.0.push((o.symbol(), o.clone()));

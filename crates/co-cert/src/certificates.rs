@@ -303,8 +303,11 @@ pub fn attach_certificates(
 }
 
 /// Rebuild the LP a bound result was solved from: compile `model` with the options recorded in
-/// `provenance.options` (`merge_columns`, `relax_sides`, `hidden`), after checking that the
-/// model hash matches `provenance.model_hash`. Use with [`verify_bound_result`].
+/// `provenance.options` (`merge_columns`, `relax_sides`), after checking that the model hash
+/// matches `provenance.model_hash`. The observation regime is part of the model (`.cobound` 1.1,
+/// card X1) and is applied by `co_lp::compile`. Results that record the provisional `hidden`
+/// option of card E5 (removed by X1) are rejected: re-solve them from a model that declares the
+/// regime. Use with [`verify_bound_result`].
 pub fn lp_of_result(model: &co_model::Model, result: &BoundResult) -> Result<BoundsLp, CertError> {
     let hash =
         co_bounds::model_hash(model.document()).map_err(|e| CertError::Input(e.to_string()))?;
@@ -319,16 +322,15 @@ pub fn lp_of_result(model: &co_model::Model, result: &BoundResult) -> Result<Bou
     let mut opts = co_lp::CompileOptions::default();
     opts.merge_columns = flag("merge_columns", opts.merge_columns);
     opts.relax_sides = flag("relax_sides", opts.relax_sides);
-    let hidden: Vec<String> = o
-        .get("hidden")
+    if o.get("hidden")
         .and_then(Value::as_array)
-        .map(|a| {
-            a.iter()
-                .filter_map(|s| s.as_str().map(str::to_string))
-                .collect()
-        })
-        .unwrap_or_default();
-    let mut c = co_lp::compile(model, &opts).map_err(|e| {
+        .is_some_and(|a| !a.is_empty())
+    {
+        return Err(CertError::Input(
+            "the bound result was solved with the provisional `hidden` option, which the observation regimes of .cobound 1.1 replaced; declare the unobserved variables with the `marginal` regime and solve again".into(),
+        ));
+    }
+    let c = co_lp::compile(model, &opts).map_err(|e| {
         CertError::Input(format!(
             "the model does not compile: {}",
             e.diagnostics
@@ -337,14 +339,6 @@ pub fn lp_of_result(model: &co_model::Model, result: &BoundResult) -> Result<Bou
                 .collect::<Vec<_>>()
                 .join("; ")
         ))
-    })?;
-    co_bounds::hidden::hide(&mut c, &hidden, opts.merge_columns).map_err(|d| {
-        CertError::Input(
-            d.iter()
-                .map(|d| d.message.clone())
-                .collect::<Vec<_>>()
-                .join("; "),
-        )
     })?;
     BoundsLp::from_problem(c.problem())
 }

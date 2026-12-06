@@ -2,7 +2,8 @@
 
 use serde::{Serialize, Serializer};
 
-use crate::model::{Model, Observation, VarSet};
+use crate::model::{Model, VarSet};
+use crate::observation::ObservedTable;
 
 /// Serialize a count as a JSON integer if it fits in `u64`, else `null` (`log10` fields carry
 /// the magnitude), so the value is portable to JavaScript and JSON readers without big ints.
@@ -97,15 +98,7 @@ impl Model {
                 log10_response_functions: log_rf,
             });
         }
-        let conditioned: VarSet = match self.observation() {
-            Observation::Joint => VarSet::new(),
-            Observation::Selection { condition } => condition.keys().copied().collect(),
-        };
-        let n_p = (0..self.n_vars())
-            .filter(|v| !conditioned.contains(v))
-            .try_fold(1u128, |acc, v| {
-                acc.checked_mul(u128::from(self.var(v).levels))
-            });
+        let n_p = self.observation_cell_count();
         let complexity = if log_q <= 3.0 {
             Complexity::Small
         } else if log_q <= 5.0 {
@@ -122,5 +115,61 @@ impl Model {
             per_variable,
             complexity,
         }
+    }
+}
+
+impl Model {
+    /// |p| under the observation regime: the observed cells of every table (those matching its
+    /// condition and no missing cell; missing cells are subtracted exactly when the table has at
+    /// most 2^20 cells, else ignored) plus the cells of every experimental arm. `None` on
+    /// overflow.
+    pub fn observation_cell_count(&self) -> Option<u128> {
+        let obs = self.observation();
+        let mut total: u128 = 0;
+        for t in &obs.tables {
+            total = total.checked_add(self.table_cell_count(t)?)?;
+        }
+        for a in &obs.arms {
+            let n = a.observe.iter().try_fold(1u128, |acc, &v| {
+                acc.checked_mul(u128::from(self.var(v).levels))
+            })?;
+            total = total.checked_add(n)?;
+        }
+        Some(total)
+    }
+
+    fn table_cell_count(&self, t: &ObservedTable) -> Option<u128> {
+        let free: Vec<usize> = t
+            .variables
+            .iter()
+            .copied()
+            .filter(|v| !t.condition.contains_key(v))
+            .collect();
+        let n = free.iter().try_fold(1u128, |acc, &v| {
+            acc.checked_mul(u128::from(self.var(v).levels))
+        })?;
+        if t.missing.is_empty() || n > 1 << 20 {
+            return Some(n);
+        }
+        let mut values = vec![0u32; self.n_vars()];
+        for (&v, &l) in &t.condition {
+            values[v] = l;
+        }
+        let mut kept = 0u128;
+        for mut idx in 0..n {
+            for &v in &free {
+                let lv = u128::from(self.var(v).levels);
+                values[v] = (idx % lv) as u32;
+                idx /= lv;
+            }
+            if !t
+                .missing
+                .iter()
+                .any(|m| m.iter().all(|(&v, &l)| values[v] == l))
+            {
+                kept += 1;
+            }
+        }
+        Some(kept)
     }
 }
