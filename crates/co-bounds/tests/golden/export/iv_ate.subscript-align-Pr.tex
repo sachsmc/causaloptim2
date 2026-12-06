@@ -1,0 +1,28 @@
+% Bounds exported by causaloptim2 VERSION from a bound result (schema 1.0.0).
+% Query: p{Y(X = 1) = 1} - p{Y(X = 0) = 1}
+% Sharpness: sharp (conditions_hold, only_r_holds)
+% Lower bound: max of 8 term(s). Upper bound: min of 8 term(s).
+% Provenance: model hash sha256:594cab0cda49b19c319ef1588ca32b7c52047d5f9c2ddc65b68177b4a244f193
+% Solved by: causaloptim2 0.1.0 (backend cddlib)
+\begin{align*}
+\text{Lower bound} = \max \bigl\{ & -p_{00 \mid 0} + p_{00 \mid 1} - 2\,p_{01 \mid 0} - 2\,p_{10 \mid 0} + p_{10 \mid 1}, \\
+  & -p_{00 \mid 0} + p_{00 \mid 1} - p_{01 \mid 0} - p_{10 \mid 0}, \\
+  & -p_{00 \mid 0} + p_{00 \mid 1} - p_{01 \mid 1} - p_{10 \mid 0} - p_{10 \mid 1}, \\
+  & p_{00 \mid 0} - p_{00 \mid 1} - p_{01 \mid 0} - p_{10 \mid 0} - p_{10 \mid 1}, \\
+  & p_{00 \mid 0} - p_{00 \mid 1} - 2\,p_{01 \mid 1} + p_{10 \mid 0} - 2\,p_{10 \mid 1}, \\
+  & p_{00 \mid 0} - p_{00 \mid 1} - p_{01 \mid 1} - p_{10 \mid 1}, \\
+  & -p_{01 \mid 0} - p_{10 \mid 0}, \\
+  & -p_{01 \mid 1} - p_{10 \mid 1} \bigr\}, \\[1ex]
+\text{Upper bound} = \min \bigl\{ & 2 - p_{00 \mid 0} - 2\,p_{01 \mid 1} - p_{10 \mid 0} - p_{10 \mid 1}, \\
+  & 1 + p_{00 \mid 0} - p_{01 \mid 1} + p_{10 \mid 0} - 2\,p_{10 \mid 1}, \\
+  & 2 - p_{00 \mid 1} - 2\,p_{01 \mid 0} - p_{10 \mid 0} - p_{10 \mid 1}, \\
+  & 1 + p_{00 \mid 1} - p_{01 \mid 0} - 2\,p_{10 \mid 0} + p_{10 \mid 1}, \\
+  & 1 - p_{01 \mid 0} - p_{10 \mid 0}, \\
+  & 1 - p_{01 \mid 0} - p_{10 \mid 1}, \\
+  & 1 - p_{01 \mid 1} - p_{10 \mid 0}, \\
+  & 1 - p_{01 \mid 1} - p_{10 \mid 1} \bigr\}
+\end{align*}
+where
+\[
+p_{xy \mid z} = \Pr(X = x, Y = y \mid Z = z).
+\]

@@ -222,6 +222,12 @@ bench/compare --scale auto divides the local calibration time by this"
     for c in &report.unknown_cases {
         println!("UNKNOWN CASE {c}");
     }
+    if !report.informational.is_empty() {
+        println!(
+            "{} informational benchmarks (cases with no 1.1.0 baseline; not gated)",
+            report.informational.len()
+        );
+    }
     for m in co_bench::Metric::ALL {
         if let Some(w) = report.worst(m) {
             println!("worst {}: {:.3} ({})", m.group(), w.ratio, w.case);

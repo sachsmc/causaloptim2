@@ -93,9 +93,11 @@ pub fn case_note(case: &str) -> Option<&'static str> {
             "expected error: both fail; time to the diagnostic"
         }
         "interventional_direct" => {
-            "1.1.0 mis-completes the query (D4); 2.0 solves the correct query from the hidden-variable fixture"
+            "1.1.0 mis-completes the query (D4); 2.0 solves the correct query from the co-bounds fixture (marginal observation regime)"
         }
-        "meas_error_outcome" => "2.0 runs the hidden-variable fixture (no corpus .cobound)",
+        "meas_error_outcome" => {
+            "2.0 runs the co-bounds fixture (marginal observation regime; no corpus .cobound)"
+        }
         _ => return None,
     })
 }
@@ -281,6 +283,19 @@ pub struct Report {
     pub missing: Vec<String>,
     /// Required cases that are not in the baseline.
     pub unknown_cases: Vec<String>,
+    /// Benchmarks of corpus cases with no 1.1.0 baseline (e.g. the card X1 observation-regime
+    /// cases): reported for information, never gated.
+    #[serde(default)]
+    pub informational: Vec<Informational>,
+}
+
+/// A benchmark with no 1.1.0 counterpart.
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Informational {
+    pub case: String,
+    pub metric: Metric,
+    /// 2.0 seconds (criterion median).
+    pub new_s: f64,
 }
 
 impl Report {
@@ -356,6 +371,19 @@ pub fn compare(
             });
         }
     }
+    let informational = estimates
+        .iter()
+        .filter_map(|((group, case), &new_s)| {
+            let metric = Metric::ALL.into_iter().find(|m| m.group() == group)?;
+            (baseline.raw["cases"].get(case).is_none() && subset.contains(case)).then(|| {
+                Informational {
+                    case: case.clone(),
+                    metric,
+                    new_s,
+                }
+            })
+        })
+        .collect();
     Report {
         subset: subset.name().to_string(),
         tolerance,
@@ -364,6 +392,7 @@ pub fn compare(
         checks,
         missing,
         unknown_cases,
+        informational,
     }
 }
 
@@ -546,6 +575,35 @@ timer resolution.\n"
                 report.scale,
                 c.ratio,
                 1.0 + report.tolerance
+            );
+        }
+    }
+    if !report.informational.is_empty() {
+        let _ = writeln!(
+            s,
+            "\n## Informational (no 1.1.0 baseline; not gated)\n\n\
+Corpus cases added after the 1.1.0 baseline, e.g. the card X1 observation regimes, which 1.1.0 cannot express.\n"
+        );
+        let _ = writeln!(
+            s,
+            "| case | e2e 2.0 (ms) | lower 2.0 (ms) | upper 2.0 (ms) |"
+        );
+        let _ = writeln!(s, "|---|---:|---:|---:|");
+        let mut by_case: BTreeMap<&str, BTreeMap<Metric, f64>> = BTreeMap::new();
+        for i in &report.informational {
+            by_case
+                .entry(&i.case)
+                .or_default()
+                .insert(i.metric, i.new_s);
+        }
+        for (case, ms) in &by_case {
+            let cell = |m: Metric| ms.get(&m).map(|&x| fmt_ms(x)).unwrap_or_default();
+            let _ = writeln!(
+                s,
+                "| `{case}` | {} | {} | {} |",
+                cell(Metric::E2e),
+                cell(Metric::EnumLower),
+                cell(Metric::EnumUpper)
             );
         }
     }

@@ -99,7 +99,6 @@ fn main() {
         }
         let m = Model::from_path(&cobound).unwrap();
         let opts = SolveOptions {
-            hidden: co_bounds::hidden::from_extensions(&m),
             redundancy: Redundancy::None,
             ..SolveOptions::default()
         };

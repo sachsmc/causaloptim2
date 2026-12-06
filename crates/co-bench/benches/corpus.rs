@@ -19,6 +19,9 @@
 //!   (plain `co_poly::h_to_v`, i.e. cddlib on the matrix as stored: the P1 measurement) and,
 //!   in a build with the `lrs` feature, `enum_lrs_<side>/<case>` (lrslib on the matrix as
 //!   stored).
+//! * Cases with no 1.1.0 baseline (the card X1 observation-regime cases `iv_bivariate`,
+//!   `iv_experimental_arm`, `iv_missing_cell`, `iv_missing_x1_z1`) are benchmarked too; `compare`
+//!   lists them as informational and they never enter the gate.
 //! * `calibration/bigint`: a fixed exact-integer workload that uses no workspace code;
 //!   `bench/compare --scale auto` uses it to rescale the reference-machine baseline on other
 //!   machines (CI).
@@ -48,7 +51,8 @@ use serde_json::Value;
 
 struct Case {
     id: String,
-    /// The `.cobound` text (corpus file, or the hidden-variable fixture in co-bounds).
+    /// The `.cobound` text (corpus file, or the co-bounds fixture with a `marginal` observation
+    /// regime for cases whose 1.x model has an unobserved variable).
     cobound: Option<String>,
     /// Stored dual H-representations (rcdd rows): (lower, upper).
     hreps: Option<(HRep, HRep)>,
@@ -203,10 +207,7 @@ fn benches(c: &mut Criterion) {
             let Some(text) = &case.cobound else { continue };
             // Never reward an accidental early diagnostic with a better time.
             let model = Model::from_json_str(text).expect("valid benchmark fixture");
-            let opts = SolveOptions {
-                hidden: co_bounds::hidden::from_extensions(&model),
-                ..SolveOptions::default()
-            };
+            let opts = SolveOptions::default();
             let sanity = solve(&model, &opts, &backend);
             assert_eq!(
                 sanity.is_ok(),
@@ -220,12 +221,10 @@ fn benches(c: &mut Criterion) {
                 b.iter(|| {
                     slowed(factor, || {
                         // Parse -> bounds. A diagnostic (expected-error case) is also a timed outcome.
+                        // The observation regime (card X1) is part of the model and is
+                        // applied by `co_lp::compile` inside `solve`.
                         let r = Model::from_json_str(black_box(text)).map(|model| {
-                            let opts = SolveOptions {
-                                hidden: co_bounds::hidden::from_extensions(&model),
-                                ..SolveOptions::default()
-                            };
-                            solve(&model, &opts, &backend).map(|s| s.result)
+                            solve(&model, &SolveOptions::default(), &backend).map(|s| s.result)
                         });
                         black_box(r)
                     })

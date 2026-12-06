@@ -17,7 +17,7 @@ use co_bounds::{
 use co_model::Model;
 use serde_json::Value;
 
-fn cases() -> Vec<(String, Model, Vec<String>)> {
+fn cases() -> Vec<(String, Model)> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let dir = root.join("corpus/cases");
     let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data");
@@ -39,8 +39,7 @@ fn cases() -> Vec<(String, Model, Vec<String>)> {
             continue;
         }
         let m = Model::from_path(&f).unwrap();
-        let hidden = co_bounds::hidden::from_extensions(&m);
-        out.push((id, m, hidden));
+        out.push((id, m));
     }
     out
 }
@@ -73,12 +72,11 @@ fn all_backends_and_redundancy_options_give_identical_bounds() {
         ),
     ];
     let all = cases();
-    assert_eq!(all.len(), 38, "every corpus case has a model");
+    assert_eq!(all.len(), 42, "every corpus case has a model");
     let mut compared = 0;
     let mut libraries = std::collections::BTreeSet::new();
-    for (id, m, hidden) in &all {
+    for (id, m) in &all {
         let base = SolveOptions {
-            hidden: hidden.clone(),
             redundancy: Redundancy::None,
             ..SolveOptions::default()
         };
@@ -121,8 +119,8 @@ fn all_backends_and_redundancy_options_give_identical_bounds() {
             }
         }
     }
-    // 36 solvable cases (34 ok + 2 path-completion), every variant
-    assert_eq!(compared, 36 * variants.len());
+    // 40 solvable cases (38 ok + 2 path-completion), every variant
+    assert_eq!(compared, 40 * variants.len());
     // the heuristic picks lrslib for small duals and cddlib for large ones on this corpus
     assert!(
         libraries.contains("lrslib") && libraries.contains("cddlib"),

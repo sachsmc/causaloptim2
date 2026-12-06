@@ -89,7 +89,7 @@ what `default_backend()` returns; the free functions use it. Implementations mus
     can differ from the older cddlib bundled in rcdd.
 * **`tests/api.rs`** covers hand-checked small cases: rays and lines, empty polyhedra and the whole space,
   unbounded and infeasible LPs, serde, and 8 threads calling concurrently.
-* **`tests/lrs.rs`** (feature `lrs`): lrslib's H→V equals cddlib's polyhedron on all 68 corpus duals, plus small
+* **`tests/lrs.rs`** (feature `lrs`): lrslib's H→V equals cddlib's polyhedron on all 76 corpus duals, plus small
   cases (rational input, rays and lines, cones, empty sets, V→H, arithmetic restarts).
 * **`tests/select.rs`**: the selection features (ranks over a prime field), duplicate-row removal and `h_to_v_with` with every
   backend choice and redundancy option.

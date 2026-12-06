@@ -48,7 +48,7 @@ fn lrs_h_to_v_matches_cdd_on_every_corpus_case() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 68);
+    assert_eq!(checked, 76);
 }
 
 #[test]

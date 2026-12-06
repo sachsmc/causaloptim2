@@ -1,7 +1,10 @@
 # bench/
 
 Benchmarks and the CI performance gate against causaloptim 1.1.0 (card **P1**). The gates come from proposal §4.3. The
-case set is decision **D10**: the models in the causaloptim 1.1.0 test suite, i.e. the 38 cases in `corpus/cases/`.
+case set is decision **D10**: the models in the causaloptim 1.1.0 test suite, i.e. the 38 baselined cases in
+`corpus/cases/`. The 4 observation-regime cases added by card **X1** (`iv_bivariate`, `iv_experimental_arm`,
+`iv_missing_cell`, `iv_missing_x1_z1`) cannot be expressed in 1.1.0 and have no baseline. They are benchmarked, and
+`bench/compare` lists them under "Informational", but they never enter the gate and are never counted as missing.
 
 | path | what |
 |---|---|
@@ -28,7 +31,8 @@ igraph versions. Expected-error and path-completion cases record the stage at wh
 
 The criterion benchmark is `crates/co-bench/benches/corpus.rs`, with ids `<group>/<case>`:
 
-* `e2e/<case>`: parse the `.cobound` text (already in memory), then run `co_bounds::solve` with the cddlib backend.
+* `e2e/<case>`: parse the `.cobound` text (already in memory), then run `co_bounds::solve` with `AutoBackend`.
+  This selects cddlib by default and may select lrslib when the `lrs` feature is enabled.
   This covers construction, both vertex enumerations, canonical terms and the observable constraints: one
   `causaloptim2 solve` without file I/O.
   * **1.1.0 counterpart:** `total_s`.
@@ -36,9 +40,9 @@ The criterion benchmark is `crates/co-bench/benches/corpus.rs`, with ids `<group
     its error.
   * Path-completion cases (`iv_med_implicit`, `med_xleft_implicit`): 1.1.0 is timed to its error, while 2.0 solves
     the case.
-  * `interventional_direct` and `meas_error_outcome` run the hidden-variable fixtures in
-    `crates/co-bounds/tests/data/`.
-* `enum_lower/<case>`, `enum_upper/<case>`: `co_poly::h_to_v` on the dual H-representation stored in
+  * `interventional_direct` and `meas_error_outcome` run the fixtures in `crates/co-bounds/tests/data/`, which
+    express the 1.x model's unobserved variable as a `marginal` observation regime (card X1).
+* `enum_lower/<case>`, `enum_upper/<case>`: `co_poly::h_to_v_with` with auto selection and duplicate-row removal on the dual H-representation stored in
   `corpus/cases/<case>.expected.json`. `dual.min` gives the lower bound and `dual.max` the upper.
   * **1.1.0 counterpart:** `scdd_min_s` / `scdd_max_s`, which is `rcdd::scdd` on the same matrix with the options
     that `opt_effect()` passes (adjacency and incidence on).
@@ -63,7 +67,7 @@ slowdowns and run the real binary. They run as part of `cargo test --workspace` 
 ## Running
 
 ```sh
-cargo bench -p co-bench --bench corpus                        # every case: 107 benchmarks, about 8 minutes
+cargo bench -p co-bench --bench corpus                        # every case: 107 gated benchmarks + 12 informational (X1), about 8 minutes
 bench/compare                                                 # writes bench/results/<today>.md, exits 0/1/2
 
 CO_BENCH_SUBSET=fast cargo bench -p co-bench --bench corpus   # the CI subset (FAST_SUBSET in co-bench)
@@ -179,5 +183,6 @@ Only on the reference machine, and only on purpose: a new corpus case, or a new 
    baseline.
 4. If the corpus gained or lost cases, update:
    * `FAST_SUBSET` in `crates/co-bench/src/lib.rs`, if needed;
-   * the check count in `crates/co-bench/tests/gate.rs` (`38 + 68`);
+   * the check count in `crates/co-bench/tests/gate.rs` (`38 + 68`), and the informational case list there if the
+     new case has no 1.1.0 baseline;
    * the corpus harness in `crates/co-bounds/tests/corpus.rs`.

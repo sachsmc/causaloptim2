@@ -25,7 +25,8 @@ about exact dimension and not part of the numerical correctness of either backen
 ## Measurements informing the rule
 
 The following are thread-CPU milliseconds for H→V on the matrix *after* duplicate removal,
-not including selection or reduction; lower is better. They are per-backend minima over the
+not including selection or reduction; lower is better. They predate the X1 observation-regime
+merge and the four new corpus cases; they are not timings of those cases. They are per-backend minima over the
 available repeated runs (each measurement itself takes the minimum of at least three repetitions,
 or one if a single call exceeds 5 s). The reference machine is the AMD Ryzen 7 4800H in the
 P1 baseline; runs were taken on a shared machine, and minima are optimistic. Sources and the
@@ -75,7 +76,17 @@ actual solve-time duals (the `final-*.jsonl` files, not used in the fit) gave:
 | solve/iv_z4/max | 118.116 | 735.048 | cdd |
 
 This check suggests that the two IV-mediator timings are now close; it does not validate the
-rule on all inputs. A pre-fix cyclic-polar d16/m20 generator overflowed i64 in release mode:
+rule on all inputs. After merging X1, the same measurement on the four new solve-time duals
+(one run, not used in the fit) gave:
+
+| Instance | cdd min/max (ms) | lrs min/max (ms) | choice |
+|---|---:|---:|---|
+| iv_bivariate | 1.893 / 1.703 | 0.198 / 0.193 | lrs |
+| iv_experimental_arm | 2.217 / 1.924 | 0.194 / 0.239 | lrs |
+| iv_missing_cell | 1.797 / 1.523 | 0.183 / 0.185 | lrs |
+| iv_missing_x1_z1 | 1.129 / 1.044 | 0.0803 / 0.0785 | lrs |
+
+Raw records are the `x1-*.jsonl` files. A pre-fix cyclic-polar d16/m20 generator overflowed i64 in release mode:
 that one old record is excluded by the fitting script. The generator now uses `BigInt`. The
 older inputs and raw records are retained to make the exclusion auditable.
 
@@ -86,11 +97,13 @@ the measured cdd enumeration took about 1.80 ms, versus about 6.28 ms for canoni
 ## Verification and reproduction
 
 * `cargo test --workspace --features lrs`: the backend integration test compares exact canonical
-  term sets and observable constraints across all 38 corpus models (36 solvable, two expected
-  errors), multiple backend selections and reduction options; co-poly compares all 68 stored duals.
+  term sets and observable constraints across all 42 corpus models (40 solvable, two expected
+  errors), multiple backend selections and reduction options; co-poly compares all 76 stored duals.
 * `cargo bench -p co-bench --features lrs --bench corpus`, followed by `bench/compare`, exercises
   the actual auto/reduction path against the P1 1.1.0 baseline; see the separate gate reports in
-  `bench/results/`. Gate timings are wall-clock Criterion medians, not the CPU figures above.
+  `bench/results/`. The `x1`-suffixed lrs report is the post-merge run (106 gated checks plus
+  12 informational measurements); the unsuffixed report records the earlier corpus. Gate timings
+  are wall-clock Criterion medians, not the CPU figures above.
   The archived Criterion `benchmark.json`/`estimates.json` files are sufficient to reproduce
   the reports: extract `criterion-*.zip` under `bench/results/backend-selection-data/` into
   separate directories using `python3 -m zipfile -e`, then pass the extracted directories via
