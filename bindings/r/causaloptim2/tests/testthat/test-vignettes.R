@@ -73,3 +73,26 @@ test_that("from_causaloptim rejects a D4 query (left-side-dependent completion)"
   expect_s3_class(err, "co_error")
   expect_equal(err$diagnostics$code[1], "X101")
 })
+
+test_that("the 1.x text export is readable by causaloptim 1.x interpret_bounds()", {
+  skip_if_not_installed("causaloptim", minimum_version = "1.1.0")
+  g <- igraph::graph_from_literal(Z -+ X, X -+ Y, Ur -+ X, Ur -+ Y)
+  g <- igraph::set_vertex_attr(g, "nvals", value = c(2, 2, 2, 2))
+  m <- from_causaloptim(g, effectt = "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}")
+  b <- solve(m)
+  p <- c(
+    p00_0 = "171/991", p00_1 = "134/991", p10_0 = "311/991", p10_1 = "103/991",
+    p01_0 = "302/991", p01_1 = "357/991", p11_0 = "207/991", p11_1 = "397/991"
+  )
+  parts <- strsplit(trimws(export(b, "text", style = "1x")), "\n\n")[[1]]
+  expect_length(parts, 2L)
+  f1x <- causaloptim::interpret_bounds(parts, names(p))
+  num <- vapply(p, function(s) {
+    q <- strsplit(s, "/", fixed = TRUE)[[1]]
+    as.numeric(q[1]) / as.numeric(q[2])
+  }, numeric(1))
+  v1x <- do.call(f1x, as.list(num))
+  ev <- evaluate(b, probs = p)
+  expect_equal(v1x$lower, ev$lower, tolerance = 1e-12)
+  expect_equal(v1x$upper, ev$upper, tolerance = 1e-12)
+})

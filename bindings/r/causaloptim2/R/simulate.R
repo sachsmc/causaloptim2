@@ -53,7 +53,7 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
   k <- ncol(P)
   out <- matrix("0", n, nrow(P), dimnames = list(NULL, rownames(P)))
   for (r in seq_len(n)) {
-    u <- if (is.null(sampler)) stats::runif(k) else sampler(k)
+    u <- .co_simplex_draw(k, sampler)
     q <- floor(denominator * u)
     if (sum(q) == 0) q[sample.int(k, 1)] <- 1
     tot <- sum(q)
@@ -84,13 +84,23 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
 .co_draw_simplex <- function(n, k, sampler = NULL) {
   out <- matrix(0, n, k)
   for (r in seq_len(n)) {
-    u <- if (is.null(sampler)) stats::runif(k) else sampler(k)
-    if (length(u) != k) {
-      stop(sprintf("the sampler returned %d values, expected %d", length(u), k), call. = FALSE)
-    }
-    out[r, ] <- u / sum(u)
+    out[r, ] <- .co_simplex_draw(k, sampler)
   }
   out
+}
+
+#' One draw from the simplex, as in 1.x
+#'
+#' The default is the 1.x default `rdirichlet(k, alpha = 1)`: uniform on the simplex, which is a
+#' normalised vector of `k` iid `Exp(1)` draws. (Normalising `k` iid uniforms is *not* uniform on
+#' the simplex, so it would not reproduce the 1.x sampling scheme.)
+#' @keywords internal
+.co_simplex_draw <- function(k, sampler = NULL) {
+  u <- if (is.null(sampler)) stats::rexp(k) else sampler(k)
+  if (length(u) != k) {
+    stop(sprintf("the sampler returned %d values, expected %d", length(u), k), call. = FALSE)
+  }
+  u / sum(u)
 }
 
 #' The dense `P` matrix over the unmerged response types

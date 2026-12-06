@@ -6,9 +6,35 @@
 \alias{causaloptim2-package}
 \title{causaloptim2: exact causal bounds via a Rust engine}
 \description{
-This package wraps the causaloptim2 Rust core (extendr) with exact
-rational vertex enumeration via the vendored cddlib (see
-\verb{LICENSING: GPL-2.0-or-later, decision D2}).
+\code{causaloptim2} computes sharp symbolic bounds on causal effects with exact rational
+arithmetic. A model is a DAG with categorical variables, latent sets, a query and optional
+constraints; \code{solve()} enumerates the vertices of the dual polyhedra exactly with the vendored
+cddlib and returns the bounds as max/min of affine functions of the observable distribution.
+}
+\details{
+The package exposes the whole engine, not only a loader (decision D11):
+\itemize{
+\item models: \code{\link[=model]{model()}}, \code{\link[=from_igraph]{from_igraph()}}, \code{\link[=to_igraph]{to_igraph()}}, \code{\link[=from_causaloptim]{from_causaloptim()}} and the editing
+functions (\code{\link[=add_edge]{add_edge()}}, \code{\link[=add_latent]{add_latent()}}, \code{\link[=set_levels]{set_levels()}}, \code{\link[=set_monotone]{set_monotone()}},
+\code{\link[=set_observation]{set_observation()}}, \code{\link[=set_sides]{set_sides()}});
+\item queries and constraints: \code{\link[=set_query]{set_query()}}, \code{\link[=add_constraint]{add_constraint()}}, \code{\link[=add_parameter]{add_parameter()}},
+\code{\link[=parse_query]{parse_query()}}, \code{\link[=expand_query]{expand_query()}}, \code{\link[=check_query]{check_query()}};
+\item bounds: \code{\link[=solve]{solve()}}, \code{\link[=solve_many]{solve_many()}}, \code{\link[=solve_at]{solve_at()}}, and the accessors \code{\link[=lower_terms]{lower_terms()}},
+\code{\link[=upper_terms]{upper_terms()}}, \code{\link[=observables]{observables()}}, \code{\link[=observable_constraints]{observable_constraints()}}, \code{\link[=sharpness]{sharpness()}}, \code{\link[=provenance]{provenance()}};
+\item data: \code{\link[=evaluate]{evaluate()}}, \code{\link[=observable_probs]{observable_probs()}}, \code{\link[=check_observable_constraints]{check_observable_constraints()}},
+\code{\link[=as_function]{as_function()}}, \code{\link[=bootstrap]{bootstrap()}};
+\item intermediates: \code{\link[=compile_model]{compile_model()}}, \code{\link[=response_types]{response_types()}}, \code{\link[=p_matrix]{p_matrix()}}, \code{\link[=objective]{objective()}}, \code{\link[=lp]{lp()}},
+\code{\link[=dual_vertices]{dual_vertices()}}, \code{\link[=explain]{explain()}};
+\item certificates: \code{\link[=certificates]{certificates()}}, \code{\link[=certify_at]{certify_at()}}, \code{\link[=verify_certificate]{verify_certificate()}};
+\item export: \code{\link[=export]{export()}} (LaTeX, MathML, Markdown, text, JSON, R, Python, JS, Stan, Julia),
+\code{\link[=latex]{latex()}}, \code{\link[=export_lp]{export_lp()}} (cdd \code{.ine}, lrs, MPS, CPLEX LP);
+\item simulation: \code{\link[=sample_distribution]{sample_distribution()}}, \code{\link[=sample_distribution_rational]{sample_distribution_rational()}}, \code{\link[=simulate_bounds]{simulate_bounds()}},
+\code{\link[=random_model]{random_model()}};
+\item input and output: \code{\link[=read_cobound]{read_cobound()}}, \code{\link[=write_cobound]{write_cobound()}}, \code{\link[=read_bounds]{read_bounds()}}, \code{\link[=write_bounds]{write_bounds()}},
+\code{\link[=to_json]{to_json()}}, \code{\link[=from_json]{from_json()}}, \code{\link[=model_hash]{model_hash()}}.
+}
+
+The package is GPL-2.0-or-later (decision D2) because it bundles cddlib.
 }
 \seealso{
 Useful links:
@@ -28,4 +54,3 @@ Other contributors:
 }
 
 }
-\keyword{internal}
