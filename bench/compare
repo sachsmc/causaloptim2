@@ -1,0 +1,11 @@
+#!/usr/bin/env sh
+# bench/compare: compare the criterion corpus benchmarks with the causaloptim 1.1.0 baseline
+# and gate regressions (card P1). A thin wrapper around the `compare` binary of crates/co-bench;
+# all arguments are passed through (`bench/compare --help`).
+#
+#   cargo bench -p co-bench --bench corpus && bench/compare      # writes bench/results/<date>.md
+#
+# Exit status: 0 pass, 1 regression, 2 incomplete data or usage error.
+set -e
+root=$(cd "$(dirname "$0")/.." && pwd)
+exec cargo run --quiet --manifest-path "$root/Cargo.toml" -p co-bench --bin compare -- "$@"

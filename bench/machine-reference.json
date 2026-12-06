@@ -1,0 +1,8 @@
+{
+  "schema": "bench-machine-reference/1",
+  "benchmark": "calibration/bigint",
+  "median_s": 0.000919742208180147,
+  "machine": "AMD Ryzen 7 4800H with Radeon Graphics, 16 logical cores, linux",
+  "measured": "2026-12-05",
+  "note": "criterion median of the calibration benchmark on the machine of bench/baseline-1.1.0.json; bench/compare --scale auto divides the local calibration time by this"
+}
