@@ -10,7 +10,8 @@
 //!
 //! * `e2e`: 2.0 parse → bounds against 1.1.0 `total_s` (`create_causalmodel +
 //!   create_linearcausalproblem + optimize_effect_2`);
-//! * `enum_lower` / `enum_upper`: co-poly `h_to_v` on the stored dual H-representation against
+//! * `enum_lower` / `enum_upper`: co-poly's enumeration path (`h_to_v_with`: duplicate-row
+//!   removal, backend selection, H→V; card P2) on the stored dual H-representation against
 //!   rcdd `scdd_min_s` / `scdd_max_s` on the same matrix.
 //!
 //! A ratio ≤ 1 meets the requirement; `1 < ratio ≤ 1 + tolerance` (default 10 %) is noise and
@@ -508,9 +509,11 @@ pub fn render_markdown(report: &Report, baseline: &Baseline, ctx: &Context) -> S
     }
     let _ = writeln!(
         s,
-        "\nRatio = 2.0 / (1.1.0 × scale). `e2e`: 2.0 parse → bounds (one `co_bounds::solve` with the cddlib backend, \
-observable constraints included) vs 1.1.0 `create_causalmodel + create_linearcausalproblem + optimize_effect_2`. \
-`lower`/`upper`: co-poly `h_to_v` on the stored dual H-representation vs rcdd `scdd` on the same matrix \
+        "\nRatio = 2.0 / (1.1.0 × scale). `e2e`: 2.0 parse → bounds (one `co_bounds::solve` with the default backend \
+`AutoBackend`, i.e. cddlib, or cddlib/lrslib per dual polyhedron in a build with the `lrs` feature; observable \
+constraints included) vs 1.1.0 `create_causalmodel + create_linearcausalproblem + optimize_effect_2`. \
+`lower`/`upper`: co-poly's enumeration path `h_to_v_with` (duplicate-row removal, backend selection, H→V) on the \
+stored dual H-representation vs rcdd `scdd` on the same matrix \
 (`dual.min` / `dual.max`). 1.1.0 times are medians of 5 `system.time` runs, so values of a few ms are at R's 1 ms \
 timer resolution.\n"
     );

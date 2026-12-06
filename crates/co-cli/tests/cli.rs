@@ -426,6 +426,77 @@ fn solve_with_certificates_and_verify() {
         .stderr(predicate::str::contains("no certificates"));
 }
 
+fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
+    cli()
+        .arg("solve")
+        .arg(corpus(case))
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn solve_backend_and_redundancy_flags_give_the_same_bounds() {
+    // card P2: --backend (auto | cdd | lrs) and --redundancy (none | duplicates | full) never
+    // change the bounds; the provenance records the choice
+    let reference = solve_json("iv_ate");
+    let mut variants: Vec<Vec<&str>> = vec![
+        vec!["--backend", "cdd"],
+        vec!["--backend", "cddlib", "--redundancy", "none"],
+        vec!["--backend", "auto", "--redundancy", "full"],
+        vec!["--redundancy", "duplicates"],
+    ];
+    if cfg!(feature = "lrs") {
+        variants.push(vec!["--backend", "lrs"]);
+        variants.push(vec!["--backend", "lrslib", "--redundancy", "full"]);
+    }
+    for args in variants {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: stdout={} stderr={}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        for k in ["lower", "upper", "observable_constraints"] {
+            assert_eq!(v[k], reference[k], "{args:?}: {k}");
+        }
+        let opts = &v["provenance"]["options"];
+        let backend = args
+            .iter()
+            .position(|a| *a == "--backend")
+            .map_or("auto", |i| args[i + 1]);
+        let expect = match backend {
+            "cdd" | "cddlib" => "cddlib",
+            "lrs" | "lrslib" => "lrslib",
+            b => b,
+        };
+        assert_eq!(opts["backend"], expect, "{args:?}");
+        let red = args
+            .iter()
+            .position(|a| *a == "--redundancy")
+            .map_or("duplicates", |i| args[i + 1]);
+        assert_eq!(opts["redundancy"], red, "{args:?}");
+    }
+    // an unknown backend is a usage error
+    let out = solve_with("iv_ate", &["--backend", "native"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+#[cfg(not(feature = "lrs"))]
+fn solve_backend_lrs_without_the_feature_is_an_error() {
+    let out = solve_with("iv_ate", &["--backend", "lrs"]);
+    assert_eq!(out.status.code(), Some(1));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], false);
+    assert!(v["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap()
+        .contains("lrs"));
+}
+
 fn exported_bounds(dir: &std::path::Path, case: &str) -> PathBuf {
     let p = dir.join(format!("{case}.bound.json"));
     cli()
