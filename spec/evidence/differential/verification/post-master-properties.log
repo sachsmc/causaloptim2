@@ -1,0 +1,23 @@
+   Compiling serde_json v1.0.154
+   Compiling co-model v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-model)
+   Compiling co-query v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-query)
+   Compiling co-gen v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-gen)
+   Compiling co-lp v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-lp)
+   Compiling co-bounds v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-bounds)
+    Finished `release` profile [optimized] target(s) in 15.20s
+     Running tests/properties.rs (target/release/deps/properties-54da84633676f205)
+
+running 2 tests
+test validity_and_tightness_automatic_sides ... automatic sides: 2000 generated, 1818 solved and checked (477 with monotonicity), 182 rejected by a diagnostic, 3636 points
+automatic sides: 2000 problems solved and checked in total (validity and tightness at 4000 points); rejections by code: {"L204": 188, "L208": 3}
+ok
+test validity_and_tightness_explicit_sides ... explicit sides: 2000 generated, 1769 solved and checked (461 with monotonicity), 231 rejected by a diagnostic, 3538 points
+explicit sides: 2000 problems solved and checked in total (validity and tightness at 4000 points); rejections by code: {"Q120": 262}
+ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 46.72s
+
+
+real	1m1,986s
+user	2m30,635s
+sys	0m3,495s
