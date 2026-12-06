@@ -83,8 +83,12 @@ mm <- from_causaloptim(g, effectt = "p{Y(M(X = 1)) = 1}")
 attr(mm, "rewrites")
 ```
 
-When 1.1.0's completion depends on the conditioning side, no explicit 2.0 query reproduces it;
-`from_causaloptim()` refuses with diagnostic `X101` rather than returning different bounds.
+The converter drops legacy assignments the 1.1.0 solver never reached. If a surviving
+intervention would spill into a parent that the legacy query kept natural, the rewrite sums
+over that parent's factual levels. When 1.1.0's completion leaves a query that genuinely depends
+on the conditioning side (D4), `from_causaloptim()` refuses with diagnostic `X101` rather than
+returning different bounds. With an empty left side, a no-op intervention can become a factual
+event instead.
 
 ### Variable-valued restrictions
 

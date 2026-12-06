@@ -29,6 +29,70 @@ NULL
 #' @export
 dimnames.co_bigq_matrix <- function(x) attr(x, "co_dimnames", exact = TRUE)
 
+# A bigq vector stores packed bytes. The base names attribute and the GMP
+# subsetter are unaware of each other's indexing. Keep names at element level.
+.co_named_bigq <- function(x, nm) {
+  if (is.null(nm)) return(x)
+  structure(x, class = c("co_named_bigq", "bigq"), co_names = nm)
+}
+
+.co_plain_bigq <- function(x) {
+  attr(x, "co_names") <- NULL
+  class(x) <- "bigq"
+  x
+}
+
+#' @export
+names.co_named_bigq <- function(x) attr(x, "co_names", exact = TRUE)
+
+#' @export
+`names<-.co_named_bigq` <- function(x, value) {
+  idx <- seq_along(x)
+  names(idx) <- value
+  .co_named_bigq(.co_plain_bigq(x), names(idx))
+}
+
+#' @export
+`[.co_named_bigq` <- function(x, i, ...) {
+  if (missing(i)) return(x)
+  idx <- stats::setNames(seq_along(x), names(x))[i]
+  raw <- .co_plain_bigq(x)
+  if (anyNA(idx)) {
+    # GMP's subscripting does not handle NA indices consistently. Convert
+    # only the selected elements through their lossless rational strings.
+    keep <- !is.na(idx)
+    vals <- rep(NA_character_, length(idx))
+    vals[keep] <- as.character(raw[unname(idx[keep])])
+    raw <- gmp::as.bigq(vals)
+  } else {
+    raw <- raw[unname(idx)]
+  }
+  .co_named_bigq(raw, names(idx))
+}
+
+#' @export
+`[[.co_named_bigq` <- function(x, i, ..., exact = TRUE) {
+  idx <- stats::setNames(seq_along(x), names(x))[[i, exact = exact]]
+  .co_plain_bigq(x)[[idx]]
+}
+
+#' @export
+`[<-.co_named_bigq` <- function(x, i, ..., value) {
+  idx <- stats::setNames(seq_along(x), names(x))
+  if (!missing(i)) idx <- idx[i]
+  if (anyNA(idx)) stop("replacement must index existing rational elements", call. = FALSE)
+  raw <- .co_plain_bigq(x)
+  raw[unname(idx)] <- value
+  .co_named_bigq(raw, names(x))
+}
+
+#' @export
+`[[<-.co_named_bigq` <- function(x, i, ..., value) {
+  idx <- stats::setNames(seq_along(x), names(x))[[i]]
+  x[idx] <- value
+  x
+}
+
 #' Convert to an exact rational string
 #'
 #' @param x A numeric, integer, or character vector of rationals.
@@ -105,11 +169,9 @@ dimnames.co_bigq_matrix <- function(x) attr(x, "co_dimnames", exact = TRUE)
   v <- unlist(x, use.names = FALSE)
   if (isTRUE(exact)) {
     .co_need_gmp()
-    out <- gmp::as.bigq(v)
-  } else {
-    out <- .co_rat_to_double(v)
+    return(.co_named_bigq(gmp::as.bigq(v), nm))
   }
-  stats::setNames(out, nm)
+  stats::setNames(.co_rat_to_double(v), nm)
 }
 
 #' @keywords internal

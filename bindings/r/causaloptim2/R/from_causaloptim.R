@@ -31,7 +31,9 @@
 #'   independently, rather than pairing the levels as a new 2.0 constraint would. They use
 #'   flat potential outcomes and single-letter bound variable names, as in the 1.x parser.
 #' * The query is rewritten so that 2.0's Rule P reproduces 1.1.0's completion. Only paths
-#'   starting at a variable set by the query are completed. A query whose
+#'   starting at a root set by the query are completed. Unreachable assignments are discarded.
+#'   Where Rule P would propagate a remaining intervention onto a path that 1.x kept natural,
+#'   the rewrite sums over the natural levels of the affected parent. A query whose
 #'   1.x meaning depends on the left side (the D4 case of `spec/query-language.md` §5.7, where
 #'   1.1.0 silently accepts a query it should reject) is **not** converted: an error is raised
 #'   instead, because no 2.0 query reproduces its `c0`.
@@ -89,7 +91,8 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   }), use.names = FALSE)
   if (!length(constraints_2x)) constraints_2x <- NULL
   parents <- stats::setNames(lapply(info$parents, renamed), renamed(names(info$parents)))
-  rewritten <- .co_1x_rewrite_query(query_2x, parents, renamed(names(info$levels)))
+  levels <- stats::setNames(unname(info$levels), renamed(names(info$levels)))
+  rewritten <- .co_1x_rewrite_query(query_2x, parents, levels)
   observation <- .co_1x_observation(info, obs_data, renamed)
   rename_edge <- function(e) list(from = renamed(e$from), to = renamed(e$to))
   doc <- .co_doc(
@@ -104,6 +107,18 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     metadata = list(citation = "Converted from causaloptim 1.x by causaloptim2::from_causaloptim()")
   )
   m <- .co_new_model(doc)
+  if (rewritten$d4 && length(doc$sides$left)) {
+    # Check the migrated event with the *legacy* partition, before it can be
+    # relaxed. A missed nonroot path is harmless if the legacy event is OnlyR.
+    checks <- check_query(m)
+    bad <- startsWith(checks$path, "/query") & checks$holds %in% FALSE
+    if (any(bad)) {
+      .co_abort(list(list(code = "X101", severity = "error", message = paste0(
+        "the 1.x query cannot be converted: its path completion leaves an event that depends on the left side ",
+        "(spec/query-language.md section 5.7, case D4). Write the explicit nested query you mean instead."
+      ))))
+    }
+  }
   if (!is.null(info$sides)) {
     m <- .co_drop_redundant_sides(m)
   }
@@ -206,6 +221,7 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   if (!igraph::is_directed(g) || is.null(nm) || anyNA(nm) || anyDuplicated(nm)) {
     stop("the 1.x graph must be directed with unique vertex names", call. = FALSE)
   }
+  if (!igraph::is_dag(g)) stop("the 1.x graph must be acyclic", call. = FALSE)
   n <- length(nm)
   lat <- igraph::vertex_attr(g, "latent")
   if (is.null(lat)) {
@@ -408,87 +424,75 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
 #' Reproduces 1.1.0's `create_effect_vector` completion as an explicit nested query, so that
 #' 2.0's Rule P gives the same meaning.
 #' @keywords internal
-.co_1x_rewrite_query <- function(query, parents, observed) {
+.co_1x_rewrite_query <- function(query, parents, levels) {
   ast <- parse_query(query)
   if (is.null(ast$ast)) {
     .co_abort(ast$diagnostics)
   }
   out <- ast$ast
-  terms <- out$expr$terms %||% list()
-  for (i in seq_along(terms)) {
-    f <- terms[[i]]$body$factor
-    if (is.null(f)) next
-    if (identical(f$type, "group")) {
-      out$expr$terms[[i]]$body$factor <- .co_1x_rewrite_expr(f$expr, parents, observed)
-      next
+  d4 <- FALSE
+  rewrite <- function(expr) {
+    for (i in seq_along(expr$terms)) {
+      f <- expr$terms[[i]]$body$factor
+      if (is.null(f)) next
+      if (identical(f$type, "group")) f$expr <- rewrite(f$expr)
+      if (identical(f$type, "prob")) {
+        natural <- character()
+        for (j in seq_along(f$events)) {
+          ev <- f$events[[j]]
+          if (!identical(ev$type, "counterfactual")) next
+          completed <- .co_1x_complete(ev$term, parents, levels)
+          natural <- union(natural, completed$natural)
+          d4 <<- d4 || completed$d4
+          f$events[[j]] <- if (length(completed$term$args)) {
+            ev$term <- completed$term
+            ev
+          } else {
+            list(type = "factual", var = ev$term$var, level = ev$level)
+          }
+        }
+        if (length(natural)) f <- .co_1x_natural_sum(f, natural, levels)
+      }
+      expr$terms[[i]]$body$factor <- f
     }
-    if (!identical(f$type, "prob")) next
-    events <- f$events
-    for (j in seq_along(events)) {
-      if (!identical(events[[j]]$type, "counterfactual")) next
-      events[[j]]$term <- .co_1x_complete(events[[j]]$term, parents, observed)
-    }
-    out$expr$terms[[i]]$body$factor$events <- events
+    expr
   }
-  list(query = .co_ast_print_query(out), changed = !identical(.co_ast_print_query(out), ast$canonical))
+  out$expr <- rewrite(out$expr)
+  text <- .co_ast_print_query(out)
+  list(query = text, changed = !identical(text, ast$canonical), d4 = d4)
 }
 
-#' @keywords internal
-.co_1x_rewrite_expr <- function(expr, parents, observed) {
-  terms <- expr$terms %||% list()
-  for (i in seq_along(terms)) {
-    f <- terms[[i]]$body$factor
-    if (is.null(f)) next
-    if (identical(f$type, "group")) {
-      expr$terms[[i]]$body$factor <- .co_1x_rewrite_expr(f$expr, parents, observed)
-      next
+# Build a parent-normal term from the path keys actually traversed by 1.x.
+.co_1x_complete <- function(term, parents, levels) {
+  flat <- c(list(term), .co_flat_args(term))
+  for (a in flat) {
+    v <- as.character(a$var$name)
+    if (!v %in% names(levels)) {
+      .co_abort(list(list(code = "Q101", severity = "error", message = paste("unknown variable", sQuote(v)))))
     }
-    if (!identical(f$type, "prob")) next
-    events <- f$events
-    for (j in seq_along(events)) {
-      if (!identical(events[[j]]$type, "counterfactual")) next
-      events[[j]]$term <- .co_1x_complete(events[[j]]$term, parents, observed)
+    if (identical(a$type, "set") && a$level$value >= levels[[v]]) {
+      .co_abort(list(list(code = "Q102", severity = "error", message = paste("level out of range for", sQuote(v)))))
     }
-    expr$terms[[i]]$body$factor$events <- events
   }
-  expr
-}
-
-#' Apply 1.x completion to one counterfactual term
-#' @keywords internal
-.co_1x_complete <- function(term, parents, observed) {
   paths <- .co_1x_intervene(term, parents)
   outcome <- as.character(term$var$name)
   top <- vapply(term$args %||% list(), function(a) as.character(a$var$name), character(1))
   triggered <- length(setdiff(parents[[outcome]] %||% character(0), top)) > 0
+  d4 <- FALSE
   if (triggered) {
-    bases <- unique(vapply(Filter(function(a) identical(a$type, "set"), .co_flat_args(term)),
-      function(a) as.character(a$var$name), character(1)
-    ))
+    bases <- unique(sub(" -> .*$", "", names(paths) %||% character()))
     for (b in bases) {
-      if (length(parents[[b]] %||% character(0))) {
-        # A non-root with all its reachable paths already set is not D4. In
-        # particular, fixing a mediator is valid and cuts the paths through it.
+      if (length(parents[[b]])) {
         missing <- setdiff(.co_root_paths(parents, outcome, from = b), names(paths))
-        if (!any(vapply(missing, function(p) {
-          !.co_1x_path_cut(strsplit(p, " -> ", fixed = TRUE)[[1L]], paths)
-        }, logical(1)))) next
-        .co_abort(list(list(
-          code = "X101", severity = "error",
-          message = sprintf(
-            paste0(
-              "the 1.x query cannot be converted: its path completion is triggered for %s, ",
-              "which has an observed parent, so 1.1.0's coefficients come from an event that ",
-              "depends on the left side (spec/query-language.md section 5.7, case D4). Write the ",
-              "explicit nested query you mean instead."
-            ), sQuote(b)
-          )
-        )))
+        d4 <- any(vapply(missing, function(p) {
+          nodes <- strsplit(p, " -> ", fixed = TRUE)[[1L]]
+          length(nodes) >= 2L && !.co_1x_path_cut(nodes, paths)
+        }, logical(1)))
+        if (d4) break
       }
     }
   }
-  args <- term$args %||% list()
-  completed <- character()
+  args <- list()
   for (p in names(paths)) {
     nodes <- strsplit(p, " -> ", fixed = TRUE)[[1]]
     n <- length(nodes)
@@ -498,15 +502,70 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     # A shorter assignment on the same path prevents 1.x from reaching this node.
     if (.co_1x_path_cut(nodes, paths)) next
     args <- .co_insert_path(args, nodes, paths[[p]])
-    if (n > 2L) completed <- c(completed, nodes[1L])
   }
-  # Remove shortcuts now written explicitly, without removing direct assignments
-  # or nested contexts (which can override a root's level on one path).
-  term$args <- Filter(function(a) {
-    v <- as.character(a$var$name)
-    !identical(a$type, "set") || !v %in% completed || v %in% parents[[outcome]]
-  }, args)
-  term
+  term$args <- args
+  natural <- character()
+  reset_natural <- function(t) {
+    binding <- vapply(t$args, function(a) a$var$name, character(1))
+    reaches_binding <- function(node) {
+      node %in% binding || any(vapply(parents[[node]], reaches_binding, logical(1)))
+    }
+    for (i in seq_along(t$args)) {
+      if (identical(t$args[[i]]$type, "nested")) t$args[[i]] <- reset_natural(t$args[[i]])
+    }
+    if (length(binding)) {
+      for (p in setdiff(parents[[t$var$name]], binding)) {
+        if (!reaches_binding(p)) next
+        # 2.0 would inherit an intervention here; evaluate this parent naturally
+        # instead by setting it to its observed (possibly latent) factual value.
+        t$args <- c(t$args, list(list(type = "natural", var = list(name = p))))
+        natural <<- union(natural, p)
+      }
+    }
+    t
+  }
+  term <- reset_natural(term)
+  list(term = term, natural = natural, d4 = d4)
+}
+
+# Replace each natural reset with its level in one disjoint joint event. Use
+# the same factual value at every occurrence of that variable in the event.
+.co_1x_natural_sum <- function(f, natural, levels) {
+  factual <- Filter(function(e) identical(e$type, "factual"), f$events)
+  values <- function(v) {
+    seen <- unique(vapply(Filter(function(e) identical(e$var$name, v), factual),
+      function(e) as.integer(e$level$value), integer(1)))
+    if (length(seen) == 1L) seen else seq_len(levels[[v]]) - 1L
+  }
+  grid <- expand.grid(stats::setNames(lapply(natural, values), natural), KEEP.OUT.ATTRS = FALSE)
+  terms <- lapply(seq_len(nrow(grid)), function(i) {
+    row <- grid[i, , drop = FALSE]
+    reset <- function(t) {
+      for (j in seq_along(t$args)) {
+        a <- t$args[[j]]
+        if (identical(a$type, "natural")) {
+          a$type <- "set"
+          a$level <- list(value = row[[a$var$name]])
+        } else if (identical(a$type, "nested")) {
+          a <- reset(a)
+        }
+        t$args[[j]] <- a
+      }
+      t
+    }
+    prob <- f
+    prob$events <- lapply(f$events, function(e) {
+      if (identical(e$type, "counterfactual")) e$term <- reset(e$term)
+      e
+    })
+    for (v in natural) {
+      val <- row[[v]]
+      if (any(vapply(factual, function(e) e$var$name == v && e$level$value == val, logical(1)))) next
+      prob$events <- c(prob$events, list(list(type = "factual", var = list(name = v), level = list(value = val))))
+    }
+    list(sign = "plus", body = list(factor = prob))
+  })
+  if (length(terms) == 1L) terms[[1L]]$body$factor else list(type = "group", expr = list(terms = terms))
 }
 
 .co_1x_path_cut <- function(nodes, paths) {
@@ -574,62 +633,21 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   acc
 }
 
-#' Insert one explicit path into an argument list
-#' @keywords internal
+# Insert from the outcome back toward the set argument, sharing the nested
+# context between paths with the same suffix.
 .co_insert_path <- function(args, nodes, level) {
   k <- length(nodes)
-  # nodes[k] is the outcome; the argument added to it is nodes[k-1] (nested) or nodes[1] (set)
+  parent <- nodes[k - 1L]
   if (k == 2L) {
-    # a direct edge root -> outcome: the outcome gets the forced level of the root
-    return(.co_merge_one(args, list(type = "set", var = list(name = nodes[1]), level = list(value = level))))
+    return(c(args, list(list(type = "set", var = list(name = parent), level = list(value = level)))))
   }
-  if (k == 3L) {
-    inner <- list(list(type = "set", var = list(name = nodes[1]), level = list(value = level)))
-    return(.co_merge_nested(args, nodes[2], inner))
+  i <- match(parent, vapply(args, function(a) a$var$name, character(1)))
+  if (is.na(i)) {
+    i <- length(args) + 1L
+    args[[i]] <- list(type = "nested", var = list(name = parent), args = list())
   }
-  inner <- .co_args_for(nodes[-k], level)
-  .co_merge_nested(args, nodes[k - 1L], inner)
-}
-
-#' Arguments for the last node of `nodes`, forcing `nodes[1]` to `level`
-#' @keywords internal
-.co_args_for <- function(nodes, level) {
-  if (length(nodes) == 2L) {
-    return(list(list(type = "set", var = list(name = nodes[1]), level = list(value = level))))
-  }
-  list(.co_nested(nodes[length(nodes)], .co_args_for(nodes[-length(nodes)], level)))
-}
-
-#' @keywords internal
-.co_nested <- function(var, args) {
-  list(type = "nested", var = list(name = var), args = args)
-}
-
-#' Merge a nested argument into an argument list (by variable name)
-#' @keywords internal
-.co_merge_nested <- function(args, var, inner) {
-  for (i in seq_along(args)) {
-    if (identical(args[[i]]$type, "nested") && identical(as.character(args[[i]]$var$name), var)) {
-      for (a in inner) {
-        args[[i]]$args <- .co_merge_one(args[[i]]$args, a)
-      }
-      return(args)
-    }
-  }
-  c(args, list(.co_nested(var, inner)))
-}
-
-#' @keywords internal
-.co_merge_one <- function(args, a) {
-  if (identical(a$type, "nested")) {
-    return(.co_merge_nested(args, as.character(a$var$name), a$args))
-  }
-  for (i in seq_along(args)) {
-    if (identical(args[[i]]$type, "set") && identical(as.character(args[[i]]$var$name), as.character(a$var$name))) {
-      return(args)
-    }
-  }
-  c(args, list(a))
+  args[[i]]$args <- .co_insert_path(args[[i]]$args, nodes[-k], level)
+  args
 }
 
 # ------------------------------------------------------------------ printing

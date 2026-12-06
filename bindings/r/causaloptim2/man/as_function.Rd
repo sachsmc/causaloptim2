@@ -12,8 +12,9 @@ as_function(b, exact = FALSE)
 \item{exact}{Return \code{gmp::bigq} values instead of doubles.}
 }
 \value{
-An R closure \code{f(probs)} returning a named numeric vector \code{c(lower = , upper = )}; the
-vectorised form \code{f(probs, data.frame = TRUE)} returns the data frame of \code{\link[=evaluate]{evaluate()}}.
+An R closure \code{f(probs)} returning a named vector with \code{lower} and \code{upper} (numeric
+or \code{gmp::bigq}, as requested); \code{f(probs, data.frame = TRUE)} returns the data frame of
+\code{\link[=evaluate]{evaluate()}}.
 }
 \description{
 Bounds as a function

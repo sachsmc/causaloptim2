@@ -36,6 +36,8 @@ column per variable plus a \code{prob} column).
 \code{Freq}, or \code{prob} column; or a named vector of cell counts using observable names.
 Named cells must refer to the same set of variables. Conditional observables are
 normalised within their conditioning stratum, exactly.
+\item Model variables take precedence over weight-column aliases. Give the weight column
+a name distinct from all observed variables. \code{..count} works for both kinds of tables.
 \item \code{data}: individual-level data, one row per unit, one column per observed variable. Use
 zero-based integer indices or the model's declared labels. Character and factor values are
 matched by label, never by factor order. Without a declared label mapping, strings such

@@ -27,7 +27,7 @@ for applying bounds to data.
 The engine is exact, and a double \code{p} is read as its shortest decimal rational, so a \code{p} that
 is only \emph{approximately} a distribution of the model (every \code{p} computed in floating point,
 including \code{sample_distribution()}) is generally a hair outside it and the LP is infeasible.
-Pass exact rationals for such \code{p}: character values such as
+Pass exact rationals for such \code{p}: values from
 \code{observable_probs(b, counts = d, exact = TRUE)} or a row of
 \code{\link[=sample_distribution_rational]{sample_distribution_rational()}}. \code{\link[=evaluate]{evaluate()}} has no such requirement, because it only
 evaluates the bound terms at \code{p}.

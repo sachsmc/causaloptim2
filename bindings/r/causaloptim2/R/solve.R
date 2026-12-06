@@ -113,7 +113,7 @@ solve_many <- function(models, ..., parallel = TRUE) {
 #' The engine is exact, and a double `p` is read as its shortest decimal rational, so a `p` that
 #' is only *approximately* a distribution of the model (every `p` computed in floating point,
 #' including `sample_distribution()`) is generally a hair outside it and the LP is infeasible.
-#' Pass exact rationals for such `p`: character values such as
+#' Pass exact rationals for such `p`: values from
 #' `observable_probs(b, counts = d, exact = TRUE)` or a row of
 #' [sample_distribution_rational()]. [evaluate()] has no such requirement, because it only
 #' evaluates the bound terms at `p`.
@@ -154,12 +154,12 @@ solve_at <- function(m, probs, exact = FALSE) {
 #' The exactness hint for a distribution given as doubles
 #' @keywords internal
 .co_exact_p_hint <- function(probs) {
-  if (is.character(probs)) {
+  if (is.character(probs) || inherits(probs, "bigq")) {
     return(NA_character_)
   }
   paste0(
     "the engine is exact, and a double `p` is read as its shortest decimal rational, so it is ",
-    "generally a hair outside the model. Pass exact rationals: character values such as ",
+    "generally a hair outside the model. Pass exact rationals: values from ",
     "`observable_probs(b, counts = d, exact = TRUE)` or a row of `sample_distribution_rational()`."
   )
 }
@@ -175,9 +175,8 @@ solve_at <- function(m, probs, exact = FALSE) {
     nms[!is.na(hit)] <- observables(x)[hit[!is.na(hit)]]
   }
   values <- .co_rat(probs)
-  # Older gmp releases report names padded to the raw storage length, rather than
-  # the number of rationals. Work with the rational elements, not the backing bytes.
-  nms <- nms[seq_along(values)]
+  # Also accept user-created bigq vectors with base names padded to their byte length.
+  if (inherits(probs, "bigq") && length(nms) > length(values)) nms <- nms[seq_along(values)]
   if (anyNA(nms) || any(!nzchar(nms)) || anyDuplicated(nms)) {
     stop("`probs` must have unique observable names", call. = FALSE)
   }

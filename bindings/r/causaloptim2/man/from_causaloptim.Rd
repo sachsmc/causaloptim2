@@ -56,7 +56,9 @@ query and the constraints are rewritten accordingly.
 independently, rather than pairing the levels as a new 2.0 constraint would. They use
 flat potential outcomes and single-letter bound variable names, as in the 1.x parser.
 \item The query is rewritten so that 2.0's Rule P reproduces 1.1.0's completion. Only paths
-starting at a variable set by the query are completed. A query whose
+starting at a root set by the query are completed. Unreachable assignments are discarded.
+Where Rule P would propagate a remaining intervention onto a path that 1.x kept natural,
+the rewrite sums over the natural levels of the affected parent. A query whose
 1.x meaning depends on the left side (the D4 case of \code{spec/query-language.md} §5.7, where
 1.1.0 silently accepts a query it should reject) is \strong{not} converted: an error is raised
 instead, because no 2.0 query reproduces its \code{c0}.

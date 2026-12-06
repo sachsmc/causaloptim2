@@ -4,7 +4,7 @@
 \alias{.co_1x_rewrite_query}
 \title{Rewrite a 1.x query into explicit nesting}
 \usage{
-.co_1x_rewrite_query(query, parents, observed)
+.co_1x_rewrite_query(query, parents, levels)
 }
 \description{
 Reproduces 1.1.0's \code{create_effect_vector} completion as an explicit nested query, so that

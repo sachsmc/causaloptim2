@@ -32,6 +32,73 @@ test_that("empirical ingestion rejects out-of-range levels even in an unused cel
   }
 })
 
+test_that("empirical weights cannot shadow observed variables", {
+  b <- solve(model("N -> Y; N <-> Y", query = "ATE(N -> Y)"))
+  ct <- data.frame(N = 0:1, Y = 0:1, count = c(2L, 1L))
+  rows <- ct[rep(1:2, ct$count), c("N", "Y")]
+  expected <- evaluate(b, data = rows)
+  expect_identical(evaluate(b, counts = ct), expected)
+  expect_identical(evaluate(from_json(to_json(b)), counts = ct), expected)
+  expect_error(evaluate(b, counts = transform(ct, Freq = 1L)), "exactly one.*weight column")
+  boot <- bootstrap(b, counts = ct, n_boot = 8L, seed = 1L)
+  expect_identical(unname(boot$point), c(expected$lower, expected$upper))
+  set.seed(1L)
+  draws <- lapply(1:8, function(i) {
+    evaluate(b, counts = transform(ct, count = stats::rmultinom(1L, 3L, ct$count)[, 1L]))
+  })
+  expect_identical(attr(boot$replicates, "p"), lapply(draws, function(ev) attr(ev, "p")[[1L]]))
+
+  b <- solve(model("P -> Y; P <-> Y", query = "ATE(P -> Y)"))
+  tab <- data.frame(P = 0:1, Y = 0:1, prob = c("2/3", "1/3"))
+  expect_identical(evaluate(b, probs = tab), evaluate(b, data = data.frame(P = rows$N, Y = rows$Y)))
+  expect_error(evaluate(b, probs = transform(tab, probability = prob)), "exactly one.*weight column")
+
+  b <- solve(model("count -> Freq; count <-> Freq", query = "ATE(count -> Freq)"))
+  d <- data.frame(count = rows$N, Freq = rows$Y)
+  expected <- evaluate(b, data = d)
+  expect_identical(evaluate(b, counts = table(d)), expected)
+  expect_identical(evaluate(b, counts = 3 * attr(expected, "p")[[1L]]), expected)
+})
+
+test_that("named exact maps index by rational element and round-trip into the engine", {
+  skip_if_not_installed("gmp")
+  m <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  b <- solve(m)
+  d <- data.frame(X = c(0L, 0L, 1L), Y = c(0L, 0L, 1L))
+  p <- observable_probs(b, data = d, exact = TRUE)
+  ids <- observables(b)
+  expect_s3_class(p, "bigq")
+  expect_setequal(names(p), ids)
+  expect_length(names(p), length(p))
+  expect_identical(names(p[rev(ids)]), rev(ids))
+  expect_identical(names(p[2:3]), names(p)[2:3])
+  expect_identical(as.character(p["p_X_0_Y_0"]), "2/3")
+  expect_identical(as.character(p[["p_X_0_Y_0"]]), "2/3")
+  expect_identical(is.na(p[c("no_such_cell", "p_X_0_Y_0")]), c(TRUE, FALSE))
+  expect_identical(as.character(sum(p)), "1")
+  expect_error(p[["no_such_cell"]], "subscript out of bounds")
+  expect_identical(evaluate(b, probs = p[rev(ids)], exact = TRUE), evaluate(b, data = d, exact = TRUE))
+  expect_identical(as.character(as_function(b, exact = TRUE)(p)[["upper"]]), "1")
+  at <- solve_at(m, p, exact = TRUE)
+  expect_identical(as.character(at$lower), "0")
+  expect_identical(as.character(at$upper), "1")
+  wit <- certify_at(b, p)
+  expect_true(verify_certificate(wit, p))
+  expect_identical(as.character(wit$witnesses$at[[1L]][["p_X_0_Y_0"]]), "2/3")
+  q <- wit$witnesses$q[[1L]]
+  nm <- names(q)[which(q != 0)[1L]]
+  wit$witnesses$q[[1L]][[nm]] <- q[[nm]] + gmp::as.bigq("1/1000000000000")
+  expect_identical(verify_certificate(wit, p)$code, "C401")
+
+  term <- lower_terms(b, exact = TRUE)
+  ev <- evaluate(b, probs = p, exact = TRUE)
+  v <- term$coefficients[[ev$lower_term]]
+  expect_s3_class(v, "bigq")
+  expect_true(length(v) > 0L)
+  expect_identical(v[[names(v)[1L]]], v[[1L]])
+  expect_true(term$constant[ev$lower_term] + sum(v * p[names(v)]) == ev$lower)
+})
+
 test_that("bootstrap does not discard or resample empty strata", {
   b <- solve(model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)"))
   d <- data.frame(Z = 0:1, X = 0:1, Y = 0:1)

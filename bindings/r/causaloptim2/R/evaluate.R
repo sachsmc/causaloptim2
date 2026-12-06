@@ -14,6 +14,8 @@
 #'   `Freq`, or `prob` column; or a named vector of cell counts using observable names.
 #'   Named cells must refer to the same set of variables. Conditional observables are
 #'   normalised within their conditioning stratum, exactly.
+#' * Model variables take precedence over weight-column aliases. Give the weight column
+#'   a name distinct from all observed variables. `..count` works for both kinds of tables.
 #' * `data`: individual-level data, one row per unit, one column per observed variable. Use
 #'   zero-based integer indices or the model's declared labels. Character and factor values are
 #'   matched by label, never by factor order. Without a declared label mapping, strings such
@@ -93,15 +95,14 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     is_obs_col <- nms %in% c(obs, disp)
     if (all(is_obs_col)) {
       scen <- lapply(seq_len(nrow(probs)), function(i) {
-        stats::setNames(lapply(probs, function(col) .co_rat(col[i])), nms)
+        row <- vapply(probs, function(col) .co_rat(col[i]), character(1))
+        .co_probs_json(stats::setNames(row, nms), b)
       })
       return(list(probabilities = scen))
     }
-    weight <- which(tolower(names(probs)) %in% c("prob", "p", "probability"))
-    if (length(weight) != 1L) {
-      stop("a probability data frame must have one column per observable, or one column per variable plus a `prob` column", call. = FALSE)
-    }
-    return(list(counts = .co_table_json(probs, names(probs)[weight], b = b)))
+    weight <- .co_weight_column(probs, b, c("prob", "p", "probability", "..count"),
+      "a probability table needs exactly one `prob`, `p`, `probability` or `..count` weight column apart from observed variables")
+    return(list(counts = .co_table_json(probs, weight, b = b)))
   }
   list(probabilities = .co_probs_json(probs, b))
 }
@@ -153,6 +154,14 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
   unique(as.character(unlist(lapply(b$result$observables, function(o) c(names(o$event), names(o$given))))))
 }
 
+.co_weight_column <- function(x, b, aliases, message) {
+  nms <- names(x)
+  if (anyDuplicated(nms)) stop("data column names must be unique", call. = FALSE)
+  matches <- nms[tolower(nms) %in% aliases & !nms %in% .co_observed_vars(b)]
+  if (length(matches) != 1L) stop(message, call. = FALSE)
+  matches[[1L]]
+}
+
 .co_variable_encoding <- function(b) {
   vars <- b$model$document$variables
   if (is.null(vars)) return(b$result$extensions[["x-causaloptim2-r-encoding"]]$variables)
@@ -196,7 +205,7 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
 #' @param x A `co_bounds` (a `co_model` is solved first, which needs vertex enumeration).
 #' @param counts,data As in [evaluate()].
 #' @param exact Return `gmp::bigq` instead of doubles.
-#' @return A named numeric vector over the observables.
+#' @return A named vector over the observables (numeric or `gmp::bigq`, as requested).
 #' @export
 observable_probs <- function(x, counts = NULL, data = NULL, exact = FALSE) {
   b <- if (inherits(x, "co_model")) solve(x) else x
@@ -279,8 +288,9 @@ check_observable_constraints <- function(b, probs = NULL, counts = NULL, data = 
 #'
 #' @param b A `co_bounds`.
 #' @param exact Return `gmp::bigq` values instead of doubles.
-#' @return An R closure `f(probs)` returning a named numeric vector `c(lower = , upper = )`; the
-#'   vectorised form `f(probs, data.frame = TRUE)` returns the data frame of [evaluate()].
+#' @return An R closure `f(probs)` returning a named vector with `lower` and `upper` (numeric
+#'   or `gmp::bigq`, as requested); `f(probs, data.frame = TRUE)` returns the data frame of
+#'   [evaluate()].
 #' @export
 as_function <- function(b, exact = FALSE) {
   .co_check_bounds(b)
@@ -290,6 +300,9 @@ as_function <- function(b, exact = FALSE) {
       return(evaluate(b, probs = probs, exact = exact))
     }
     ev <- evaluate(b, probs = probs, exact = exact)
+    if (isTRUE(exact)) {
+      return(.co_num_map(list(lower = as.character(ev$lower[[1L]]), upper = as.character(ev$upper[[1L]])), TRUE))
+    }
     c(lower = ev$lower[[1]], upper = ev$upper[[1]])
   }
 }

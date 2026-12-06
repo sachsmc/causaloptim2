@@ -168,7 +168,7 @@ fmt <- function(x) if (inherits(x, "bigq")) as.character(x) else format(x, digit
 #' @keywords internal
 .co_counts_frame <- function(counts, b = NULL) {
   if (is.table(counts) || (is.array(counts) && length(dim(counts)) > 1L)) {
-    counts <- as.data.frame(counts, stringsAsFactors = FALSE)
+    counts <- as.data.frame(as.table(counts), responseName = "..count", stringsAsFactors = FALSE)
   }
   if (!is.data.frame(counts) && is.atomic(counts) && !is.null(names(counts)) && !is.null(b)) {
     values <- unname(counts)
@@ -186,15 +186,13 @@ fmt <- function(x) if (inherits(x, "bigq")) as.character(x) else format(x, digit
       stop("named counts must describe cells over the same variables", call. = FALSE)
     }
     counts <- as.data.frame(do.call(rbind, lapply(assignments, function(a) unlist(a[vars]))))
-    counts$count <- values
+    counts[["..count"]] <- values
   }
   if (!is.data.frame(counts)) {
     stop("`counts` must be a data frame, table or named vector", call. = FALSE)
   }
-  wcol <- names(counts)[tolower(names(counts)) %in% c("count", "n", "freq", "prob", "p", "probability", "..count")]
-  if (length(wcol) != 1L) {
-    stop("`counts` needs exactly one count, n, Freq or prob column", call. = FALSE)
-  }
-  attr(counts, "weight") <- wcol[1]
+  attr(counts, "weight") <- .co_weight_column(counts, b,
+    c("count", "n", "freq", "prob", "p", "probability", "..count"),
+    "`counts` needs exactly one count, n, Freq, prob or ..count weight column apart from observed variables")
   counts
 }

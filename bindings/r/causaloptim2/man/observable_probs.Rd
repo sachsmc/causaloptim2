@@ -14,7 +14,7 @@ observable_probs(x, counts = NULL, data = NULL, exact = FALSE)
 \item{exact}{Return \code{gmp::bigq} instead of doubles.}
 }
 \value{
-A named numeric vector over the observables.
+A named vector over the observables (numeric or \code{gmp::bigq}, as requested).
 }
 \description{
 The \code{p} vector the bounds are functions of (conditional cells under the observation regime),

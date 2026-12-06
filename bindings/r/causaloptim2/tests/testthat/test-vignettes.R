@@ -181,6 +181,57 @@ test_that("legacy completion does not cross a fixed mediator", {
   expect_setequal(intervention_paths(m)$path, c("M -> Y", "X -> N -> Y"))
 })
 
+test_that("legacy migration reproduces D2, long paths, and an all-right D4", {
+  skip_if_not_installed("causaloptim", minimum_version = "1.1.0")
+  compare <- function(g, q) {
+    g <- causaloptim::initialize_graph(g)
+    old <- causaloptim::analyze_graph(g, constraints = NULL, effectt = q)
+    oracle <- causaloptim::interpret_bounds(causaloptim::optimize_effect_2(old)$bounds, old$parameters)
+    points <- diag(length(old$parameters))
+    colnames(points) <- old$parameters
+    # Agreement at unit mass alone need not imply agreement in the interior.
+    points <- rbind(points, rep(1 / ncol(points), ncol(points)))
+    expected <- t(apply(points, 1L, function(p) endpoints(do.call(oracle, as.list(p)))))
+    model <- from_causaloptim(g, q)
+    got <- evaluate(solve(model), probs = as.data.frame(points))
+    expect_true(all(got$valid))
+    within_1e12(as.matrix(got[c("lower", "upper")]), expected)
+    # Compare the full objective on every response type against 1.x, before projection.
+    problem <- compile_model(model, merge_columns = FALSE)
+    types <- response_types(problem, full = TRUE)
+    lut <- match(types$name_1x, old$variables)
+    expect_false(anyNA(lut))
+    expect_equal(unname(objective(problem)$total), as.numeric(old$c0)[lut])
+    model
+  }
+  diamond <- igraph::graph_from_literal(X -+ M, M -+ N, N -+ Y, X -+ Y, Ur -+ X:M:N:Y)
+  d2 <- compare(diamond, "p{Y(N(X = 0), X = 1) = 1}")
+  expect_false("X -> M -> N -> Y" %in% intervention_paths(d2)$path)
+  expect_setequal(intervention_paths(d2)$path, c("X -> Y", "N -> Y"))
+  # A factual N event supplies the same natural value without a sum.
+  joint <- compare(diamond, "p{Y(N(X = 0), X = 1) = 1; N = 0}")
+  expect_identical(attr(joint, "rewrites")$query_2x, "p{Y(X = 1, N = 0) = 1; N = 0}")
+
+  chain <- igraph::graph_from_literal(X -+ M, M -+ N, N -+ Y, Ur -+ X:M:N:Y)
+  for (q in c("p{Y(X = 1) = 1}", "p{Y(N(M(X = 1))) = 1}")) {
+    m <- compare(chain, q)
+    expect_identical(intervention_paths(m)$path, "X -> M -> N -> Y")
+  }
+  all_right <- igraph::graph_from_literal(Z -+ X, X -+ M, M -+ Y, Ur -+ Z:X:M:Y)
+  d4 <- compare(all_right, "p{Y(X = 1) = 1}")
+  expect_identical(attr(d4, "rewrites")$query_2x, "p{Y = 1}")
+})
+
+test_that("D3 legacy completion uses the first occurrence of a root", {
+  g <- igraph::graph_from_literal(X -+ M, X -+ N, M -+ Y, N -+ Y, X -+ Y, Ur -+ X:M:N:Y)
+  for (args in c("X = 1, M(X = 0)", "M(X = 0), X = 1")) {
+    m <- from_causaloptim(g, paste0("p{Y(", args, ") = 1}"))
+    p <- intervention_paths(m)
+    expect_identical(p$level[match(c("X -> Y", "X -> M -> Y", "X -> N -> Y"), p$path)],
+      c(1L, 0L, as.integer(startsWith(args, "X"))))
+  }
+})
+
 test_that("the 1.x text export is readable by causaloptim 1.x interpret_bounds()", {
   skip_if_not_installed("causaloptim", minimum_version = "1.1.0")
   case <- cases[["certification-iv"]]
