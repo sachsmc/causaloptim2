@@ -39,6 +39,10 @@ pub mod codes {
     /// `B305`: the constraints are contradictory (no response-type distribution satisfies
     /// them).
     pub const INFEASIBLE_CONSTRAINTS: &str = "B305";
+    /// `B306`: hyperarc construction exceeded its work limit or overflowed.
+    pub const HYPERARC_LIMIT: &str = "B306";
+    /// `B307`: hyperarc encoding requested for a model with symbolic parameters.
+    pub const HYPERARC_PARAMETERS: &str = "B307";
     /// `Q121`: a probability constraint with symbolic parameters (card X2; the bound-result
     /// schema 1.0 has no parameter coefficients).
     pub const PARAMETERS_UNSUPPORTED: &str = "Q121";
@@ -58,6 +62,11 @@ pub struct SolveOptions {
     /// `redundant`; default [`Redundancy::Duplicates`], see
     /// `spec/decisions/backend-selection.md`). Recorded in `provenance.options`.
     pub redundancy: Redundancy,
+    /// Reduce full response types into side-specific hyperarc fibers. None disables it;
+    /// Some(limit) bounds full-type × left-configuration evaluations.
+    pub hyperarc_max_work: Option<u64>,
+    /// Remove terms dominated over the feasible observable domain (default true).
+    pub prune: bool,
 }
 
 impl Default for SolveOptions {
@@ -67,6 +76,8 @@ impl Default for SolveOptions {
             observable_constraints: true,
             created: None,
             redundancy: Redundancy::default(),
+            hyperarc_max_work: None,
+            prune: true,
         }
     }
 }
@@ -109,12 +120,27 @@ pub struct DualSide {
     pub problem: DualProblem,
     /// Its generators (backend order).
     pub generators: Generators,
-    /// For each vertex, the index of its term in the bound.
+    /// For each vertex, the index of its term in `unpruned_bound`.
     pub term_of_vertex: Vec<usize>,
+    /// The canonical bound before dominance pruning.
+    pub unpruned_bound: Bound,
+    /// For each unpruned term, its result-bound index, or None if removed.
+    pub old_to_new: Vec<Option<usize>>,
+    /// Indices of retained terms in `unpruned_bound`.
+    pub kept_indices: Vec<usize>,
     /// The library that enumerated the vertices (`"cddlib"`, `"lrslib"`).
     pub enumerated_by: &'static str,
     /// Rows of the dual H-representation the backend enumerated (after redundancy removal).
     pub rows_enumerated: usize,
+}
+
+impl DualSide {
+    /// Result-bound term index for a vertex, or None when its term was pruned.
+    pub fn result_term_of_vertex(&self, vertex: usize) -> Option<usize> {
+        self.term_of_vertex
+            .get(vertex)
+            .and_then(|&old| self.old_to_new.get(old).copied().flatten())
+    }
 }
 
 /// Wall-clock time of each stage.
@@ -139,6 +165,8 @@ pub struct Solved {
     pub result: BoundResult,
     /// The construction stage.
     pub compiled: Compiled,
+    /// Side-specific hyperarc problems and full-type fiber mappings, when enabled.
+    pub hyperarc: Option<co_lp::HyperarcEncoding>,
     /// The observable domain (identities used for canonical terms).
     pub domain: Domain,
     /// Lower-bound dual.
@@ -301,12 +329,12 @@ struct Enumerated {
 }
 
 fn enumerate(
-    compiled: &Compiled,
+    lp: &co_lp::LinearProblem,
     side: Side,
     redundancy: Redundancy,
     backend: &dyn PolyBackend,
 ) -> Result<Enumerated, SolveError> {
-    let problem = DualProblem::new(compiled.problem(), side);
+    let problem = DualProblem::new(lp, side);
     let fail = |what: &str, e: crate::backend::BackendError| {
         SolveError::one(
             codes::BACKEND_FAILED,
@@ -394,12 +422,18 @@ fn terms(e: Enumerated, domain: &Domain) -> (Bound, DualSide) {
         Side::Lower => BoundKind::Max,
         Side::Upper => BoundKind::Min,
     };
+    let bound = Bound { kind, terms };
+    let kept_indices = (0..bound.terms.len()).collect::<Vec<_>>();
+    let old_to_new = kept_indices.iter().copied().map(Some).collect();
     (
-        Bound { kind, terms },
+        bound.clone(),
         DualSide {
             problem,
             generators,
             term_of_vertex,
+            unpruned_bound: bound,
+            old_to_new,
+            kept_indices,
             enumerated_by: library,
             rows_enumerated: rows,
         },
@@ -472,12 +506,18 @@ fn joint_terms(
     } else {
         BoundKind::Min
     };
+    let bound = Bound { kind, terms: ts };
+    let kept_indices = (0..bound.terms.len()).collect::<Vec<_>>();
+    let old_to_new = kept_indices.iter().copied().map(Some).collect();
     (
-        Bound { kind, terms: ts },
+        bound.clone(),
         DualSide {
             problem,
             generators,
             term_of_vertex: mapping,
+            unpruned_bound: bound,
+            old_to_new,
+            kept_indices,
             enumerated_by: library,
             rows_enumerated: rows,
         },
@@ -565,11 +605,30 @@ pub fn solve(
         }
     }
 
+    if parameterized && opts.hyperarc_max_work.is_some() {
+        return Err(SolveError::one(
+            codes::HYPERARC_PARAMETERS,
+            "Hyperarc encoding is not supported for a model with symbolic parameters: the side-specific hyperarc duals do not carry the full-LP coordinates the sensitivity construction needs. Solve without hyperarc, or drop the parameters.",
+        ));
+    }
+    let hyperarc = opts
+        .hyperarc_max_work
+        .map(|limit| {
+            compiled.hyperarc_encoding(limit).map_err(|e| {
+                SolveError::one(
+                    codes::HYPERARC_LIMIT,
+                    format!("Hyperarc encoding failed: {e}"),
+                )
+            })
+        })
+        .transpose()?;
+    let lower_lp = hyperarc.as_ref().map_or(problem, |h| &h.lower);
+    let upper_lp = hyperarc.as_ref().map_or(problem, |h| &h.upper);
     let t1 = Instant::now();
-    let lower_e = enumerate(&compiled, Side::Lower, opts.redundancy, backend)?;
+    let lower_e = enumerate(lower_lp, Side::Lower, opts.redundancy, backend)?;
     let t_lower = t1.elapsed();
     let t2 = Instant::now();
-    let upper_e = enumerate(&compiled, Side::Upper, opts.redundancy, backend)?;
+    let upper_e = enumerate(upper_lp, Side::Upper, opts.redundancy, backend)?;
     let t_upper = t2.elapsed();
 
     let t3 = Instant::now();
@@ -614,16 +673,32 @@ pub fn solve(
     };
     let t_obs = t3.elapsed();
     let libraries: BTreeSet<&str> = [lower_e.library, upper_e.library].into();
-    let (lower_bound, lower) = if let Some(s) = &sensitivity {
+    // Pruning runs over the observable polytope only and does not handle
+    // `parameter_coefficients` or the joint (observable, δ) domain, so it is skipped for
+    // parameterised models; provenance records what actually ran.
+    let prune_effective = opts.prune && !parameterized;
+    let (mut lower_bound, mut lower) = if let Some(s) = &sensitivity {
         joint_terms(lower_e, &domain, s)
     } else {
         terms(lower_e, &domain)
     };
-    let (upper_bound, upper) = if let Some(s) = &sensitivity {
+    let (mut upper_bound, mut upper) = if let Some(s) = &sensitivity {
         joint_terms(upper_e, &domain, s)
     } else {
         terms(upper_e, &domain)
     };
+    if prune_effective {
+        for (bound, side, lp) in [
+            (&mut lower_bound, &mut lower, lower_lp),
+            (&mut upper_bound, &mut upper, upper_lp),
+        ] {
+            let pruned = crate::dominance::prune_bound(bound, lp, backend)
+                .map_err(|e| backend_err("dominance pruning", e))?;
+            *bound = pruned.bound;
+            side.kept_indices = pruned.kept_indices;
+            side.old_to_new = pruned.old_to_new;
+        }
+    }
 
     let observables = ObservableDict(
         problem
@@ -650,8 +725,11 @@ pub fn solve(
     let mut options = Map::new();
     options.insert("merge_columns".into(), json!(opts.compile.merge_columns));
     options.insert("relax_sides".into(), json!(opts.compile.relax_sides));
-    options.insert("prune".into(), json!(false));
-    options.insert("hyperarc".into(), json!(false));
+    options.insert("prune".into(), json!(prune_effective));
+    options.insert("hyperarc".into(), json!(opts.hyperarc_max_work.is_some()));
+    if let Some(limit) = opts.hyperarc_max_work {
+        options.insert("hyperarc_max_work".into(), json!(limit));
+    }
     // how the vertices were enumerated (does not change the bounds)
     options.insert("backend".into(), json!(backend.name()));
     options.insert("redundancy".into(), json!(opts.redundancy.as_str()));
@@ -778,6 +856,7 @@ pub fn solve(
     Ok(Solved {
         result,
         compiled,
+        hyperarc,
         domain,
         lower,
         upper,
