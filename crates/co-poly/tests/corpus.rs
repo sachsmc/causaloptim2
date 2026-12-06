@@ -21,8 +21,11 @@ use common::*;
 #[test]
 fn corpus_has_expected_shape() {
     let all = corpus_cases();
-    assert_eq!(all.len(), 38, "corpus case count");
-    assert_eq!(ok_cases().len(), 34, "ok case count");
+    assert!(all.len() >= 38, "corpus is missing baseline cases");
+    assert!(
+        ok_cases().len() >= 34,
+        "corpus is missing baseline ok cases"
+    );
 }
 
 #[test]
@@ -67,7 +70,7 @@ fn h_to_v_reproduces_rcdd_vertices_on_every_corpus_case() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 68);
+    assert_eq!(checked, 2 * ok_cases().len());
 }
 
 fn points(d: &serde_json::Value) -> Vec<(Vec<Rational>, Rational, Rational, bool)> {

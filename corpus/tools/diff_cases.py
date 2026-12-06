@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+"""Build the differential corpus cases `corpus/cases/diff-<n>.{cobound,expected.json}` (card E6).
+
+Each entry of `corpus/tools/diff_cases.json` is one discrepancy found by the differential run against causaloptim
+1.1.0 (`corpus/tools/diff_run.py`), triaged in `spec/reports/differential.md`. The script
+
+1. writes `corpus/cases/<id>.cobound`: the generated problem (`causaloptim2 gen --seed S <gen_args>`) or, for a shrunk
+   reproducer, the inline `cobound` of the entry, with the title and description replaced;
+2. runs `corpus/tools/diff_driver.R` on it (`--id=<id>`, so the sample points are seeded by the case id) with the
+   reference the triage chose:
+     `1x`              stock causaloptim 1.1.0
+     `1x_relaxed`      1.1.0 with its two graph-specific query checks removed (`--relax-checks`): the reference for
+                       queries 1.x rejects only through those checks
+     `1x_explicit`     1.1.0 on the explicitly nested query `query_1x` (same model, same sample points): the reference
+                       for queries 1.x completes wrongly (deviation D4)
+     `zero_objective`  stock 1.1.0, which prints empty bounds because the objective is identically zero; recorded
+                       as an expected error at stage `optimize_effect_2`, and the corpus harness requires [0, 0]
+3. adds a `differential` block (class, root cause, the original 1.x outcome, the reference) to the expected.json.
+
+Deterministic: a second run writes byte-identical files. Needs R with causaloptim 1.1.0 and a release build of the CLI
+(`cargo build --release -p co-cli`).
+
+Usage:  python3 corpus/tools/diff_cases.py [id ...]
+"""
+import json
+import os
+import subprocess
+import sys
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+CASES = os.path.join(ROOT, "corpus", "cases")
+CLI = os.path.join(ROOT, "target", "release", "causaloptim2")
+DRIVER = os.path.join(ROOT, "corpus", "tools", "diff_driver.R")
+MANIFEST = os.path.join(ROOT, "corpus", "tools", "diff_cases.json")
+CLASSES = {"1x_bug": "1.x bug", "2x_bug": "2.0 bug", "semantic": "spec-defined semantic difference"}
+
+
+def build(e):
+    cid = e["id"]
+    if "cobound" in e:
+        doc = json.loads(json.dumps(e["cobound"]))
+        doc.setdefault("metadata", {})
+    else:
+        out = subprocess.run([CLI, "gen", "--seed", str(e["seed"])] + e.get("gen_args", "").split(),
+                             check=True, capture_output=True, text=True).stdout
+        doc = json.loads(out)
+    meta = doc["metadata"]
+    meta["title"] = "%s: %s" % (cid, e["title"])
+    origin = ("co-gen seed %d (`%s`)" % (e["seed"], meta["generator"]["command"]) if "seed" in e
+              else "reproducer from co-gen seed %d" % e["shrunk_from"])
+    meta["description"] = "Differential case (card E6, spec/reports/differential.md), %s. %s: %s" % (
+        origin, CLASSES[e["class"]], e["summary"])
+    path = os.path.join(CASES, cid + ".cobound")
+    with open(path, "w") as fh:
+        fh.write(json.dumps(doc, indent=2, ensure_ascii=False) + "\n")
+
+    ref = e["reference"]
+    args = ["Rscript", DRIVER, "--out-dir=" + CASES, "--id=" + cid, "--timeout=600", "--cli=" + CLI]
+    if ref == "1x_relaxed":
+        args.append("--relax-checks")
+    if ref == "1x_explicit":
+        args.append("--query=" + e["query_1x"])
+    source_path = path
+    if ref == "1x_mono":
+        # causaloptim 1.x's non-binary edge.monotone implementation differs from
+        # the spec. Express the same order as 1.x response-type restrictions.
+        variant = json.loads(json.dumps(doc))
+        constraints = list(variant.get("constraints", []))
+        for edge in variant.pop("monotone_edges", []):
+            parents = [x["from"] for x in variant["edges"] if x["to"] == edge["to"]]
+            if parents != [edge["from"]]:
+                raise ValueError("1x_mono requires a single-parent head")
+            constraints.append("%s(%s = 1) >= %s(%s = 0)" %
+                               (edge["to"], edge["from"], edge["to"], edge["from"]))
+        variant["constraints"] = constraints
+        source_path = os.path.join(ROOT, "target", cid + "-mono.cobound")
+        os.makedirs(os.path.dirname(source_path), exist_ok=True)
+        with open(source_path, "w") as fh:
+            json.dump(variant, fh, indent=2)
+    args.append(source_path)
+    subprocess.run(args, check=True, capture_output=True)
+    side_path = os.path.join(CASES, cid + ".1x.json")
+    side = json.load(open(side_path))
+    os.remove(side_path)
+    want = "empty_bounds" if ref == "zero_objective" else "ok"
+    if side["status"] != want:
+        raise SystemExit("%s: the %s reference run gives status %s (%s), expected %s"
+                         % (cid, ref, side["status"], side.get("message"), want))
+    exp_path = os.path.join(CASES, cid + ".expected.json")
+    exp = json.load(open(exp_path))
+    exp["differential"] = {
+        "class": e["class"],
+        "class_label": CLASSES[e["class"]],
+        "root_cause": e["root_cause"],
+        "summary": e["summary"],
+        "query": doc["query"],
+        "status_1x": e["status_1x"],
+        "message_1x": e.get("message_1x"),
+        "reference": ref,
+        "reference_query": e.get("query_1x", doc["query"]),
+        "origin": origin,
+        "report": "spec/reports/differential.md",
+    }
+    with open(exp_path, "w") as fh:
+        fh.write(json.dumps(exp, indent=2, ensure_ascii=False) + "\n")
+    return cid, side["status"]
+
+
+def main():
+    entries = json.load(open(MANIFEST))["cases"]
+    only = set(sys.argv[1:])
+    for e in entries:
+        if only and e["id"] not in only:
+            continue
+        print("%-8s %s" % build(e), flush=True)
+
+
+if __name__ == "__main__":
+    main()

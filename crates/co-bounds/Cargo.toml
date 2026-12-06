@@ -31,5 +31,6 @@ sha2 = "0.10"
 [dev-dependencies]
 # The corpus harness and the solve tests use the cddlib backend.
 co-bounds = { path = ".", features = ["cdd"] }
+co-gen = { path = "../co-gen", features = ["proptest"] }
 co-poly = { path = "../co-poly" }
 proptest = "1"

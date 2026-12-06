@@ -235,6 +235,7 @@ name = "co-bounds"
 version = "0.1.0"
 dependencies = [
  "co-bounds",
+ "co-gen",
  "co-lp",
  "co-model",
  "co-poly",
@@ -260,6 +261,7 @@ dependencies = [
  "assert_cmd",
  "clap",
  "co-bounds",
+ "co-gen",
  "co-lp",
  "co-model",
  "co-query",
@@ -272,6 +274,16 @@ dependencies = [
 [[package]]
 name = "co-cov"
 version = "0.1.0"
+
+[[package]]
+name = "co-gen"
+version = "0.1.0"
+dependencies = [
+ "co-gen",
+ "co-model",
+ "proptest",
+ "serde_json",
+]
 
 [[package]]
 name = "co-lp"

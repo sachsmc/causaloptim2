@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "diff-6: nonroot intervention silent path completion",
+    "description": "Differential case (card E6, spec/reports/differential.md), reproducer from co-gen seed 1075. spec-defined semantic difference: Shrunk seed 1075 preserves the 1.x empty bound and has nonzero response-type objective; explicitly nested 1.x agrees with 2.0."
+  },
+  "variables": [
+    {
+      "name": "A",
+      "levels": 2
+    },
+    {
+      "name": "Z",
+      "levels": 2
+    },
+    {
+      "name": "K",
+      "levels": 2
+    },
+    {
+      "name": "N",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "Z",
+      "to": "K"
+    },
+    {
+      "from": "K",
+      "to": "N"
+    },
+    {
+      "from": "A",
+      "to": "Z"
+    }
+  ],
+  "sides": {
+    "left": [
+      "A",
+      "Z"
+    ],
+    "right": [
+      "K",
+      "N"
+    ]
+  },
+  "query": "p{N(Z = 1) = 1; N(Z = 0) = 0}"
+}

@@ -465,6 +465,15 @@ fn corpus_loads_and_report_is_current() {
     let mut corpus = Vec::new();
     cobound_files(&root.join("corpus"), &mut corpus);
     let example_rows = file_rows(&examples);
+    let all_corpus_rows = file_rows(&corpus);
+    // The existing side-assignment report documents the original F3 corpus.
+    // New differential cases are still checked, but do not alter that baseline report.
+    corpus.retain(|p| {
+        !p.file_name()
+            .unwrap()
+            .to_string_lossy()
+            .starts_with("diff-")
+    });
     let corpus_rows = file_rows(&corpus);
     let (onex, excluded, n_graphs) = onex_rows();
     let report = render(&onex, &excluded, n_graphs, &example_rows, &corpus_rows);
@@ -480,7 +489,7 @@ fn corpus_loads_and_report_is_current() {
         );
         assert_eq!(x.brute, "yes", "{}", x.case);
     }
-    for x in example_rows.iter().chain(&corpus_rows) {
+    for x in example_rows.iter().chain(&all_corpus_rows) {
         assert_eq!(x.brute, "yes", "{}", x.file);
     }
     let on_disk = std::fs::read_to_string(&path).unwrap_or_default();
