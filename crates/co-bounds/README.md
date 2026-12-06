@@ -48,6 +48,11 @@ generated from the exact AST. Math uses the display form, code the identifier fo
 generated file lists the observable dictionary and the model hash in its comments. CLI:
 `causaloptim2 export <bounds.json> --format <fmt> [--out FILE] [options]`.
 
+Interventional observables of experimental arms (card X1, bound-result 1.1 `do`) are written `P(Y = 1 \mid
+\mathrm{do}(X = 1))` in LaTeX/MathML (`p_{Y=1 \mid \mathrm{do}(X=1)}` in subscript notation; a result with an arm never
+gets the compact legend), `p[Y=1|do(X=1)]` in Markdown/text and `p_Y_1__do_X_1` in code. The 1.x text style keeps the
+identifier symbols for such results, since 1.x names `pXY_Z` cannot express an intervention.
+
 The base name `NAME` is checked by `export::code::check_name(name, format)`: `[A-Za-z][A-Za-z0-9_]*`, not a
 reserved word of any target language and not a builtin that any generated file calls (`c`, `list`, `Math`, `float`,
 …; the unit test `free_identifiers_are_rejected` scans the generated code to keep that list complete), so a name
@@ -104,5 +109,6 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
   point to 1e-12 (and `_check` matches the exact testable implications); the 1.x text style through 1.x
   `interpret_bounds()`; LaTeX through `pdflatex`; MathML parsed as XML; golden snapshots (`UPDATE_GOLDEN=1`),
   including Stan. `CO_EXPORT_REQUIRE_TOOLS=1` turns a missing interpreter into a failure; `CO_STANC=/path/to/stanc`
-  also type-checks the Stan output with stanc3.
+  also type-checks the Stan output with stanc3. `observation_regime_cases_export` runs the same checks on the four X1
+  cases (`iv_experimental_arm` has a `do` observable).
 * `cargo run -p co-bounds --release --features cdd --example stage_timings [case …]`: per-stage timings.
