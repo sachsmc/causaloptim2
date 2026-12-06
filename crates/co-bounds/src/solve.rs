@@ -3,7 +3,7 @@
 //! canonical bound terms (max of lower terms, min of upper terms) → observable constraints →
 //! bound result with sharpness and provenance. Every intermediate is kept in [`Solved`] (D11).
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::time::Duration;
 #[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
 use std::time::Instant;
@@ -17,9 +17,9 @@ use serde_json::{json, Map, Value};
 
 use crate::ast::{
     Bound, BoundKind, BoundResult, ModelUsed, Observable, ObservableDict, Provenance, Sharpness,
-    SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION, SCHEMA_VERSION_1_1,
+    SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION, SCHEMA_VERSION_1_1, SCHEMA_VERSION_1_2,
 };
-use crate::backend::{Generators, HMatrix, PolyBackend};
+use crate::backend::{Generators, HMatrix, PolyBackend, Redundancy};
 use crate::dual::{DualProblem, Side};
 use crate::hash::model_hash;
 use crate::normalize::Domain;
@@ -42,6 +42,10 @@ pub mod codes {
     /// `B305`: the constraints are contradictory (no response-type distribution satisfies
     /// them).
     pub const INFEASIBLE_CONSTRAINTS: &str = "B305";
+    /// `B306`: hyperarc construction exceeded its work limit or overflowed.
+    pub const HYPERARC_LIMIT: &str = "B306";
+    /// `B307`: hyperarc encoding requested for a model with symbolic parameters.
+    pub const HYPERARC_PARAMETERS: &str = "B307";
     /// `Q121`: a probability constraint with symbolic parameters (card X2; the bound-result
     /// schema 1.0 has no parameter coefficients).
     pub const PARAMETERS_UNSUPPORTED: &str = "Q121";
@@ -57,6 +61,15 @@ pub struct SolveOptions {
     /// `provenance.created`, if wanted (RFC 3339 text; omitted by default for reproducible
     /// output).
     pub created: Option<String>,
+    /// Redundancy removal of the dual H-representations before vertex enumeration (1.x
+    /// `redundant`; default [`Redundancy::Duplicates`], see
+    /// `spec/decisions/backend-selection.md`). Recorded in `provenance.options`.
+    pub redundancy: Redundancy,
+    /// Reduce full response types into side-specific hyperarc fibers. None disables it;
+    /// Some(limit) bounds full-type × left-configuration evaluations.
+    pub hyperarc_max_work: Option<u64>,
+    /// Remove terms dominated over the feasible observable domain (default true).
+    pub prune: bool,
 }
 
 impl Default for SolveOptions {
@@ -65,6 +78,9 @@ impl Default for SolveOptions {
             compile: CompileOptions::default(),
             observable_constraints: true,
             created: None,
+            redundancy: Redundancy::default(),
+            hyperarc_max_work: None,
+            prune: true,
         }
     }
 }
@@ -107,8 +123,27 @@ pub struct DualSide {
     pub problem: DualProblem,
     /// Its generators (backend order).
     pub generators: Generators,
-    /// For each vertex, the index of its term in the bound.
+    /// For each vertex, the index of its term in `unpruned_bound`.
     pub term_of_vertex: Vec<usize>,
+    /// The canonical bound before dominance pruning.
+    pub unpruned_bound: Bound,
+    /// For each unpruned term, its result-bound index, or None if removed.
+    pub old_to_new: Vec<Option<usize>>,
+    /// Indices of retained terms in `unpruned_bound`.
+    pub kept_indices: Vec<usize>,
+    /// The library that enumerated the vertices (`"cddlib"`, `"lrslib"`).
+    pub enumerated_by: &'static str,
+    /// Rows of the dual H-representation the backend enumerated (after redundancy removal).
+    pub rows_enumerated: usize,
+}
+
+impl DualSide {
+    /// Result-bound term index for a vertex, or None when its term was pruned.
+    pub fn result_term_of_vertex(&self, vertex: usize) -> Option<usize> {
+        self.term_of_vertex
+            .get(vertex)
+            .and_then(|&old| self.old_to_new.get(old).copied().flatten())
+    }
 }
 
 /// Wall-clock time of each stage.
@@ -133,6 +168,8 @@ pub struct Solved {
     pub result: BoundResult,
     /// The construction stage.
     pub compiled: Compiled,
+    /// Side-specific hyperarc problems and full-type fiber mappings, when enabled.
+    pub hyperarc: Option<co_lp::HyperarcEncoding>,
     /// The observable domain (identities used for canonical terms).
     pub domain: Domain,
     /// Lower-bound dual.
@@ -286,22 +323,49 @@ fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed, regime: co_model::Re
     Sharpness { label, reasons }
 }
 
+/// What [`enumerate`] produced for one side.
+struct Enumerated {
+    problem: DualProblem,
+    generators: Generators,
+    library: &'static str,
+    rows: usize,
+}
+
 fn enumerate(
-    compiled: &Compiled,
+    lp: &co_lp::LinearProblem,
     side: Side,
+    redundancy: Redundancy,
     backend: &dyn PolyBackend,
-) -> Result<(DualProblem, Generators), SolveError> {
-    let problem = DualProblem::new(compiled.problem(), side);
-    let generators = backend.h_to_v(&problem.h).map_err(|e| {
+) -> Result<Enumerated, SolveError> {
+    let problem = DualProblem::new(lp, side);
+    let fail = |what: &str, e: crate::backend::BackendError| {
         SolveError::one(
             codes::BACKEND_FAILED,
             format!(
-                "{} vertex enumeration of the {} bound failed: {e}",
+                "{} {what} of the {} bound failed: {e}",
                 backend.name(),
                 side.as_str()
             ),
         )
-    })?;
+    };
+    let reduced;
+    let h = match redundancy {
+        Redundancy::None => &problem.h,
+        Redundancy::Duplicates => {
+            reduced = problem.h.without_duplicate_rows();
+            &reduced
+        }
+        Redundancy::Full => {
+            reduced = backend
+                .canonicalize_h(&problem.h)
+                .map_err(|e| fail("redundancy removal", e))?;
+            &reduced
+        }
+    };
+    let rows = h.rows.len();
+    let (generators, library) = backend
+        .h_to_v_with_library(h)
+        .map_err(|e| fail("vertex enumeration", e))?;
     if generators.points.is_empty() {
         return Err(SolveError::one(
             codes::NO_VERTEX,
@@ -311,11 +375,22 @@ fn enumerate(
             ),
         ));
     }
-    Ok((problem, generators))
+    Ok(Enumerated {
+        problem,
+        generators,
+        library,
+        rows,
+    })
 }
 
 /// The bound of one side: canonical terms of the dual vertices, sorted and deduplicated.
-fn terms(problem: DualProblem, generators: Generators, domain: &Domain) -> (Bound, DualSide) {
+fn terms(e: Enumerated, domain: &Domain) -> (Bound, DualSide) {
+    let Enumerated {
+        problem,
+        generators,
+        library,
+        rows,
+    } = e;
     let mut keyed: Vec<(Term, usize)> = Vec::with_capacity(generators.points.len());
     for (k, y) in generators.points.iter().enumerate() {
         let mut v = problem.term_of(y);
@@ -325,6 +400,7 @@ fn terms(problem: DualProblem, generators: Generators, domain: &Domain) -> (Boun
             Term {
                 constant: crate::ast::Rat(c),
                 coefficients: coeffs,
+                parameter_coefficients: BTreeMap::new(),
                 label: None,
                 active: None,
             },
@@ -349,12 +425,104 @@ fn terms(problem: DualProblem, generators: Generators, domain: &Domain) -> (Boun
         Side::Lower => BoundKind::Max,
         Side::Upper => BoundKind::Min,
     };
+    let bound = Bound { kind, terms };
+    let kept_indices = (0..bound.terms.len()).collect::<Vec<_>>();
+    let old_to_new = kept_indices.iter().copied().map(Some).collect();
     (
-        Bound { kind, terms },
+        bound.clone(),
         DualSide {
             problem,
             generators,
             term_of_vertex,
+            unpruned_bound: bound,
+            old_to_new,
+            kept_indices,
+            enumerated_by: library,
+            rows_enumerated: rows,
+        },
+    )
+}
+
+fn joint_term(
+    a: &crate::sensitivity::JointAffine,
+    s: &crate::sensitivity::Sensitivity,
+    domain: &Domain,
+) -> Term {
+    let mut v = std::iter::once(a.constant.clone())
+        .chain(a.observables.iter().cloned())
+        .collect::<Vec<_>>();
+    domain.reduce(&mut v);
+    let (constant, coefficients) = domain.sparse(&v);
+    Term {
+        constant: crate::ast::Rat(constant),
+        coefficients,
+        parameter_coefficients: s
+            .parameters
+            .iter()
+            .zip(&a.parameters)
+            .filter(|(_, c)| !num_traits::Zero::is_zero(*c))
+            .map(|(p, c)| (p.name.clone(), crate::ast::Rat(c.clone())))
+            .collect(),
+        label: None,
+        active: None,
+    }
+}
+
+fn joint_terms(
+    e: Enumerated,
+    domain: &Domain,
+    s: &crate::sensitivity::Sensitivity,
+) -> (Bound, DualSide) {
+    let Enumerated {
+        problem,
+        generators,
+        library,
+        rows,
+    } = e;
+    let lp = s.compiled.problem();
+    let mut keyed: Vec<_> = generators
+        .points
+        .iter()
+        .enumerate()
+        .map(|(i, y)| {
+            (
+                joint_term(
+                    &crate::sensitivity::image(lp, &problem, &s.parameters, y),
+                    s,
+                    domain,
+                ),
+                i,
+            )
+        })
+        .collect();
+    keyed.sort_by(|a, b| a.0.sort_key().cmp(&b.0.sort_key()));
+    let mut ts: Vec<Term> = Vec::new();
+    let mut mapping = vec![0; generators.points.len()];
+    for (t, i) in keyed {
+        if ts.last().is_none_or(|x| x.sort_key() != t.sort_key()) {
+            ts.push(t);
+        }
+        mapping[i] = ts.len() - 1;
+    }
+    let kind = if problem.side == Side::Lower {
+        BoundKind::Max
+    } else {
+        BoundKind::Min
+    };
+    let bound = Bound { kind, terms: ts };
+    let kept_indices = (0..bound.terms.len()).collect::<Vec<_>>();
+    let old_to_new = kept_indices.iter().copied().map(Some).collect();
+    (
+        bound.clone(),
+        DualSide {
+            problem,
+            generators,
+            term_of_vertex: mapping,
+            unpruned_bound: bound,
+            old_to_new,
+            kept_indices,
+            enumerated_by: library,
+            rows_enumerated: rows,
         },
     )
 }
@@ -416,27 +584,7 @@ pub fn solve(
             "The model has no query, so there is nothing to bound.",
         ));
     }
-    if let Some(r) = problem
-        .constraint_rows
-        .iter()
-        .find(|r| !r.d.parameters.is_empty())
-    {
-        return Err(SolveError {
-            diagnostics: vec![Diagnostic::error(
-                codes::PARAMETERS_UNSUPPORTED,
-                format!(
-                    "Constraint {} uses symbolic parameters ({}); bounds with parameters need card X2 (bound-result schema 1.0 has no parameter coefficients).",
-                    r.constraint,
-                    r.d.parameters
-                        .iter()
-                        .map(|(n, _)| n.as_str())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            )
-            .at(format!("/constraints/{}", r.constraint))],
-        });
-    }
+    let parameterized = !model.parameters().is_empty();
 
     let symbols: Vec<String> = problem.p.rows.iter().map(|o| o.symbol.clone()).collect();
     let domain0 = Domain::from_columns(symbols, &problem.p.columns);
@@ -448,7 +596,7 @@ pub fn solve(
             format!("{} {what} failed: {e}", backend.name()),
         )
     };
-    if has_rows {
+    if has_rows && !parameterized {
         let feasible = backend
             .is_feasible(&constrained_simplex(problem))
             .map_err(|e| backend_err("feasibility check", e))?;
@@ -460,22 +608,63 @@ pub fn solve(
         }
     }
 
+    if parameterized && opts.hyperarc_max_work.is_some() {
+        return Err(SolveError::one(
+            codes::HYPERARC_PARAMETERS,
+            "Hyperarc encoding is not supported for a model with symbolic parameters: the side-specific hyperarc duals do not carry the full-LP coordinates the sensitivity construction needs. Solve without hyperarc, or drop the parameters.",
+        ));
+    }
+    let hyperarc = opts
+        .hyperarc_max_work
+        .map(|limit| {
+            compiled.hyperarc_encoding(limit).map_err(|e| {
+                SolveError::one(
+                    codes::HYPERARC_LIMIT,
+                    format!("Hyperarc encoding failed: {e}"),
+                )
+            })
+        })
+        .transpose()?;
+    let lower_lp = hyperarc.as_ref().map_or(problem, |h| &h.lower);
+    let upper_lp = hyperarc.as_ref().map_or(problem, |h| &h.upper);
     let t1 = Instant::now();
-    let (lower_problem, lower_gens) = enumerate(&compiled, Side::Lower, backend)?;
+    let lower_e = enumerate(lower_lp, Side::Lower, opts.redundancy, backend)?;
     let t_lower = t1.elapsed();
     let t2 = Instant::now();
-    let (upper_problem, upper_gens) = enumerate(&compiled, Side::Upper, backend)?;
+    let upper_e = enumerate(upper_lp, Side::Upper, opts.redundancy, backend)?;
     let t_upper = t2.elapsed();
 
     let t3 = Instant::now();
-    let (observable, domain) = if !opts.observable_constraints {
+    let sensitivity = if parameterized {
+        Some(
+            crate::sensitivity::from_enumerated(
+                model,
+                compiled.clone(),
+                &lower_e.problem,
+                &lower_e.generators,
+                &upper_e.problem,
+                &upper_e.generators,
+                backend,
+            )
+            .map_err(|e| match e {
+                crate::sensitivity::SensitivityError::Infeasible => SolveError::one(
+                    codes::INFEASIBLE_CONSTRAINTS,
+                    "No jointly feasible observable and parameter values",
+                ),
+                other => SolveError::one(codes::BACKEND_FAILED, other.to_string()),
+            })?,
+        )
+    } else {
+        None
+    };
+    let (observable, domain) = if !opts.observable_constraints || parameterized {
         (None, domain0)
     } else if has_rows {
         let (oc, d) = observable_constraints_from_dual(
             &domain0,
             &givens,
-            &lower_problem,
-            &lower_gens,
+            &lower_e.problem,
+            &lower_e.generators,
             backend,
         )
         .map_err(|e| backend_err("redundancy removal of the observable constraints", e))?;
@@ -486,8 +675,33 @@ pub fn solve(
         (Some(oc), domain0)
     };
     let t_obs = t3.elapsed();
-    let (lower_bound, lower) = terms(lower_problem, lower_gens, &domain);
-    let (upper_bound, upper) = terms(upper_problem, upper_gens, &domain);
+    let libraries: BTreeSet<&str> = [lower_e.library, upper_e.library].into();
+    // Pruning runs over the observable polytope only and does not handle
+    // `parameter_coefficients` or the joint (observable, δ) domain, so it is skipped for
+    // parameterised models; provenance records what actually ran.
+    let prune_effective = opts.prune && !parameterized;
+    let (mut lower_bound, mut lower) = if let Some(s) = &sensitivity {
+        joint_terms(lower_e, &domain, s)
+    } else {
+        terms(lower_e, &domain)
+    };
+    let (mut upper_bound, mut upper) = if let Some(s) = &sensitivity {
+        joint_terms(upper_e, &domain, s)
+    } else {
+        terms(upper_e, &domain)
+    };
+    if prune_effective {
+        for (bound, side, lp) in [
+            (&mut lower_bound, &mut lower, lower_lp),
+            (&mut upper_bound, &mut upper, upper_lp),
+        ] {
+            let pruned = crate::dominance::prune_bound(bound, lp, backend)
+                .map_err(|e| backend_err("dominance pruning", e))?;
+            *bound = pruned.bound;
+            side.kept_indices = pruned.kept_indices;
+            side.old_to_new = pruned.old_to_new;
+        }
+    }
 
     let observables = ObservableDict(
         problem
@@ -514,11 +728,20 @@ pub fn solve(
     let mut options = Map::new();
     options.insert("merge_columns".into(), json!(opts.compile.merge_columns));
     options.insert("relax_sides".into(), json!(opts.compile.relax_sides));
-    options.insert("prune".into(), json!(false));
-    options.insert("hyperarc".into(), json!(false));
+    options.insert("prune".into(), json!(prune_effective));
+    options.insert("hyperarc".into(), json!(opts.hyperarc_max_work.is_some()));
+    if let Some(limit) = opts.hyperarc_max_work {
+        options.insert("hyperarc_max_work".into(), json!(limit));
+    }
+    // how the vertices were enumerated (does not change the bounds)
+    options.insert("backend".into(), json!(backend.name()));
+    options.insert("redundancy".into(), json!(opts.redundancy.as_str()));
+    let libraries: Vec<&str> = libraries.into_iter().collect();
     let result = BoundResult {
         schema: None,
-        schema_version: if problem.p.rows.iter().any(|o| !o.intervention.is_empty()) {
+        schema_version: if parameterized {
+            SCHEMA_VERSION_1_2
+        } else if problem.p.rows.iter().any(|o| !o.intervention.is_empty()) {
             SCHEMA_VERSION_1_1
         } else {
             SCHEMA_VERSION
@@ -533,15 +756,80 @@ pub fn solve(
             .as_ref()
             .map(|o| o.listed(&domain))
             .unwrap_or_default(),
+        parameters: sensitivity
+            .as_ref()
+            .map(|s| {
+                s.parameters
+                    .iter()
+                    .map(|p| {
+                        (
+                            p.name.clone(),
+                            crate::ast::ParameterRange {
+                                lower: crate::ast::Rat(p.lower.clone()),
+                                upper: crate::ast::Rat(p.upper.clone()),
+                            },
+                        )
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+        joint_domain: sensitivity.as_ref().map(|s| {
+            s.domain
+                .iter()
+                .map(|c| {
+                    let a = &c.expression;
+                    let mut t = Term::new(
+                        a.constant.clone(),
+                        s.observables
+                            .iter()
+                            .cloned()
+                            .zip(a.observables.iter().cloned()),
+                    );
+                    t.parameter_coefficients = s
+                        .parameters
+                        .iter()
+                        .zip(&a.parameters)
+                        .filter(|(_, x)| !num_traits::Zero::is_zero(*x))
+                        .map(|(p, x)| (p.name.clone(), crate::ast::Rat(x.clone())))
+                        .collect();
+                    crate::ast::JointConstraint {
+                        relation: if c.equality {
+                            crate::ast::Relation::Eq
+                        } else {
+                            crate::ast::Relation::Ge
+                        },
+                        constant: t.constant,
+                        coefficients: t.coefficients,
+                        parameter_coefficients: t.parameter_coefficients,
+                    }
+                })
+                .collect()
+        }),
         observables,
-        sharpness: sharpness(&compiled, &compiled.model_used, model.observation().regime),
+        sharpness: {
+            let mut s = sharpness(&compiled, &compiled.model_used, model.observation().regime);
+            if sensitivity.is_some() {
+                for reason in &mut s.reasons {
+                    if reason.theorem.is_some() {
+                        reason.message.push_str(" This theorem reference concerns the underlying model. Weak duality for parameterized rows is covered separately by the pointwise certificate theorems, not by verification of engine enumeration or serialization.");
+                    }
+                }
+                s.reasons.push(SharpnessReason {
+                    code: "parameters_pointwise".into(),
+                    message: "For each fixed parameter value θ with a nonempty feasible set, Lean's dual_certificate_le_lowerBound and upperBound_le_dual_certificate validate any feasible dual certificate using d(θ); ≤ rows are negated to the Lean ≥ convention and equalities encoded as opposite inequalities. Engine enumeration, its completeness, joint-domain projection and Rust certificate serialization are not verified. Sharpness additionally depends on enumeration and the other reasons above.".into(),
+                    theorem: Some("CausalOptim.Bound.dual_certificate_le_lowerBound".into()),
+                    details: None,
+                });
+            }
+            s
+        },
         model_used: Some(model_used),
         certificates: None,
         provenance: Provenance {
             engine: "causaloptim2".into(),
             engine_version: env!("CARGO_PKG_VERSION").into(),
             model_hash: hash,
-            backend: Some(backend.name().to_string()),
+            backend: Some(libraries.join("+")),
             options: Some(options),
             created: opts.created.clone(),
             note: None,
@@ -557,6 +845,7 @@ pub fn solve(
     Ok(Solved {
         result,
         compiled,
+        hyperarc,
         domain,
         lower,
         upper,
@@ -577,6 +866,9 @@ pub fn dense_terms(domain: &Domain, b: &Bound) -> Result<Vec<Vec<Q>>, String> {
     b.terms
         .iter()
         .map(|t| {
+            if !t.parameter_coefficients.is_empty() {
+                return Err("dense observable-only terms cannot represent parameters".into());
+            }
             let mut v = domain.dense(&t.constant.0, &t.coefficients)?;
             domain.reduce(&mut v);
             Ok(v)

@@ -1,0 +1,647 @@
+{
+  "schema_version": "1.1.0",
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "query_expanded": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "constraints": [],
+  "lower": {
+    "kind": "average",
+    "covariate": "S",
+    "strata": [
+      {
+        "level": 0,
+        "weight": "p_S_0",
+        "bound": {
+          "kind": "max",
+          "terms": [
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "-1",
+                "p_X_0_Y_0__S_0_Z_1": "1",
+                "p_X_0_Y_1__S_0_Z_0": "-2",
+                "p_X_1_Y_0__S_0_Z_0": "-2",
+                "p_X_1_Y_0__S_0_Z_1": "1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "-1",
+                "p_X_0_Y_0__S_0_Z_1": "1",
+                "p_X_0_Y_1__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "-1",
+                "p_X_0_Y_0__S_0_Z_1": "1",
+                "p_X_0_Y_1__S_0_Z_1": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "1",
+                "p_X_0_Y_0__S_0_Z_1": "-1",
+                "p_X_0_Y_1__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "1",
+                "p_X_0_Y_0__S_0_Z_1": "-1",
+                "p_X_0_Y_1__S_0_Z_1": "-2",
+                "p_X_1_Y_0__S_0_Z_0": "1",
+                "p_X_1_Y_0__S_0_Z_1": "-2"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "1",
+                "p_X_0_Y_0__S_0_Z_1": "-1",
+                "p_X_0_Y_1__S_0_Z_1": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_1__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_1__S_0_Z_1": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "level": 1,
+        "weight": "p_S_1",
+        "bound": {
+          "kind": "max",
+          "terms": [
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "-1",
+                "p_X_0_Y_0__S_1_Z_1": "1",
+                "p_X_0_Y_1__S_1_Z_0": "-2",
+                "p_X_1_Y_0__S_1_Z_0": "-2",
+                "p_X_1_Y_0__S_1_Z_1": "1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "-1",
+                "p_X_0_Y_0__S_1_Z_1": "1",
+                "p_X_0_Y_1__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "-1",
+                "p_X_0_Y_0__S_1_Z_1": "1",
+                "p_X_0_Y_1__S_1_Z_1": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "1",
+                "p_X_0_Y_0__S_1_Z_1": "-1",
+                "p_X_0_Y_1__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "1",
+                "p_X_0_Y_0__S_1_Z_1": "-1",
+                "p_X_0_Y_1__S_1_Z_1": "-2",
+                "p_X_1_Y_0__S_1_Z_0": "1",
+                "p_X_1_Y_0__S_1_Z_1": "-2"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "1",
+                "p_X_0_Y_0__S_1_Z_1": "-1",
+                "p_X_0_Y_1__S_1_Z_1": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_1__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "0",
+              "coefficients": {
+                "p_X_0_Y_1__S_1_Z_1": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "upper": {
+    "kind": "average",
+    "covariate": "S",
+    "strata": [
+      {
+        "level": 0,
+        "weight": "p_S_0",
+        "bound": {
+          "kind": "min",
+          "terms": [
+            {
+              "constant": "2",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "-1",
+                "p_X_0_Y_1__S_0_Z_1": "-2",
+                "p_X_1_Y_0__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_0": "1",
+                "p_X_0_Y_1__S_0_Z_1": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "1",
+                "p_X_1_Y_0__S_0_Z_1": "-2"
+              }
+            },
+            {
+              "constant": "2",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_1": "-1",
+                "p_X_0_Y_1__S_0_Z_0": "-2",
+                "p_X_1_Y_0__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_0__S_0_Z_1": "1",
+                "p_X_0_Y_1__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-2",
+                "p_X_1_Y_0__S_0_Z_1": "1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_0_Z_0": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_0_Z_1": "-1",
+                "p_X_1_Y_0__S_0_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_0_Z_1": "-1",
+                "p_X_1_Y_0__S_0_Z_1": "-1"
+              }
+            }
+          ]
+        }
+      },
+      {
+        "level": 1,
+        "weight": "p_S_1",
+        "bound": {
+          "kind": "min",
+          "terms": [
+            {
+              "constant": "2",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "-1",
+                "p_X_0_Y_1__S_1_Z_1": "-2",
+                "p_X_1_Y_0__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_0": "1",
+                "p_X_0_Y_1__S_1_Z_1": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "1",
+                "p_X_1_Y_0__S_1_Z_1": "-2"
+              }
+            },
+            {
+              "constant": "2",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_1": "-1",
+                "p_X_0_Y_1__S_1_Z_0": "-2",
+                "p_X_1_Y_0__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_0__S_1_Z_1": "1",
+                "p_X_0_Y_1__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-2",
+                "p_X_1_Y_0__S_1_Z_1": "1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_1_Z_0": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_1_Z_1": "-1",
+                "p_X_1_Y_0__S_1_Z_0": "-1"
+              }
+            },
+            {
+              "constant": "1",
+              "coefficients": {
+                "p_X_0_Y_1__S_1_Z_1": "-1",
+                "p_X_1_Y_0__S_1_Z_1": "-1"
+              }
+            }
+          ]
+        }
+      }
+    ]
+  },
+  "observables": {
+    "p_S_0": {
+      "event": {
+        "S": 0
+      },
+      "given": {},
+      "display": "p[S=0]"
+    },
+    "p_X_0_Y_0__S_0_Z_0": {
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "S": 0,
+        "Z": 0
+      },
+      "display": "p[X=0,Y=0|S=0,Z=0]"
+    },
+    "p_X_1_Y_0__S_0_Z_0": {
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "S": 0,
+        "Z": 0
+      },
+      "display": "p[X=1,Y=0|S=0,Z=0]"
+    },
+    "p_X_0_Y_1__S_0_Z_0": {
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "S": 0,
+        "Z": 0
+      },
+      "display": "p[X=0,Y=1|S=0,Z=0]"
+    },
+    "p_X_1_Y_1__S_0_Z_0": {
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "S": 0,
+        "Z": 0
+      },
+      "display": "p[X=1,Y=1|S=0,Z=0]"
+    },
+    "p_X_0_Y_0__S_0_Z_1": {
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "S": 0,
+        "Z": 1
+      },
+      "display": "p[X=0,Y=0|S=0,Z=1]"
+    },
+    "p_X_1_Y_0__S_0_Z_1": {
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "S": 0,
+        "Z": 1
+      },
+      "display": "p[X=1,Y=0|S=0,Z=1]"
+    },
+    "p_X_0_Y_1__S_0_Z_1": {
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "S": 0,
+        "Z": 1
+      },
+      "display": "p[X=0,Y=1|S=0,Z=1]"
+    },
+    "p_X_1_Y_1__S_0_Z_1": {
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "S": 0,
+        "Z": 1
+      },
+      "display": "p[X=1,Y=1|S=0,Z=1]"
+    },
+    "p_S_1": {
+      "event": {
+        "S": 1
+      },
+      "given": {},
+      "display": "p[S=1]"
+    },
+    "p_X_0_Y_0__S_1_Z_0": {
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "S": 1,
+        "Z": 0
+      },
+      "display": "p[X=0,Y=0|S=1,Z=0]"
+    },
+    "p_X_1_Y_0__S_1_Z_0": {
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "S": 1,
+        "Z": 0
+      },
+      "display": "p[X=1,Y=0|S=1,Z=0]"
+    },
+    "p_X_0_Y_1__S_1_Z_0": {
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "S": 1,
+        "Z": 0
+      },
+      "display": "p[X=0,Y=1|S=1,Z=0]"
+    },
+    "p_X_1_Y_1__S_1_Z_0": {
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "S": 1,
+        "Z": 0
+      },
+      "display": "p[X=1,Y=1|S=1,Z=0]"
+    },
+    "p_X_0_Y_0__S_1_Z_1": {
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "S": 1,
+        "Z": 1
+      },
+      "display": "p[X=0,Y=0|S=1,Z=1]"
+    },
+    "p_X_1_Y_0__S_1_Z_1": {
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "S": 1,
+        "Z": 1
+      },
+      "display": "p[X=1,Y=0|S=1,Z=1]"
+    },
+    "p_X_0_Y_1__S_1_Z_1": {
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "S": 1,
+        "Z": 1
+      },
+      "display": "p[X=0,Y=1|S=1,Z=1]"
+    },
+    "p_X_1_Y_1__S_1_Z_1": {
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "S": 1,
+        "Z": 1
+      },
+      "display": "p[X=1,Y=1|S=1,Z=1]"
+    }
+  },
+  "observable_constraints": [
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_0__S_0_Z_1": "1",
+        "p_X_0_Y_1__S_0_Z_1": "1",
+        "p_X_1_Y_0__S_0_Z_0": "-1",
+        "p_X_1_Y_0__S_0_Z_1": "1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_0__S_0_Z_0": "1",
+        "p_X_0_Y_1__S_0_Z_0": "1",
+        "p_X_1_Y_0__S_0_Z_0": "1",
+        "p_X_1_Y_0__S_0_Z_1": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "1",
+      "coefficients": {
+        "p_X_0_Y_0__S_0_Z_0": "-1",
+        "p_X_0_Y_1__S_0_Z_1": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "1",
+      "coefficients": {
+        "p_X_0_Y_0__S_0_Z_1": "-1",
+        "p_X_0_Y_1__S_0_Z_0": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_0__S_1_Z_1": "1",
+        "p_X_0_Y_1__S_1_Z_1": "1",
+        "p_X_1_Y_0__S_1_Z_0": "-1",
+        "p_X_1_Y_0__S_1_Z_1": "1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_0__S_1_Z_0": "1",
+        "p_X_0_Y_1__S_1_Z_0": "1",
+        "p_X_1_Y_0__S_1_Z_0": "1",
+        "p_X_1_Y_0__S_1_Z_1": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "1",
+      "coefficients": {
+        "p_X_0_Y_0__S_1_Z_0": "-1",
+        "p_X_0_Y_1__S_1_Z_1": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "1",
+      "coefficients": {
+        "p_X_0_Y_0__S_1_Z_1": "-1",
+        "p_X_0_Y_1__S_1_Z_0": "-1"
+      }
+    }
+  ],
+  "sharpness": {
+    "label": "valid_not_guaranteed_sharp",
+    "reasons": [
+      {
+        "code": "covariate_average_valid",
+        "message": "Covariate-averaged bound over S: valid if the S-conditional bounds are pointwise valid, i.e. if the base model (sharp without S) holds conditional on every level of S (Jonzon et al. 2025, Proposition 1).",
+        "theorem": "CausalOptim.Covariates.proposition1"
+      },
+      {
+        "code": "covariate_average_sharp_iff_uniform",
+        "message": "Sharp if and only if the S-conditional bounds are uniformly sharp (Jonzon et al. 2025, Proposition 2; finite S, pointwise validity, S observed). Pointwise sharpness is not enough; the covariate sharpness audit compares this bound with the covariate-optimal one.",
+        "theorem": "CausalOptim.Covariates.proposition2"
+      }
+    ]
+  },
+  "model_used": {
+    "sides": {
+      "left": [
+        "Z"
+      ],
+      "right": [
+        "X",
+        "Y"
+      ]
+    },
+    "latent_sets_used": [
+      [
+        "X",
+        "Y"
+      ]
+    ],
+    "latent_sets_added": [],
+    "n_response_types": 16,
+    "n_observables": 8
+  },
+  "provenance": {
+    "engine": "causaloptim2",
+    "engine_version": "0.1.0",
+    "model_hash": "sha256:5207d63fe39b2482c6d14d534520b29283c5583a2d5bc455ab7260ea36ef0ca8",
+    "backend": "cddlib",
+    "options": {
+      "backend": "cddlib",
+      "covariate": {
+        "levels": 2,
+        "name": "S",
+        "role": "average"
+      },
+      "hyperarc": false,
+      "merge_columns": true,
+      "prune": true,
+      "redundancy": "duplicates",
+      "relax_sides": true
+    },
+    "note": "Covariate-averaged bound over S (2 levels) of the base bound of the model with the hash above (Jonzon et al. 2025, cards V1)"
+  }
+}

@@ -45,12 +45,7 @@ pub(crate) fn compile(req: &Value) -> ApiResult {
                 .ok_or_else(|| error("E001", format!("options.{key} must be a boolean"))),
         }
     };
-    if option_bool("hyperarc", false)? {
-        return Err(error(
-            "E002",
-            "hyperarc compilation is not supported by the current engine",
-        ));
-    }
+    let hyperarc = option_bool("hyperarc", false)?;
     let opts = CompileOptions {
         merge_columns: option_bool("merge_columns", true)?,
         ..CompileOptions::default()
@@ -130,6 +125,20 @@ pub(crate) fn compile(req: &Value) -> ApiResult {
     } else {
         "sharp"
     };
+    let n_response_types = if hyperarc {
+        if !m.parameters().is_empty() {
+            return Err(error(
+                "B307",
+                "hyperarc encoding is not supported with symbolic parameters",
+            ));
+        }
+        c.hyperarc_encoding(10_000_000)
+            .map_err(|e| error("B306", e.to_string()))?
+            .groups
+            .len()
+    } else {
+        c.problem().n_cols()
+    };
     let result = json!({
         "model_hash": hash,
         "query_expanded": c.query_expanded,
@@ -137,7 +146,7 @@ pub(crate) fn compile(req: &Value) -> ApiResult {
         "sides": c.model_used.sides,
         "alternatives": alternatives,
         "model_used": c.model_used,
-        "sizes": {"n_response_types": c.problem().n_cols(), "n_observables": c.problem().p.n_rows()},
+        "sizes": {"n_response_types": n_response_types, "n_observables": c.problem().p.n_rows()},
         "only_r": only_r,
         "sharpness_preview": {"label": label, "reasons": reasons},
     });
@@ -269,7 +278,13 @@ mod tests {
             .iter()
             .all(|p| p["holds"] == true && p["term"].is_string()));
         assert_eq!(v["sharpness_preview"]["label"], "sharp");
-        assert!(compile(&json!({"model":iv(),"options":{"hyperarc":true}})).is_err());
+        let (hyper, _) = compile(&json!({"model":iv(),"options":{"hyperarc":true}})).unwrap();
+        let parsed = model(&json!({"model":iv()})).unwrap();
+        let compiled = co_lp::compile(&parsed, &CompileOptions::default()).unwrap();
+        assert_eq!(
+            hyper["sizes"]["n_response_types"],
+            compiled.hyperarc_encoding(10_000_000).unwrap().groups.len()
+        );
         assert!(compile(&json!({"model":iv(),"options":{"merge_columns":"yes"}})).is_err());
         assert!(compile(&json!({"model":iv(),"options":{"merge_colums":true}})).is_err());
         let mut m = iv();

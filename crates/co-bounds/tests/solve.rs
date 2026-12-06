@@ -220,6 +220,155 @@ fn unconstrained_iv_is_tight_and_valid() {
     check_tight(&s);
 }
 
+#[test]
+fn optional_reductions_preserve_exact_bounds_and_mappings() {
+    for extra in [
+        "",
+        r#", "constraints": ["p{X(Z = 1) = 0; X(Z = 0) = 1} <= 1/10"]"#,
+    ] {
+        let m = model(extra);
+        for hyperarc in [None, Some(100_000)] {
+            for prune in [false, true] {
+                let opts = SolveOptions {
+                    hyperarc_max_work: hyperarc,
+                    prune,
+                    ..SolveOptions::default()
+                };
+                let s = solve(&m, &opts, &CddBackend).unwrap();
+                check_tight(&s);
+                assert_eq!(s.hyperarc.is_some(), hyperarc.is_some());
+                let options = s.result.provenance.options.as_ref().unwrap();
+                assert_eq!(options["prune"], prune);
+                assert_eq!(options["hyperarc"], hyperarc.is_some());
+                for (ds, bound) in [(&s.lower, &s.result.lower), (&s.upper, &s.result.upper)] {
+                    assert_eq!(ds.old_to_new.len(), ds.unpruned_bound.terms.len());
+                    assert_eq!(ds.kept_indices.len(), bound.terms.len());
+                    for (new, &old) in ds.kept_indices.iter().enumerate() {
+                        assert_eq!(ds.old_to_new[old], Some(new));
+                        assert_eq!(ds.unpruned_bound.terms[old], bound.terms[new]);
+                    }
+                    for &old in &ds.term_of_vertex {
+                        assert!(old < ds.unpruned_bound.terms.len());
+                    }
+                }
+            }
+        }
+    }
+    let opts = SolveOptions {
+        hyperarc_max_work: Some(0),
+        ..SolveOptions::default()
+    };
+    assert!(solve(&model(""), &opts, &CddBackend)
+        .unwrap_err()
+        .codes()
+        .contains(&"B306"));
+}
+
+#[test]
+fn hyperarc_direction_specific_objectives_are_used() {
+    let m = Model::from_json_str(
+        r#"{
+        "schema_version":"1.0.0",
+        "variables":[{"name":"Z","levels":2},{"name":"X","levels":2},{"name":"Y","levels":2}],
+        "edges":[{"from":"Z","to":"X"},{"from":"X","to":"Y"}],
+        "latent_sets":[{"members":["X","Y"]}],
+        "sides":{"left":["Z"],"right":["X","Y"]},
+        "query":"p{Y(X = 1) = 1}"
+    }"#,
+    )
+    .unwrap();
+    let opts = SolveOptions {
+        hyperarc_max_work: Some(32),
+        prune: true,
+        ..SolveOptions::default()
+    };
+    let s = solve(&m, &opts, &CddBackend).unwrap();
+    let h = s.hyperarc.as_ref().unwrap();
+    assert_eq!(h.n_hyperarcs, 12);
+    assert!(h.lower.objective.as_ref().unwrap().alpha != h.upper.objective.as_ref().unwrap().alpha);
+    assert_eq!(
+        s.lower.problem.h,
+        co_bounds::DualProblem::new(&h.lower, co_bounds::Side::Lower).h
+    );
+    assert_eq!(
+        s.upper.problem.h,
+        co_bounds::DualProblem::new(&h.upper, co_bounds::Side::Upper).h
+    );
+    check_tight(&s);
+}
+
+#[test]
+fn parameterized_models_skip_pruning_and_reject_hyperarc() {
+    let m = Model::from_json_str(include_str!("data/iv_sensitivity.cobound")).unwrap();
+    // Default prune=true, but pruning is skipped for parameterised models and
+    // provenance records what actually ran.
+    let s = solve(&m, &SolveOptions::default(), &CddBackend).unwrap();
+    let options = s.result.provenance.options.as_ref().unwrap();
+    assert_eq!(options["prune"], false);
+    for (ds, bound) in [(&s.lower, &s.result.lower), (&s.upper, &s.result.upper)] {
+        assert_eq!(ds.kept_indices, (0..bound.terms.len()).collect::<Vec<_>>());
+        assert_eq!(
+            ds.old_to_new,
+            (0..bound.terms.len()).map(Some).collect::<Vec<_>>()
+        );
+        assert_eq!(ds.unpruned_bound.terms, bound.terms);
+        // Every vertex maps through the identity old_to_new.
+        for v in 0..ds.term_of_vertex.len() {
+            assert_eq!(ds.result_term_of_vertex(v), Some(ds.term_of_vertex[v]));
+        }
+    }
+    // Hyperarc + parameters is rejected.
+    let opts = SolveOptions {
+        hyperarc_max_work: Some(100_000),
+        ..SolveOptions::default()
+    };
+    let err = solve(&m, &opts, &CddBackend).unwrap_err();
+    assert!(err.codes().contains(&"B307"), "{err}");
+    // evaluate_with_parameters composes active-term indices with parameter values.
+    let p: std::collections::BTreeMap<String, co_bounds::num::Q> = s
+        .result
+        .observables
+        .symbols()
+        .map(|sym| {
+            (
+                sym.to_string(),
+                co_bounds::num::parse_canonical("1/4").unwrap(),
+            )
+        })
+        .collect();
+    let theta = std::collections::BTreeMap::from([(
+        "delta".to_string(),
+        co_bounds::num::parse_canonical("1/2").unwrap(),
+    )]);
+    let row = co_bounds::evaluate_with_parameters(&s.result, &p, &theta).unwrap();
+    assert_eq!(row.lower_term, row.lower_active[0]);
+    assert_eq!(row.upper_term, row.upper_active[0]);
+    assert!(!row.lower_active.is_empty() && !row.upper_active.is_empty());
+    // The reported indices attain the reported values.
+    for i in &row.lower_active {
+        let t = &s.result.lower.terms[*i];
+        let mut v = t.constant.0.clone();
+        for (k, c) in &t.coefficients {
+            v += &c.0 * &p[k];
+        }
+        for (k, c) in &t.parameter_coefficients {
+            v += &c.0 * &theta[k];
+        }
+        assert_eq!(v, row.lower);
+    }
+    for i in &row.upper_active {
+        let t = &s.result.upper.terms[*i];
+        let mut v = t.constant.0.clone();
+        for (k, c) in &t.coefficients {
+            v += &c.0 * &p[k];
+        }
+        for (k, c) in &t.parameter_coefficients {
+            v += &c.0 * &theta[k];
+        }
+        assert_eq!(v, row.upper);
+    }
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
     /// Validity: for any response-type distribution q, L(Pq) ≤ αᵀq ≤ U(Pq).
@@ -247,13 +396,15 @@ fn solve_err(m: &Model) -> co_bounds::SolveError {
 }
 
 #[test]
-fn symbolic_parameters_are_rejected_with_q121() {
+fn symbolic_parameters_are_supported() {
     let m = model(
         r#", "constraints": ["p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta"], "parameters": [{"name": "delta", "lower": "0", "upper": "1"}]"#,
     );
-    let e = solve_err(&m);
-    assert_eq!(e.codes(), vec!["Q121"]);
-    assert_eq!(e.diagnostics[0].path.as_deref(), Some("/constraints/0"));
+    let result = solve(&m, &SolveOptions::default(), &CddBackend)
+        .unwrap()
+        .result;
+    assert_eq!(result.schema_version, "1.2.0");
+    assert!(result.joint_domain.is_some());
 }
 
 #[test]
@@ -310,10 +461,10 @@ fn bound_result_round_trips_and_validates() {
     // unknown bound kind
     let e = bad("\"kind\": \"max\"", "\"kind\": \"support_function\"");
     assert!(e.to_string().contains("support_function"), "{e}");
-    // newer minor version
+    // newer minor version (this reader implements 1.1: kind "average", card V1)
     let e = bad(
         "\"schema_version\": \"1.0.0\"",
-        "\"schema_version\": \"1.2.0\"",
+        "\"schema_version\": \"1.3.0\"",
     );
     assert!(e.to_string().contains("upgrade"), "{e}");
     // key that is not the identifier form of its event

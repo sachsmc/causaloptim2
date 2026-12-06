@@ -47,9 +47,12 @@ fn configure<R: tauri::Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R>
             co_tauri_cmds::commands::engine_compile,
             co_tauri_cmds::commands::engine_solve,
             co_tauri_cmds::commands::engine_evaluate,
+            co_tauri_cmds::commands::engine_evaluate_with_parameters,
+            co_tauri_cmds::commands::engine_evaluate_parameter_grid,
             co_tauri_cmds::commands::engine_export,
             co_tauri_cmds::commands::engine_explain_data,
             co_tauri_cmds::commands::engine_certificates,
+            co_tauri_cmds::commands::engine_covariates,
             co_tauri_cmds::commands::engine_check,
             co_tauri_cmds::commands::engine_parse,
             co_tauri_cmds::commands::engine_version,
@@ -149,5 +152,35 @@ mod tests {
                 assert!(envelope["result"]["lower"]["terms"].is_array());
             }
         }
+        let model = json!({"schema_version":"1.0.0","variables":[{"name":"Z","levels":2},{"name":"X","levels":2},{"name":"Y","levels":2}],"edges":[{"from":"Z","to":"X"},{"from":"X","to":"Y"}],"latent_sets":[{"members":["X","Y"]}],"query":"ATE(X -> Y)","constraints":["p{X(Z = 0) = 1} == delta"],"parameters":[{"name":"delta","lower":"0","upper":"1"},{"name":"unused","lower":"1/4","upper":"1/2"}]});
+        let raw = invoke(
+            "engine_solve",
+            json!({"request":json!({"api_version":"1","model":model}).to_string()}),
+        );
+        let solved: Value = serde_json::from_str(raw.as_str().unwrap()).unwrap();
+        assert_eq!(solved["ok"], true, "{solved}");
+        let bounds = &solved["result"];
+        let probabilities: serde_json::Map<String, Value> = bounds["observables"]
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(|name| (name.clone(), json!("1/4")))
+            .collect();
+        let theta = json!({"delta":"1/2","unused":"1/4"});
+        let request = json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"parameters":theta,"exact":true});
+        let raw = invoke(
+            "engine_evaluate_with_parameters",
+            json!({"request":request.to_string()}),
+        );
+        let single: Value = serde_json::from_str(raw.as_str().unwrap()).unwrap();
+        assert_eq!(single["result"]["lower_active"], json!([1, 5, 6, 7]));
+        let request = json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"points":[theta,{"delta":"0","unused":"1/4"}],"exact":true});
+        let raw = invoke(
+            "engine_evaluate_parameter_grid",
+            json!({"request":request.to_string()}),
+        );
+        let grid: Value = serde_json::from_str(raw.as_str().unwrap()).unwrap();
+        assert_eq!(grid["result"]["points"][0]["result"], single["result"]);
+        assert_eq!(grid["result"]["points"][1]["error"]["code"], "infeasible");
     }
 }

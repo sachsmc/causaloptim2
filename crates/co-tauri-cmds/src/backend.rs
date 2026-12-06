@@ -20,12 +20,18 @@ pub enum EngineFn {
     Solve,
     /// `evaluate` — bounds on data.
     Evaluate,
+    /// Evaluate a single parameter point.
+    EvaluateWithParameters,
+    /// Evaluate an ordered grid of parameter points.
+    EvaluateParameterGrid,
     /// `export` — bounds as text/code, or LP files.
     Export,
     /// `explain_data` — intermediates (may enumerate for `dual_vertices`).
     ExplainData,
     /// `certificates` — long-running (enumeration + certification).
     Certificates,
+    /// `covariates` — covariate bounds and audits.
+    Covariates,
     /// `check` — graph/condition diagnostics only, no query.
     Check,
     /// `parse` — query/constraint parsing only.
@@ -35,14 +41,17 @@ pub enum EngineFn {
 }
 
 impl EngineFn {
-    /// All nine engine functions, in `spec/api.md` §12 table order.
-    pub const ALL: [EngineFn; 9] = [
+    /// All engine functions, in `spec/api.md` §12 table order.
+    pub const ALL: [EngineFn; 12] = [
         EngineFn::Compile,
         EngineFn::Solve,
         EngineFn::Evaluate,
+        EngineFn::EvaluateWithParameters,
+        EngineFn::EvaluateParameterGrid,
         EngineFn::Export,
         EngineFn::ExplainData,
         EngineFn::Certificates,
+        EngineFn::Covariates,
         EngineFn::Check,
         EngineFn::Parse,
         EngineFn::Version,
@@ -55,9 +64,12 @@ impl EngineFn {
             EngineFn::Compile => "compile",
             EngineFn::Solve => "solve",
             EngineFn::Evaluate => "evaluate",
+            EngineFn::EvaluateWithParameters => "evaluate_with_parameters",
+            EngineFn::EvaluateParameterGrid => "evaluate_parameter_grid",
             EngineFn::Export => "export",
             EngineFn::ExplainData => "explain_data",
             EngineFn::Certificates => "certificates",
+            EngineFn::Covariates => "covariates",
             EngineFn::Check => "check",
             EngineFn::Parse => "parse",
             EngineFn::Version => "version",
@@ -70,9 +82,12 @@ impl EngineFn {
             EngineFn::Compile => "engine_compile",
             EngineFn::Solve => "engine_solve",
             EngineFn::Evaluate => "engine_evaluate",
+            EngineFn::EvaluateWithParameters => "engine_evaluate_with_parameters",
+            EngineFn::EvaluateParameterGrid => "engine_evaluate_parameter_grid",
             EngineFn::Export => "engine_export",
             EngineFn::ExplainData => "engine_explain_data",
             EngineFn::Certificates => "engine_certificates",
+            EngineFn::Covariates => "engine_covariates",
             EngineFn::Check => "engine_check",
             EngineFn::Parse => "engine_parse",
             EngineFn::Version => "engine_version",
@@ -121,9 +136,12 @@ impl EngineBackend for NativeBackend {
             EngineFn::Compile => co_engine::api::compile(request),
             EngineFn::Solve => co_engine::api::solve(request),
             EngineFn::Evaluate => co_engine::api::evaluate(request),
+            EngineFn::EvaluateWithParameters => co_engine::api::evaluate_with_parameters(request),
+            EngineFn::EvaluateParameterGrid => co_engine::api::evaluate_parameter_grid(request),
             EngineFn::Export => co_engine::api::export(request),
             EngineFn::ExplainData => co_engine::api::explain_data(request),
             EngineFn::Certificates => co_engine::api::certificates(request),
+            EngineFn::Covariates => co_engine::api::covariates(request),
             EngineFn::Check => co_engine::api::check(request),
             EngineFn::Parse => co_engine::api::parse(request),
             EngineFn::Version => co_engine::api::version(request),
@@ -245,7 +263,11 @@ mod tests {
         assert_eq!(EngineFn::ExplainData.command(), "engine_explain_data");
         assert_eq!(EngineFn::command_for_name("parse"), Some("engine_parse"));
         assert_eq!(EngineFn::command_for_name("nope"), None);
-        assert_eq!(EngineFn::ALL.len(), 9);
+        assert_eq!(EngineFn::ALL.len(), 12);
+        assert_eq!(
+            EngineFn::command_for_name("covariates"),
+            Some("engine_covariates")
+        );
     }
 
     #[test]

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { EXAMPLES } from '../engine/mock';
 import type { Cobound } from '../model/types';
@@ -81,7 +82,7 @@ describe('.cobound validation (ajv, draft 2020-12 + spec/README.md §5)', () => 
   });
 
   it('rejects a newer minor schema version with an upgrade message', () => {
-    const errors = validateCobound({ ...base(), schema_version: '1.1.0', futureField: true });
+    const errors = validateCobound({ ...base(), schema_version: '1.3.0', futureField: true });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ kind: 'version' });
     expect(errors[0]?.message).toMatch(/Upgrade/);
@@ -103,4 +104,20 @@ describe('.cobound validation (ajv, draft 2020-12 + spec/README.md §5)', () => 
     const out = parseCobound(text);
     expect(out.ok && out.doc).toEqual(m);
   });
+
+  it.each(['iv_bivariate', 'iv_experimental_arm', 'iv_missing_cell', 'iv_missing_x1_z1'])(
+    'round-trips the X1 corpus project %s without losing any object fields',
+    (id) => {
+      const text = readFileSync(`../corpus/cases/${id}.cobound`, 'utf8');
+      const original: unknown = JSON.parse(text);
+      const parsed = parseCobound(text);
+      expect(parsed.ok, parsed.ok ? '' : JSON.stringify(parsed.errors)).toBe(true);
+      if (!parsed.ok) return;
+      expect(parsed.doc).toEqual(original);
+      const serialized = serializeCobound(parsed.doc);
+      expect(JSON.parse(serialized)).toEqual(original);
+      const reopened = parseCobound(serialized);
+      expect(reopened).toEqual({ ok: true, doc: original });
+    },
+  );
 });

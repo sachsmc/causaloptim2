@@ -43,6 +43,135 @@ fn solve_json_is_a_valid_bound_result() {
 }
 
 #[test]
+fn sensitivity_solve_and_evaluate_json() {
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../co-bounds/tests/data");
+    let dir = tempfile::tempdir().unwrap();
+    let bounds = dir.path().join("bounds.json");
+    cli()
+        .arg("solve")
+        .arg(data_dir.join("iv_sensitivity.cobound"))
+        .arg("--out")
+        .arg(&bounds)
+        .assert()
+        .success();
+    let out = cli()
+        .arg("eval")
+        .arg(&bounds)
+        .arg("--data")
+        .arg(data_dir.join("iv_sensitivity.data.json"))
+        .args(["--exact", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["rows"][0]["lower"], "-1/2");
+    assert_eq!(v["rows"][0]["upper"], "1/2");
+
+    let result =
+        co_bounds::BoundResult::from_json_str(&std::fs::read_to_string(&bounds).unwrap()).unwrap();
+    let reasons = &result.sharpness.reasons;
+    assert!(reasons.iter().any(|r| r.code == "parameters_pointwise"
+        && r.theorem.as_deref() == Some("CausalOptim.Bound.dual_certificate_le_lowerBound")
+        && r.message.contains("upperBound_le_dual_certificate")
+        && r.message.contains("not verified")));
+    assert!(reasons
+        .iter()
+        .filter(|r| r.theorem.is_some() && r.code != "parameters_pointwise")
+        .all(|r| r.message.contains("pointwise certificate theorems")));
+
+    let data = std::fs::read_to_string(data_dir.join("iv_sensitivity.data.json")).unwrap();
+    let input = dir.path().join("input.json");
+    for (delta, success) in [
+        ("1", true),
+        ("1e0", true),
+        ("0.5", true),
+        ("1.00000000000000001", false),
+        ("\"1.00000000000000001\"", false),
+    ] {
+        std::fs::write(
+            &input,
+            data.replace("\"delta\": \"1\"", &format!("\"delta\": {delta}")),
+        )
+        .unwrap();
+        let out = cli()
+            .arg("eval")
+            .arg(&bounds)
+            .arg("--data")
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert_eq!(
+            out.status.success(),
+            success,
+            "delta {delta}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if !success {
+            assert!(String::from_utf8_lossy(&out.stderr).contains("infeasible joint point"));
+        }
+    }
+    let precise = data.replace("\"1/4\"", "0.25000000000000001");
+    let parsed: Value = serde_json::from_str(&precise).unwrap();
+    let distributions = co_bounds::eval::distributions_from_json(&result, &parsed).unwrap();
+    assert_eq!(
+        co_bounds::num::to_string(&distributions[0]["p_X_0_Y_0__Z_0"]),
+        "25000000000000001/100000000000000000"
+    );
+    std::fs::write(&input, precise).unwrap();
+    cli()
+        .arg("eval")
+        .arg(&bounds)
+        .arg("--data")
+        .arg(&input)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("infeasible joint point"));
+}
+
+#[cfg(feature = "lrs")]
+#[test]
+fn sensitivity_cli_backend_overrides_and_redundancy() {
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../co-bounds/tests/data");
+    let dir = tempfile::tempdir().unwrap();
+    for (backend, library) in [("cdd", "cddlib"), ("lrs", "lrslib")] {
+        for redundancy in ["none", "duplicates", "full"] {
+            let bounds = dir.path().join(format!("{backend}-{redundancy}.json"));
+            cli()
+                .arg("solve")
+                .arg(data_dir.join("iv_sensitivity.cobound"))
+                .args(["--backend", backend, "--redundancy", redundancy])
+                .arg("--out")
+                .arg(&bounds)
+                .assert()
+                .success();
+            let result: Value = serde_json::from_slice(&std::fs::read(&bounds).unwrap()).unwrap();
+            assert_eq!(result["provenance"]["backend"], library);
+            assert_eq!(result["provenance"]["options"]["redundancy"], redundancy);
+            let out = cli()
+                .arg("eval")
+                .arg(&bounds)
+                .arg("--data")
+                .arg(data_dir.join("iv_sensitivity.data.json"))
+                .args(["--exact", "--format", "json"])
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(value["rows"][0]["lower"], "-1/2");
+            assert_eq!(value["rows"][0]["upper"], "1/2");
+        }
+    }
+}
+
+#[test]
 fn solve_text_and_out_file() {
     cli()
         .args(["solve", "--format", "text"])
@@ -424,6 +553,277 @@ fn solve_with_certificates_and_verify() {
         .assert()
         .code(1)
         .stderr(predicate::str::contains("no certificates"));
+}
+
+fn cov_data(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join(format!("../co-cov/tests/data/{name}"))
+}
+
+#[test]
+fn covariates_text_json_and_average_export() {
+    let dir = tempfile::tempdir().unwrap();
+    // data: a joint distribution of (S, Z, X, Y) as a CSV with a prob column
+    let csv = dir.path().join("joint.csv");
+    let mut text = String::from("S,Z,X,Y,prob\n");
+    for (i, (s, z, x, y)) in (0..16u32)
+        .map(|c| ((c >> 3) & 1, (c >> 2) & 1, (c >> 1) & 1, c & 1))
+        .enumerate()
+    {
+        text.push_str(&format!("{s},{z},{x},{y},{}/136\n", i + 1));
+    }
+    std::fs::write(&csv, text).unwrap();
+    cli()
+        .args(["covariates", "--covariate", "S", "--samples", "30"])
+        .arg(cov_data("jonzon_e.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .arg("--data")
+        .arg(&csv)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "== ca: covariate-averaged over S ==",
+        ))
+        .stdout(predicate::str::contains("AVERAGE over S {"))
+        .stdout(predicate::str::contains("hint, not a guarantee"))
+        .stdout(predicate::str::contains("== at the data =="))
+        .stdout(predicate::str::contains("ca = co at all"));
+    let ca = dir.path().join("ca.bound.json");
+    let out = cli()
+        .args([
+            "covariates",
+            "--covariate",
+            "S",
+            "--samples",
+            "30",
+            "--format",
+            "json",
+            "--exact",
+        ])
+        .arg(cov_data("jonzon_c.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .arg("--data")
+        .arg(&csv)
+        .arg("--average-out")
+        .arg(&ca)
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["co"]["status"], "available");
+    assert_eq!(v["ca"]["lower"]["kind"], "average");
+    assert!(v["audit"]["sharpness"]["gap_draws"].as_u64().unwrap() > 0);
+    assert!(v["audit"]["sharpness"]["counterexample"]["observed"]["rows"].is_array());
+    let at = &v["at_data"];
+    // the exported ca evaluates to the same values with `eval`
+    let doc = std::fs::read_to_string(&ca).unwrap();
+    co_bounds::AnyBoundResult::from_json_any(&doc).unwrap();
+    // The export command accepts the schema 1.1 average result as well as affine results.
+    let exported = cli()
+        .args(["export", "--format", "json"])
+        .arg(&ca)
+        .output()
+        .unwrap();
+    assert!(
+        exported.status.success(),
+        "{}",
+        String::from_utf8_lossy(&exported.stderr)
+    );
+    let roundtrip: Value = serde_json::from_slice(&exported.stdout).unwrap();
+    assert_eq!(roundtrip, serde_json::from_str::<Value>(&doc).unwrap());
+    cli()
+        .args(["export", "--format", "text", "--style", "1x"])
+        .arg(&ca)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("--style report"));
+    cli()
+        .args([
+            "export",
+            "--format",
+            "text",
+            "--style",
+            "report",
+            "--uppercase",
+        ])
+        .arg(&ca)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("MAX"));
+    let ev = cli()
+        .args(["eval", "--exact"])
+        .arg(&ca)
+        .arg("--data")
+        .arg(&csv)
+        .output()
+        .unwrap();
+    assert!(
+        ev.status.success(),
+        "{}",
+        String::from_utf8_lossy(&ev.stderr)
+    );
+    let e: Value = serde_json::from_slice(&ev.stdout).unwrap();
+    assert_eq!(e["rows"][0]["lower"], at["ca"][0]);
+    assert_eq!(e["rows"][0]["upper"], at["ca"][1]);
+    assert_eq!(
+        e["rows"][0]["lower_detail"]["strata"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    cli()
+        .args(["eval", "--format", "text"])
+        .arg(&ca)
+        .arg("--data")
+        .arg(&csv)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("stratum 1: weight"));
+}
+
+#[test]
+fn covariates_unavailable_ancillary_and_errors() {
+    // Figure 4: co unavailable in 2.0
+    cli()
+        .args(["covariates", "--covariate", "S", "--samples", "0"])
+        .arg(cov_data("jonzon_fig4.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("co unavailable in 2.0"))
+        .stdout(predicate::str::contains("not auditable"));
+    // role ancillary needs --levels
+    cli()
+        .args(["covariates", "--covariate", "W", "--format", "json"])
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .code(1)
+        .stdout(predicate::str::contains("V501"));
+    cli()
+        .args(["covariates", "--covariate", "W", "--levels", "3"])
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("role ancillary"))
+        .stdout(predicate::str::contains("p[W=2] * MAX {"));
+    // the covariate must not be named like a base variable, and --base needs a placed covariate
+    cli()
+        .args(["covariates", "--covariate", "W", "--levels", "2"])
+        .arg(cov_data("jonzon_base.cobound"))
+        .arg("--base")
+        .arg(cov_data("jonzon_base.cobound"))
+        .assert()
+        .code(3);
+}
+
+fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
+    cli()
+        .arg("solve")
+        .arg(corpus(case))
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn solve_hyperarc_and_pruning_flags_match_library_options() {
+    let model = co_model::Model::from_json_str(&std::fs::read_to_string(corpus("iv_ate")).unwrap())
+        .unwrap();
+    for (args, hyperarc, prune) in [
+        (vec![], false, co_bounds::SolveOptions::default().prune),
+        (vec!["--prune"], false, true),
+        (vec!["--no-prune"], false, false),
+        (vec!["--hyperarc", "--prune"], true, true),
+        (vec!["--hyperarc", "--no-prune"], true, false),
+    ] {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {} {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let actual: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let opts = co_bounds::SolveOptions {
+            hyperarc_max_work: hyperarc.then_some(10_000_000),
+            prune,
+            ..Default::default()
+        };
+        let expected = co_bounds::solve(&model, &opts, &co_bounds::AutoBackend::default()).unwrap();
+        let expected: Value = serde_json::from_str(&expected.result.to_json_pretty()).unwrap();
+        assert_eq!(actual, expected, "{args:?}");
+    }
+    let out = solve_with("iv_ate", &["--prune", "--no-prune"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+fn solve_backend_and_redundancy_flags_give_the_same_bounds() {
+    // card P2: --backend (auto | cdd | lrs) and --redundancy (none | duplicates | full) never
+    // change the bounds; the provenance records the choice
+    let reference = solve_json("iv_ate");
+    let mut variants: Vec<Vec<&str>> = vec![
+        vec!["--backend", "cdd"],
+        vec!["--backend", "cddlib", "--redundancy", "none"],
+        vec!["--backend", "auto", "--redundancy", "full"],
+        vec!["--redundancy", "duplicates"],
+    ];
+    if cfg!(feature = "lrs") {
+        variants.push(vec!["--backend", "lrs"]);
+        variants.push(vec!["--backend", "lrslib", "--redundancy", "full"]);
+    }
+    for args in variants {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: stdout={} stderr={}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        for k in ["lower", "upper", "observable_constraints"] {
+            assert_eq!(v[k], reference[k], "{args:?}: {k}");
+        }
+        let opts = &v["provenance"]["options"];
+        let backend = args
+            .iter()
+            .position(|a| *a == "--backend")
+            .map_or("auto", |i| args[i + 1]);
+        let expect = match backend {
+            "cdd" | "cddlib" => "cddlib",
+            "lrs" | "lrslib" => "lrslib",
+            b => b,
+        };
+        assert_eq!(opts["backend"], expect, "{args:?}");
+        let red = args
+            .iter()
+            .position(|a| *a == "--redundancy")
+            .map_or("duplicates", |i| args[i + 1]);
+        assert_eq!(opts["redundancy"], red, "{args:?}");
+    }
+    // an unknown backend is a usage error
+    let out = solve_with("iv_ate", &["--backend", "native"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+#[cfg(not(feature = "lrs"))]
+fn solve_backend_lrs_without_the_feature_is_an_error() {
+    let out = solve_with("iv_ate", &["--backend", "lrs"]);
+    assert_eq!(out.status.code(), Some(1));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], false);
+    assert!(v["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap()
+        .contains("lrs"));
 }
 
 fn exported_bounds(dir: &std::path::Path, case: &str) -> PathBuf {

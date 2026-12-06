@@ -53,6 +53,15 @@ reserved-word export as `_export`.
 ts-rs. Run `cargo run -p co-engine --bin generate-types` from the repository root,
 or add `-- --check` to detect drift.
 
+`createJsonEngine` returns an `ExtendedEngine`, assignable to the existing affine
+`Engine` seam. Its `covariates` result exposes typed `ca` bounds; pass those to
+`evaluateAny(ca, input, exact)` and `exportAny(ca, format)`. An `evaluateAny`
+row is affine or averaged: narrow with `'lower_detail' in row`; averaged
+details contain `value` and either `active` or `strata`, recursively. A
+zero-weight stratum has `bound: null`. Exact decimals should be supplied as
+rational/decimal strings (or sent as raw JSON through the transport), since
+JavaScript numbers may already have rounded before the engine sees them.
+
 ## Tauri conventions (Rust side must match)
 
 Command `engine_<fn>` receives `{ request }`, with `job_id` injected into
@@ -61,9 +70,9 @@ the JSON request. The response is the JSON response string. Cancellation invokes
 
 ## Current limitations
 
-Dominance pruning and hyperarc encoding are P2 features not yet provided by the core;
-requesting either returns `E002`. A solve with no `prune` option returns the
-unpruned result and warns `W301`, rather than claiming the spec's default was applied.
+Pruning defaults to true; parameterized models skip it and record the effective option.
+Hyperarc is a solve-time, side-specific encoding and may increase the column count;
+it is not available with symbolic parameters (`B307`).
 A bounds-only certificate request can return embedded certificates with `W401`
 (unverified); constructing new or data-specific certificates needs the original model.
 Browser cancellation terminates the worker. Native cancellation discards a running

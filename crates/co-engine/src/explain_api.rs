@@ -303,7 +303,8 @@ pub(crate) fn explain_data(req: &Value) -> ApiResult {
         if requested.contains("term_map") {
             let mut map = Vec::new();
             for (side, dual) in [("lower", &solved.lower), ("upper", &solved.upper)] {
-                for (vertex, &term) in dual.term_of_vertex.iter().enumerate() {
+                for vertex in 0..dual.term_of_vertex.len() {
+                    let term = dual.result_term_of_vertex(vertex);
                     map.push(json!({"vertex":vertex, "bound":side, "term":term}));
                 }
             }
@@ -674,7 +675,8 @@ mod tests {
         assert_eq!(mapped["dual_vertices"], dump["dual"]);
         let map = mapped["term_map"].as_array().unwrap();
         for (side, dual) in [("lower", &solved.lower), ("upper", &solved.upper)] {
-            for (vertex, term) in dual.term_of_vertex.iter().enumerate() {
+            for vertex in 0..dual.term_of_vertex.len() {
+                let term = dual.result_term_of_vertex(vertex);
                 assert!(map.contains(&json!({"vertex":vertex,"bound":side,"term":term})));
             }
         }
@@ -743,8 +745,7 @@ mod tests {
             data["lp"]["b_eq"].as_array().unwrap().last().unwrap(),
             "1/2"
         );
-        let err = explain_data(&json!({"model":m,"steps":["dual_vertices"]})).unwrap_err();
-        assert!(err.iter().any(|d| d.code == "Q121"));
+        assert!(explain_data(&json!({"model":m,"steps":["dual_vertices"]})).is_ok());
         let mut without_query = model_json();
         without_query.as_object_mut().unwrap().remove("query");
         without_query["sides"] = json!({"left": [], "right": ["X", "Y"]});

@@ -11,6 +11,7 @@ license = "GPL-2.0-or-later"
 [dependencies]
 co-bounds = { path = "../co-bounds", features = ["cdd"] }
 co-cert = { path = "../co-cert" }
+co-cov = { path = "../co-cov" }
 co-lp = { path = "../co-lp" }
 co-model = { path = "../co-model" }
 co-query = { path = "../co-query" }

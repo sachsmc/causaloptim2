@@ -51,6 +51,18 @@ function setup() {
   return { transport, workers };
 }
 
+describe('parameter calls', () => {
+  it.each(['evaluate_with_parameters', 'evaluate_parameter_grid'] as const)(
+    'forwards %s and preserves the original numeric text',
+    async (fn) => {
+      const { transport, workers } = setup();
+      const request = '{"points":[{"delta":0.50000000000000000001}]}';
+      await expect(transport.call(fn, request)).resolves.toBe(`resp:${fn}`);
+      expect(workers[0]!.messages[0]).toMatchObject({ fn, request });
+    },
+  );
+});
+
 describe('WorkerTransport timeouts', () => {
   afterEach(() => vi.useRealTimers());
 

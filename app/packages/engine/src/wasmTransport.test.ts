@@ -4,10 +4,18 @@ import { resolveWasmFn } from './wasmModule';
 
 describe('resolveWasmFn', () => {
   it('resolves snake_case and renamed exports', () => {
-    const mod = { explainData: () => 'x', export_: () => 'y', solve: () => 'z' };
+    const mod = {
+      explainData: () => 'x',
+      export_: () => 'y',
+      solve: () => 'z',
+      evaluate_with_parameters: (req: string) => `single:${req}`,
+      evaluate_parameter_grid: (req: string) => `grid:${req}`,
+    };
     expect(resolveWasmFn(mod, 'explain_data')('')).toBe('x');
     expect(resolveWasmFn(mod, 'export')('')).toBe('y');
     expect(resolveWasmFn(mod, 'solve')('')).toBe('z');
+    expect(resolveWasmFn(mod, 'evaluate_with_parameters')('a')).toBe('single:a');
+    expect(resolveWasmFn(mod, 'evaluate_parameter_grid')('b')).toBe('grid:b');
   });
 
   it('throws a helpful error when the export is missing', () => {

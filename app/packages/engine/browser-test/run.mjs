@@ -14,7 +14,9 @@ const fixture = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(fixture, '../../../..');
 const cli = path.join(root, 'target/release/causaloptim2');
 const corpus = path.join(root, 'corpus/cases/iv_ate.cobound');
-const native = spawnSync(cli, ['solve', corpus, '--format', 'json'], { encoding: 'utf8' });
+const native = spawnSync(cli, ['solve', corpus, '--format', 'json'], {
+  encoding: 'utf8',
+});
 assert.equal(native.status, 0, `native CLI failed: ${native.stderr || native.error}`);
 const expected = JSON.parse(native.stdout);
 const outDir = await mkdtemp(path.join(process.env.TMPDIR || os.tmpdir(), 'engine-browser-'));

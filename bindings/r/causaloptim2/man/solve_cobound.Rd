@@ -12,7 +12,7 @@ solve_cobound(path_or_json)
 }
 \value{
 An object of class \code{co_bounds}. Its fields mirror the
-bound-result JSON (schema \code{bound-result.schema.json} v1.0.0):
+bound-result JSON (schema version 1.0 or 1.2 for sensitivity models):
 \code{query}, \code{query_expanded}, \code{constraints}, \code{lower}, \code{upper},
 \code{observables}, \code{observable_constraints}, \code{sharpness}, \code{provenance}.
 The raw JSON string is also available as the \code{json} attribute.

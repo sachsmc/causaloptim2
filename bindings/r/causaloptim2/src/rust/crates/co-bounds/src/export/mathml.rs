@@ -32,7 +32,7 @@ fn prob(p: &str) -> String {
     }
 }
 
-fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
+pub(crate) fn observable_ml(o: &Observable, names: &MathNames, p: &str) -> String {
     let items = |m: &BTreeMap<String, u32>| {
         m.iter()
             .map(|(n, l)| format!("{}<mo>=</mo><mn>{l}</mn>", mi(n)))
@@ -94,7 +94,7 @@ fn number_ml(a: &Atom<'_>) -> String {
     }
 }
 
-fn term_ml(b: &BoundResult, t: &Term, names: &MathNames, p: &str) -> String {
+pub(crate) fn term_ml(b: &BoundResult, t: &Term, names: &MathNames, p: &str) -> String {
     let mut s = String::from("<mrow>");
     for (i, a) in term_atoms(t).iter().enumerate() {
         if i > 0 {
@@ -113,7 +113,11 @@ fn term_ml(b: &BoundResult, t: &Term, names: &MathNames, p: &str) -> String {
                     s.push_str(&number_ml(a));
                     s.push_str("<mo>&#x2062;</mo>");
                 }
-                s.push_str(&observable_ml(&observable(b, sym), names, p));
+                s.push_str(&if b.parameters.contains_key(sym) {
+                    mi(sym)
+                } else {
+                    observable_ml(&observable(b, sym), names, p)
+                });
             }
         }
     }
@@ -210,6 +214,12 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
     body.push_str(&bound_ml(b, "Upper bound", &b.upper, &names, o));
     if let Some(l) = legend_ml(&names, &o.prob) {
         body.push_str(&l);
+    }
+    if b.joint_domain.is_some() {
+        body.push_str("<p>Joint feasibility and parameter ranges:</p>\n");
+        for line in super::joint_lines(b) {
+            let _ = writeln!(body, "<p><code>{}</code></p>", esc(&line));
+        }
     }
     let comment: String = header_lines(b)
         .iter()

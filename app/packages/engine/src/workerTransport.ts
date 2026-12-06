@@ -83,7 +83,7 @@ interface JsonMember {
 // duplicate keys, and numeric spellings before Rust gets to validate them.
 // After validating the JSON, scan only the two relevant object levels and
 // remove the selected member directly from the original text.
-function objectMembers(text: string, start: number): JsonMember[] {
+export function objectMembers(text: string, start: number): JsonMember[] {
   const members: JsonMember[] = [];
   let i = start + 1;
   const whitespace = () => {

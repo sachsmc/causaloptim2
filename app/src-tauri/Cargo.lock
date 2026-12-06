@@ -388,11 +388,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "co-cov"
+version = "0.1.0"
+dependencies = [
+ "co-bounds",
+ "co-cert",
+ "co-lp",
+ "co-model",
+ "num-traits",
+ "serde_json",
+]
+
+[[package]]
 name = "co-engine"
 version = "0.1.0"
 dependencies = [
  "co-bounds",
  "co-cert",
+ "co-cov",
  "co-lp",
  "co-model",
  "co-query",
@@ -428,6 +441,7 @@ version = "0.1.0"
 dependencies = [
  "cc",
  "num-bigint",
+ "num-integer",
  "num-rational",
  "num-traits",
  "serde",

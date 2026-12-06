@@ -120,6 +120,18 @@ pub async fn engine_evaluate(request: String) -> String {
     run_engine_call(EngineFn::Evaluate, request).await
 }
 
+/// `engine_evaluate_with_parameters` — evaluate one parameter point.
+#[tauri::command]
+pub async fn engine_evaluate_with_parameters(request: String) -> String {
+    run_engine_call(EngineFn::EvaluateWithParameters, request).await
+}
+
+/// `engine_evaluate_parameter_grid` — evaluate an ordered grid.
+#[tauri::command]
+pub async fn engine_evaluate_parameter_grid(request: String) -> String {
+    run_engine_call(EngineFn::EvaluateParameterGrid, request).await
+}
+
 /// `engine_export` — §12 `export`.
 #[tauri::command]
 pub async fn engine_export(request: String) -> String {
@@ -136,6 +148,12 @@ pub async fn engine_explain_data(request: String) -> String {
 #[tauri::command]
 pub async fn engine_certificates(request: String) -> String {
     run_engine_call(EngineFn::Certificates, request).await
+}
+
+/// `engine_covariates` — §12 covariate bounds and audits.
+#[tauri::command]
+pub async fn engine_covariates(request: String) -> String {
+    run_engine_call(EngineFn::Covariates, request).await
 }
 
 /// `engine_check` — §12 `check`.

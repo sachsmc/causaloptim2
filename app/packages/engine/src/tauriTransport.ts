@@ -17,6 +17,7 @@
 // extended to subscribe and forward them without changing `Engine`.
 
 import { abortError, type CallOptions, type EngineFn, type JsonTransport } from './types';
+import { objectMembers } from './workerTransport';
 
 export type TauriInvoke = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
 
@@ -97,9 +98,26 @@ export class TauriTransport {
 /** Inject `"job_id"` into a JSON request string; pass through unparseable input. */
 export function injectJobId(request: string, jobId: string): string {
   try {
-    const parsed = JSON.parse(request) as Record<string, unknown>;
-    if (typeof parsed !== 'object' || parsed === null) return request;
-    return JSON.stringify({ ...parsed, job_id: jobId });
+    const parsed: unknown = JSON.parse(request);
+    if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) return request;
+    const start = request.search(/\S/);
+    const members = objectMembers(request, start);
+    const existing = members.filter((m) => m.key === 'job_id').at(-1);
+    if (existing) {
+      return (
+        request.slice(0, existing.valueStart) +
+        JSON.stringify(jobId) +
+        request.slice(existing.valueEnd)
+      );
+    }
+    const close = request.lastIndexOf('}');
+    return (
+      request.slice(0, close) +
+      (members.length ? ',' : '') +
+      '"job_id":' +
+      JSON.stringify(jobId) +
+      request.slice(close)
+    );
   } catch {
     return request;
   }

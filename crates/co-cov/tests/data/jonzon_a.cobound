@@ -1,0 +1,57 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Jonzon et al. (2025) simulation setting (a): S a confounded parent of Z",
+    "description": "Figure 5a, all variables binary; S-augmented model for the covariate analysis (co-cov, card V1). Query: the causal risk difference.",
+    "citation": "Jonzon, Gabriel, Sjolander & Sachs (2025), arXiv:2502.03156v2, Figure 5a, Section 6"
+  },
+  "variables": [
+    {
+      "name": "S",
+      "levels": 2
+    },
+    {
+      "name": "Z",
+      "levels": 2
+    },
+    {
+      "name": "X",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "S",
+      "to": "Z"
+    },
+    {
+      "from": "Z",
+      "to": "X"
+    },
+    {
+      "from": "X",
+      "to": "Y"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "S",
+        "Z"
+      ],
+      "name": "Ul"
+    },
+    {
+      "members": [
+        "X",
+        "Y"
+      ],
+      "name": "Ur"
+    }
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

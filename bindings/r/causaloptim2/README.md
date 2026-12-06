@@ -25,4 +25,12 @@ are read as their shortest decimal representation instead, so `171/991`
 as a double is first rounded to binary and then read back as that
 decimal — not as the exact fraction; use the character form above.
 
+For a sensitivity model with declared parameters, supply all observable and
+parameter coordinates: `evaluate_bounds(b, probs, c(delta = "1/2"))`.
+The engine rejects points outside the full joint domain, even if each parameter
+is within its declared range. `evaluate_parameter_grid(b, probs, list(
+c(delta = "0"), c(delta = "1/2")))` evaluates points independently and
+returns a `result` or an `error` for each, in input order. Exact rational
+strings are supported in both APIs. Term and violation indices are zero-based.
+
 License: GPL-2.0-or-later (decision D2; bundles cddlib).

@@ -1,0 +1,22 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "IV with a post-outcome covariate: Z -> X -> Y -> S, X and Y confounded",
+    "description": "S is a child of the outcome Y. Conditioning on S selects on the outcome side, so the S-conditional Balke-Pearl bounds need not be valid for the S-conditional effect; the graphical hint fails (H1). Negative test for the co-cov validity audit (card V1)."
+  },
+  "variables": [
+    {"name": "S", "levels": 2},
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "Z", "to": "X"},
+    {"from": "X", "to": "Y"},
+    {"from": "Y", "to": "S"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

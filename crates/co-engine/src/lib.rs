@@ -2,6 +2,7 @@
 pub mod api;
 mod explain_api;
 mod model_api;
+mod parameter_api;
 mod solve_api;
 pub mod types;
 

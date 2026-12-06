@@ -40,7 +40,15 @@ implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
   `.diagnostics` (list of dicts). Codes are those of `query-language.md` §3 plus model codes `M###` (E2), construction
   codes `L2##` (E4, `co_lp::codes`) and solve codes `B3##` (E5, `co_bounds::codes`: `B301` backend failure, `B302` a
   dual polyhedron without vertices, `B303` no query, `B304` canonical model not buildable, `B305` contradictory
-  constraints) and the certificate code `C401` (a certificate could not be produced or does not verify; CLI).
+  constraints, `B306` hyperarc work limit exceeded (P3), `B307` hyperarc requested for a model with symbolic
+  parameters (P3)) and the certificate code `C401` (a certificate could not be produced or does not verify; CLI).
+  Pruning is solve-time only and is skipped for parameterised models (the dominance LP runs over the observable
+  polytope only); `provenance.options.prune` records what actually ran, so it is `false` there.
+
+### Sensitivity grid implementation (X2)
+
+The Rust engine exposes `co_bounds::evaluate_with_parameters(bounds, probabilities, parameters)` for an exact point and
+`co_bounds::evaluate_parameter_grid(bounds, probabilities, points)` for an ordered sequence of parameter maps. Each grid point has its own success or error: a point outside the declared ranges or the joint observable–parameter feasibility domain is not a bound. All declared parameters and observables must be supplied. The R package exposes `evaluate_bounds(bounds, probs, parameters)` and `evaluate_parameter_grid(bounds, probs, points)`; see its documentation for the per-point return shape. The engine JSON API (§12) exposes both operations over WASM and Tauri. The Python package (B5) is not yet implemented and must expose the same semantics and shapes given in §4 — named parameter maps, stable input order, per-point errors, never substituted defaults and never bounds for infeasible points. (The CLI implements the single-point form: a JSON data file with `probabilities` and `parameters`.)
 
 ## 1. Graph and model construction
 
@@ -111,6 +119,8 @@ All evaluation functions accept exactly one of `probs`, `counts` or `data`, and 
 | observable probabilities | `observable_probs(m_or_b, counts = , data = )` | `co.observable_probs(...)` | The p vector the bounds use (conditional cells per the regime) |
 | testable implications | `check_observable_constraints(b, probs = , counts = , data = , tol = 0)` | `co.check_observable_constraints(...)` | Port of `check_constraints_violated` |
 | bound as a function | `as_function(b)` | `b.as_function()` | R closure / Python callable `f(probs) -> (lower, upper)` |
+| evaluate at one parameter point | `evaluate_bounds(bounds, probs, parameters)` | `co.evaluate_with_parameters(bounds, probs, parameters, exact=False)` (also `b.evaluate_with_parameters(probs, parameters, exact=False)`) | §0 X2 note; §12 for the JSON form. `parameters` is a named map over **every** declared parameter (no defaults). Values accept `Fraction` / `int` / `"1/3"` / `float` (§0 exact numbers). An infeasible or invalid point raises `co.EngineError` — it never returns null bounds. **Python: future (B5).** |
+| evaluate a parameter grid | `evaluate_parameter_grid(bounds, probs, points)` | `co.evaluate_parameter_grid(bounds, probs, points, exact=False)` (also `b.evaluate_parameter_grid(probs, points, exact=False)`) | §0 X2 note; §12 for the JSON form. Returns `list[GridPointResult]` with fields `index`, `result` (`Evaluation` or `None`), `error` (`co.EngineError` or `None`): exactly one of `result`/`error` is set, entries follow input order, `points=[]` gives `[]`. `exact=False` returns floats, `exact=True` returns `fractions.Fraction`s. **Python: future (B5).** |
 
 ## 5. Bootstrap
 
@@ -122,7 +132,7 @@ All evaluation functions accept exactly one of `probs`, `counts` or `data`, and 
 
 | Purpose | R | Python | Returns |
 |---|---|---|---|
-| compile | `compile_model(m, hyperarc = FALSE, merge_columns = TRUE)` | `co.compile_model(m, hyperarc=False, merge_columns=True)` (also `m.compile()`) | `co_problem` / `Problem` |
+| compile | `compile_model(m, hyperarc = FALSE, merge_columns = TRUE)` | `co.compile_model(m, hyperarc=False, merge_columns=True)` (also `m.compile()`) | `co_problem` / `Problem`. Note: in the core engine the hyperarc encoding is solve-time only (`SolveOptions::hyperarc_max_work`, `Compiled::hyperarc_encoding(limit)`), because the encoding is side-specific; the facade-level `hyperarc` compile option maps to `hyperarc_encoding` for `sizes` |
 | response types | `response_types(problem)` | `problem.response_types()` | One row per (merged) R-side response type: code, response function of each R-side variable as a table, familiar label where one exists (`complier`, `never-taker`, …), and the 1.x `q` name |
 | P matrix | `p_matrix(problem, type = "P", exact = FALSE)` | `problem.p_matrix(type="P", exact=False)` | `type ∈ {"P", "Pstar", "Lambda"}` (Prop. 2: `p = Pq`, `ΛP = P*`). Rows are named by observable, columns by response type |
 | objective | `objective(problem, exact = FALSE)` | `problem.objective(exact=False)` | α (and constant `c_0`) with response-type names; one column per query term plus the total |
@@ -165,6 +175,15 @@ Response columns are `q0`, `q1`, … in compiled column order. MPS uses free for
 readers that ignore or do not support `OBJSENSE` must explicitly set the requested objective sense. Symbolic model
 parameters are not supported by numeric export.
 
+Rust `co_bounds::export::export_any` accepts schema 1.0 affine and schema 1.1 averaged
+results; `export` remains the affine API. Averaged exports retain the weighted sums of
+stratum-specific maxima/minima. Generated functions treat a zero-weight stratum as zero.
+Mapping-based wrappers (R, Python, JavaScript and Julia) permit omitted conditional cells
+for zero-weight strata; positional calls, including Stan, must supply placeholders (`NA`
+in R or `NaN` in the other languages) for unavailable cells. Implications involving
+unavailable cells are skipped; standard probability constraints are not checked. The legacy
+`1x` text style cannot represent averaged bounds and is rejected; use `--style report` instead.
+
 ## 9. Simulation helpers
 
 | Purpose | R | Python | Notes |
@@ -184,6 +203,25 @@ parameters are not supported by numeric export.
 | bootstrap for the above | `bootstrap_averaged(b, data, fit, n_boot = 1000, ...)` | `co.bootstrap_averaged(b, data, fit, n_boot=1000, ...)` | `fit(data) -> predictions` is user-supplied and refit in each replicate. No influence-function estimators (D5) |
 | three bounds side by side | `covariate_bounds(m, covariate, role = c("ancillary", "placed"), data = NULL)` | `co.covariate_bounds(m, covariate, role="ancillary", data=None)` | `cm` (marginal), `ca` (averaged), `co` (optimal, only if the S-augmented model is admissible in 2.0; otherwise reported as unavailable), each with its guarantee label |
 | audits | `audit_covariate(m, covariate, probs = NULL, n_sample = 100)` | `co.audit_covariate(...)` | Prop. 2 sharpness audit (`ca` vs `co`, exact gap, counterexample distribution) and the validity audit |
+
+Rust core (card V1, crate `co-cov`, MIT): `co_cov::condition_bounds(&BoundResult, covariate, level)`,
+`co_cov::average_bounds(&BoundResult, covariate, levels) -> AnyBoundResult` (bound kind `average`, bound-result schema
+1.1; evaluate with `co_bounds::eval::evaluate_any`, render with `co_bounds::text::render_any`),
+`co_cov::covariate_bounds(&CovariateRequest, &CovariateOptions, &dyn PolyBackend) -> CovariateAnalysis` (cm, ca, co,
+the graphical hint, the comparison at data, and both audits in one call; `audit_covariate` is its `audit` member),
+`co_cov::api::covariates` (engine JSON, §12). CLI: `causaloptim2 covariates`. A covariate is `placed` when the model
+contains it and `ancillary` otherwise. co is computed only when the S-augmented model is admissible without side
+relaxation (Conditions 1–2 with OnlyR); otherwise `co.status = "unavailable"` with the engine's diagnostics. The
+validity hint is labelled "hint, not a guarantee". Results on the paper's settings: `spec/reports/covariates.md`.
+
+The Rust option `CovariateOptions.solve.observable_constraints = false` leaves co's observable constraints
+unchecked: an empty Rust `at_data.co_violations` (JSON `at_data.violations.co`) is not evidence of compatibility and no at-data sharpness verdict is
+issued. `CoStatus::constraints_checked()` (JSON `co_constraints_checked`) exposes whether co constraints were
+computed. Sampled verdicts remain independent. Signed endpoint gaps are `co.lower - ca.lower` and
+`ca.upper - co.upper`: positive gaps mean ca is wider; negative gaps mean ca is narrower. The audit keeps
+`counterexample` for positive gaps and `narrower_counterexample` for negative gaps, including exact observed and
+response-type distributions and, when computed, a co endpoint witness. A negative gap establishes ca invalidity
+only when co is sharp; equality at samples is reported only when both endpoints agree at every used draw.
 
 ## 11. IO and 1.x conversion
 
@@ -223,13 +261,69 @@ terminates the worker (WASM) or calls `engine_cancel(job_id)` (Tauri; each reque
 |---|---|---|
 | `compile` | `model` (a .cobound object), `options` (`hyperarc`, `merge_columns`) | `{"model_hash", "query_expanded", "constraints_canonical", "sides": {"left", "right"}, "alternatives": [...], "model_used": {...}, "sizes": {"n_response_types", "n_observables"}, "only_r": [{"term", "holds"}], "sharpness_preview": {...}}`. Never enumerates vertices: cheap enough to run on every edit for live diagnostics |
 | `solve` | `model`, `options` (`backend`, `prune`, `hyperarc`, `certificates`, `timeout_ms`) | a bound-result object (`bound-result.schema.json`) |
-| `evaluate` | `bounds` (bound-result), exactly one of `probabilities` (`{symbol: rational or number}` or an array of such), `counts` (`{"variables": [...], "rows": [[levels..., count], ...]}`), `rows` (individual data: `{"variables": [...], "rows": [[levels...], ...]}`); `exact` | `{"rows": [{"lower", "upper", "lower_term", "upper_term", "valid", "violations": [index...]}]}`. Rationals as strings when `exact`, numbers otherwise |
+| `evaluate` | `bounds` (bound-result), exactly one of `probabilities` (`{symbol: rational or number}` or an array of such), `counts` (`{"variables": [...], "rows": [[levels..., count], ...]}`), `rows` (individual data: `{"variables": [...], "rows": [[levels...], ...]}`); `exact` | Affine: `{"rows": [{"lower", "upper", "lower_term", "upper_term", "lower_active", "upper_active", "valid", "violations": [index...]}]}`. Averaged: rows have `lower`, `upper`, `lower_detail`, `upper_detail`, `valid`, `violations`; details recursively contain `{value, active}` or `{value, strata: [{level, weight, bound}]}`. A zero-weight stratum has `bound: null`. Rationals are strings when `exact`, numbers otherwise |
+| `evaluate_with_parameters` | `bounds` (a schema 1.2 parameterized bound result), `probabilities` (one object, exactly the result's observables), `parameters` (named map of every declared parameter; see below), `exact` | one evaluation row `{"lower", "upper", "lower_term", "upper_term", "lower_active", "upper_active", "valid", "violations"}` (rational strings when `exact`, numbers otherwise). `valid` is always `true` and `violations` empty: the joint domain is checked before evaluating, so an infeasible, missing/unknown-parameter or otherwise invalid point fails the call (`ok: false`, diagnostic code `infeasible` / `invalid`) and is never returned as bounds |
+| `evaluate_parameter_grid` | `bounds` (schema 1.2), `probabilities` (one object; validated once at request level, not per point), `points` (array of named parameter maps, possibly empty), `exact` | `{"points": [{"index", "result", "error"}...]}` with **one entry per input point, in input order** (`index` = position in the request array). `result` is an evaluation row as above or `null`; `error` is `{"code": "infeasible" \| "invalid", "message": <Rust error string>}` or `null` — exactly one is non-null. A malformed `probabilities` object (missing/unknown observables) fails the whole request (`ok: false`, diagnostic code `invalid_request`), not each point |
 | `export` | `bounds` or `model` (for LP formats); `format` (`latex`, `mathml`, `markdown`, `text`, `json`, `r`, `python`, `js`, `stan`, `julia`, `cdd_ine`, `lrs`, `mps`, `lp`); `options` | `{"text", "mime", "filename"}` |
 | `explain_data` | `model`, `steps` (subset of `response_types`, `p_matrix`, `alpha`, `lp`, `dual_vertices`, `term_map`), `limits` (max rows/cols) | `{"response_types": {"columns", "rows", "labels"}, "p_matrix": {"row_names", "col_names", "entries" (sparse [i, j, value])}, "alpha": {...}, "lp": {...}, "dual_vertices": {...}, "term_map": [{"vertex", "bound", "term"}], "citations": [{"step", "proposition", "theorem"}]}`. Entries as rational strings |
 | `certificates` | `model` or `bounds`, optional `at` (probabilities), `side` | the `certificates` object of the bound-result schema |
+| `covariates` | `model` (the S-augmented model, covariate placed, or the base model for role ancillary), optional `base` (the base model for a placed covariate; default: `model` with S deleted), `covariate`, `levels` (role ancillary), optional `data` (`{"counts": …}` or `{"rows": …}` over the observed variables including S), `samples`, `seed`, `exact` | `co_cov::CovariateAnalysis::to_json`: `{"covariate", "levels", "role", "cm" (bound result), "ca" (bound result with `average` nodes, schema 1.1), "co": {"status": "available" \| "unavailable" \| "not_applicable", "result" \| "reason"}, "hint" ({"label", "holds", "checks"}), "at_data", "audit", "verdicts": {"ordering", "validity", "sharpness"}, "notes"}`. Card V1; Rust `co_cov::api::covariates(request, backend)`. Codes `V501` input, `V502` engine |
 | `check` *(also exposed)* | `model` | `{"diagnostics": [...]}` only: graph and condition checks for the graph editor (A2), without the query |
 | `parse` *(also exposed)* | `text`, `start` (`"query"` or `"constraint"`), optional `model` for name resolution | `{"canonical", "ast", "diagnostics"}` for the query editor (A3) |
 | `version` *(also exposed)* | — | `{"engine_version", "schema_versions": {"cobound", "bound_result"}, "backends": [...], "api_version": "1"}` |
 
 The R and Python packages call the same core functions directly, without JSON round trips. Their results are identical
 to the engine API: the corpus tests (B4/B5) compare `to_json(solve(m))` with the engine's `solve` output.
+
+### Parameter grids over JSON (X2)
+
+**Status.** Rust (`co_bounds::evaluate_with_parameters` / `evaluate_parameter_grid`, `crates/co-bounds/src/eval.rs`)
+and R (`evaluate_bounds(bounds, probs, parameters)`, `evaluate_parameter_grid(bounds, probs, points)`, the CLI
+single-point form), and the engine JSON functions (native, WASM and Tauri) **implement** the semantics below. The Python
+binding of §4 **has not been implemented**. R's per-point shape — a list of entries each with `result` and `error`,
+exactly one of which is null — is the shape the JSON and Python forms mirror.
+
+**Parameter maps.** A parameter map is a JSON object keyed by parameter name: `{"delta": "1/2", "unused": "1/4"}`.
+Values are canonical rational strings (`"p/q"`, `"1/2"`) or JSON numbers, which the engine reads as exact decimals
+(`0.1` → `1/10`); `exact` selects the *output* encoding only. A map must contain every parameter declared by the
+bound result and no others — missing or unknown names are point errors (code `invalid`), and parameter defaults are
+never substituted. `probabilities` obeys the same encoding rules and must contain exactly the result's observables.
+
+**Per-point errors.** `evaluate_parameter_grid` never aborts on a bad point and never answers an infeasible point with
+bounds. Code `infeasible` (`message` `"infeasible joint point"`) means the point lies outside a declared range or
+violates the joint domain — including when every parameter is in range but the joint observable–parameter point is
+not; code `invalid` covers missing/unknown parameters and unparsable values, with the Rust error string as `message`.
+`evaluate_with_parameters` promotes the same failures to `ok: false` with one diagnostic of code `infeasible` /
+`invalid`, and reports request-level problems (malformed `bounds`/`probabilities`) with code `invalid_request`.
+
+**Worked example** (model `Z -> X -> Y`, latent set `{X,Y}`, query `ATE(X -> Y)`, constraint `p{X(Z = 0) = 1} == delta`,
+parameters `delta ∈ [0,1]`, `unused ∈ [1/4,1/2]` — `unused` occurs in no term — every observable probability `1/4`).
+Substitute the schema 1.2 result from solving that model with cddlib and default redundancy for the `bounds` placeholder;
+term indices are zero-based and refer to that particular result (other backends may order terms differently):
+
+```json
+{"api_version": "1", "bounds": "<substitute solved schema 1.2 result>",
+ "probabilities": {"p_X_0_Y_0__Z_0": "1/4", "p_X_1_Y_0__Z_0": "1/4",
+                   "p_X_0_Y_1__Z_0": "1/4", "p_X_1_Y_1__Z_0": "1/4",
+                   "p_X_0_Y_0__Z_1": "1/4", "p_X_1_Y_0__Z_1": "1/4",
+                   "p_X_0_Y_1__Z_1": "1/4", "p_X_1_Y_1__Z_1": "1/4"},
+ "points": [{"delta": "1/2", "unused": "1/4"}, {"delta": "0", "unused": "1/4"}, {"delta": "1/2", "unused": "1/2"}],
+ "exact": true}
+```
+
+response:
+
+```json
+{"api_version": "1", "ok": true, "diagnostics": [], "result": {"points": [
+  {"index": 0, "result": {"lower": "-1/2", "upper": "1/2", "lower_term": 1, "upper_term": 4,
+                          "lower_active": [1, 5, 6, 7], "upper_active": [4, 5, 6, 7], "valid": true, "violations": []},
+   "error": null},
+  {"index": 1, "result": null, "error": {"code": "infeasible", "message": "infeasible joint point"}},
+  {"index": 2, "result": {"lower": "-1/2", "upper": "1/2", "lower_term": 1, "upper_term": 4,
+                          "lower_active": [1, 5, 6, 7], "upper_active": [4, 5, 6, 7], "valid": true, "violations": []},
+   "error": null}]}}
+```
+
+Point 1 (`delta = 0`) cannot realise `p{X(Z = 0) = 1} == 0` against the given probabilities, so it is an error, not a
+bound; the order of the entries [0, 1, 2] matches the request. Pinned by `crates/co-bounds/tests/api_grid_example.rs`,
+`crates/co-engine/tests/parameter_api.rs` (JSON) and `bindings/r/causaloptim2/tests/testthat/test-parameters.R`.

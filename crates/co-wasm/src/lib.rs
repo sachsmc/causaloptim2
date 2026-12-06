@@ -67,6 +67,18 @@ pub fn evaluate(input: &str) -> String {
     co_engine::api::evaluate(input)
 }
 
+/// Evaluate a single parameter point.
+#[wasm_bindgen]
+pub fn evaluate_with_parameters(input: &str) -> String {
+    co_engine::api::evaluate_with_parameters(input)
+}
+
+/// Evaluate a grid of parameter points.
+#[wasm_bindgen]
+pub fn evaluate_parameter_grid(input: &str) -> String {
+    co_engine::api::evaluate_parameter_grid(input)
+}
+
 /// Export a result in a requested format.
 /// NOTE: `export` is a JavaScript reserved word, so wasm-bindgen exposes this
 /// function as `_export` in the generated JS/TS package (verified with
@@ -88,6 +100,12 @@ pub fn explain_data(input: &str) -> String {
 #[wasm_bindgen]
 pub fn certificates(input: &str) -> String {
     co_engine::api::certificates(input)
+}
+
+/// Covariate bounds and audits.
+#[wasm_bindgen]
+pub fn covariates(input: &str) -> String {
+    co_engine::api::covariates(input)
 }
 
 /// Check a model's graph and structural conditions.

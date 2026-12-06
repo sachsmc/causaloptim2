@@ -17,14 +17,19 @@ export function _export(input: string): string;
 export function certificates(input: string): string;
 
 /**
- * Check a result (verify bounds and certificates exactly).
+ * Check a model's graph and structural conditions.
  */
 export function check(input: string): string;
 
 /**
- * Compile a parsed model into the solvable linear problem.
+ * Compile a model from the JSON request without enumerating vertices.
  */
 export function compile(input: string): string;
+
+/**
+ * Covariate bounds and audits.
+ */
+export function covariates(input: string): string;
 
 /**
  * Evaluate the bounds at a concrete parameter point.
@@ -32,22 +37,32 @@ export function compile(input: string): string;
 export function evaluate(input: string): string;
 
 /**
+ * Evaluate a grid of parameter points.
+ */
+export function evaluate_parameter_grid(input: string): string;
+
+/**
+ * Evaluate a single parameter point.
+ */
+export function evaluate_with_parameters(input: string): string;
+
+/**
  * Human-readable explanation data for a result.
  */
 export function explain_data(input: string): string;
 
 /**
- * Parse a `.cobound` project file (JSON text) into the engine's internal form.
+ * Parse a query or constraint from the JSON request.
  */
 export function parse(input: string): string;
 
 /**
- * Solve a compiled model: exact bounds with certificates.
+ * Solve a model for exact bounds; certificates are optional.
  */
 export function solve(input: string): string;
 
 /**
- * co-engine version string, forwarded to `co_engine::api::version`.
+ * Return the version response envelope for a versioned request.
  */
 export function version(input: string): string;
 
@@ -72,7 +87,10 @@ export interface InitOutput {
     readonly certificates: (a: number, b: number) => [number, number];
     readonly check: (a: number, b: number) => [number, number];
     readonly compile: (a: number, b: number) => [number, number];
+    readonly covariates: (a: number, b: number) => [number, number];
     readonly evaluate: (a: number, b: number) => [number, number];
+    readonly evaluate_parameter_grid: (a: number, b: number) => [number, number];
+    readonly evaluate_with_parameters: (a: number, b: number) => [number, number];
     readonly explain_data: (a: number, b: number) => [number, number];
     readonly parse: (a: number, b: number) => [number, number];
     readonly solve: (a: number, b: number) => [number, number];

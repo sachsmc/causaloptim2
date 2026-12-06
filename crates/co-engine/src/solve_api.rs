@@ -1,8 +1,12 @@
 //! Solve, evaluate, and export at the JSON engine boundary.
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
-use co_bounds::{eval, export as render, BoundResult, CddBackend, SolveOptions};
-use co_lp::{diag::Severity, Diagnostic};
+use co_bounds::{
+    eval, export as render, AnyBoundResult, AutoBackend, BackendChoice, BoundExpr, SolveOptions,
+};
+#[cfg(test)]
+use co_bounds::{BoundResult, CddBackend};
+use co_lp::Diagnostic;
 use num_traits::{Signed, Zero};
 use serde_json::{json, Map, Value};
 
@@ -70,6 +74,7 @@ fn model_spans(mut diagnostics: Vec<Diagnostic>, model: &co_model::Model) -> Vec
     diagnostics
 }
 
+#[cfg(test)]
 fn bounds(req: &Value) -> Result<BoundResult, Vec<Diagnostic>> {
     let value = req
         .get("bounds")
@@ -89,9 +94,11 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
         &["backend", "prune", "hyperarc", "certificates", "timeout_ms"],
         "solve",
     )?;
+    let mut backend = AutoBackend::default();
     if let Some(v) = o.get("backend") {
         match v.as_str() {
-            Some("auto" | "cddlib") => {}
+            Some("auto") => {}
+            Some("cddlib") => backend = AutoBackend::new(BackendChoice::Cdd),
             Some(other) => {
                 return Err(error(
                     UNSUPPORTED,
@@ -101,18 +108,8 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
             None => return Err(error(INPUT, "backend must be a string")),
         }
     }
-    if bool_opt(o, "prune", false)? {
-        return Err(error(
-            UNSUPPORTED,
-            "prune=true is not supported by this solver",
-        ));
-    }
-    if bool_opt(o, "hyperarc", false)? {
-        return Err(error(
-            UNSUPPORTED,
-            "hyperarc=true is not supported by this solver",
-        ));
-    }
+    let prune = bool_opt(o, "prune", true)?;
+    let hyperarc = bool_opt(o, "hyperarc", false)?;
     let certificates = bool_opt(o, "certificates", false)?;
     if req.get("timeout_ms").is_some() && o.contains_key("timeout_ms") {
         return Err(error(INPUT, "timeout_ms must not be supplied twice"));
@@ -132,19 +129,18 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
         }
     }
     let m = model(req)?;
-    let mut s = co_bounds::solve(&m, &SolveOptions::default(), &CddBackend)
-        .map_err(|e| model_spans(e.diagnostics, &m))?;
+    let opts = SolveOptions {
+        prune,
+        hyperarc_max_work: hyperarc.then_some(10_000_000),
+        ..SolveOptions::default()
+    };
+    let mut s =
+        co_bounds::solve(&m, &opts, &backend).map_err(|e| model_spans(e.diagnostics, &m))?;
     if certificates {
-        co_cert::attach_certificates(&mut s, &CddBackend)
+        co_cert::attach_certificates(&mut s, &backend)
             .map_err(|e| error("C401", format!("{e}")))?;
     }
-    let mut diagnostics = model_spans(s.diagnostics, &m);
-    // The public API specifies prune=true by default; co-bounds currently only produces
-    // the unpruned (but valid) bounds. Never imply that the requested default was applied.
-    if !o.contains_key("prune") {
-        diagnostics.push(Diagnostic::new("W301", Severity::Warning,
-            "Default pruning is unavailable; returning unpruned bounds. Specify prune=false to opt in explicitly."));
-    }
+    let diagnostics = model_spans(s.diagnostics, &m);
     let result = serde_json::to_value(s.result).map_err(|e| error(INPUT, e.to_string()))?;
     Ok((result, diagnostics))
 }
@@ -162,7 +158,11 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
             "exact",
         ],
     )?;
-    let b = bounds(req)?;
+    let value = req
+        .get("bounds")
+        .ok_or_else(|| error(INPUT, "bounds is required"))?;
+    let b = AnyBoundResult::from_json_any(&value.to_string())
+        .map_err(|e| error(INPUT, format!("invalid bounds: {e}")))?;
     let kinds: Vec<_> = ["probabilities", "counts", "rows"]
         .into_iter()
         .filter(|k| req.get(k).is_some())
@@ -229,13 +229,87 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
     let distributions =
         eval::distributions_from_json(&b, &Value::Object(input)).map_err(|e| error(INPUT, e))?;
     let mut rows = Vec::with_capacity(distributions.len());
+    let affine = b.clone().into_affine().ok();
     for p in distributions {
-        let mut row = eval::evaluate(&b, &p).map_err(|e| error(INPUT, e))?;
-        // Co-bounds checks negative values; a probability above 1 is invalid as well.
-        if p.values().any(|v| v > &num_traits::One::one()) {
-            row.valid = false;
+        let above_one = p.values().any(|v| v > &num_traits::One::one());
+        if let Some(affine) = &affine {
+            let mut row = eval::evaluate(affine, &p).map_err(|e| error(INPUT, e))?;
+            row.valid &= !above_one;
+            rows.push(row.to_json(exact));
+        } else {
+            // evaluate_any skips implications with missing inputs for empty strata. Do not
+            // silently skip implications for missing inputs in a populated stratum.
+            let mut zero_contexts = Vec::new();
+            type Context = BTreeMap<String, u32>;
+            type ZeroContext = (Context, Context);
+            fn collect_zero(
+                expr: &BoundExpr,
+                b: &AnyBoundResult,
+                p: &BTreeMap<String, co_bounds::num::Q>,
+                out: &mut Vec<ZeroContext>,
+            ) {
+                if let BoundExpr::Average(a) = expr {
+                    for s in &a.strata {
+                        if p.get(&s.weight).is_some_and(Zero::is_zero) {
+                            if let Some(o) = b.observables.get(&s.weight) {
+                                let mut context = o.given.clone();
+                                context.extend(o.event.clone());
+                                out.push((context, o.intervention.clone()));
+                            }
+                        } else {
+                            collect_zero(&s.bound, b, p, out);
+                        }
+                    }
+                }
+            }
+            collect_zero(&b.lower, &b, &p, &mut zero_contexts);
+            collect_zero(&b.upper, &b, &p, &mut zero_contexts);
+            // Listed levels are disjoint but need not exhaust the covariate.
+            fn disjoint_weights_valid(
+                expr: &BoundExpr,
+                b: &AnyBoundResult,
+                p: &BTreeMap<String, co_bounds::num::Q>,
+            ) -> bool {
+                match expr {
+                    BoundExpr::Affine(_) => true,
+                    BoundExpr::Average(a) => {
+                        let mut sums = BTreeMap::<Context, co_bounds::num::Q>::new();
+                        for s in &a.strata {
+                            if let (Some(weight), Some(observable)) =
+                                (p.get(&s.weight), b.observables.get(&s.weight))
+                            {
+                                *sums.entry(observable.intervention.clone()).or_default() += weight;
+                            }
+                        }
+                        sums.values().all(|sum| sum <= &num_traits::One::one())
+                            && a.strata.iter().all(|s| {
+                                p.get(&s.weight).is_none_or(|w| w.is_zero())
+                                    || disjoint_weights_valid(&s.bound, b, p)
+                            })
+                    }
+                }
+            }
+            for symbol in b
+                .observable_constraints
+                .iter()
+                .flat_map(|c| c.coefficients.keys())
+            {
+                if !p.contains_key(symbol) {
+                    let o = b.observables.get(symbol).expect("validated symbol");
+                    if !zero_contexts.iter().any(|(ctx, regime)| {
+                        o.intervention == *regime
+                            && ctx.iter().all(|(k, v)| o.given.get(k) == Some(v))
+                    }) {
+                        return Err(error(INPUT, format!("no value for observable {symbol}")));
+                    }
+                }
+            }
+            let mut row = eval::evaluate_any(&b, &p).map_err(|e| error(INPUT, e))?;
+            row.valid &= !above_one
+                && disjoint_weights_valid(&b.lower, &b, &p)
+                && disjoint_weights_valid(&b.upper, &b, &p);
+            rows.push(row.to_json(exact));
         }
-        rows.push(row.to_json(exact));
     }
     Ok((json!({"rows": rows}), vec![]))
 }
@@ -604,8 +678,12 @@ pub(crate) fn export(req: &Value) -> ApiResult {
             return Err(error(INPUT, "uppercase is not applicable to text style=1x"));
         }
     }
-    let b = bounds(req)?;
-    let result = render::export(&b, f, &opts).map_err(|e| error(INPUT, e.to_string()))?;
+    let value = req
+        .get("bounds")
+        .ok_or_else(|| error(INPUT, "bounds is required"))?;
+    let b = co_bounds::AnyBoundResult::from_json_any(&value.to_string())
+        .map_err(|e| error(INPUT, format!("invalid bounds: {e}")))?;
+    let result = render::export_any(&b, f, &opts).map_err(|e| error(INPUT, e.to_string()))?;
     Ok((
         serde_json::to_value(result).map_err(|e| error(INPUT, e.to_string()))?,
         vec![],
@@ -643,11 +721,19 @@ mod tests {
         let req = json!({"model":m,"options":{"backend":"cddlib","prune":false,"hyperarc":false}});
         let (actual, diagnostics) = solve(&req).unwrap();
         let typed = model(&req).unwrap();
-        let solved = co_bounds::solve(&typed, &SolveOptions::default(), &CddBackend).unwrap();
+        let solved = co_bounds::solve(
+            &typed,
+            &SolveOptions {
+                prune: false,
+                ..SolveOptions::default()
+            },
+            &AutoBackend::new(BackendChoice::Cdd),
+        )
+        .unwrap();
         assert_eq!(actual, serde_json::to_value(&solved.result).unwrap());
         assert_eq!(diagnostics, solved.diagnostics);
         let (_, default_diags) = solve(&json!({"model":m})).unwrap();
-        assert!(default_diags.iter().any(|d| d.code == "W301"));
+        assert!(!default_diags.iter().any(|d| d.code == "W301"));
         let (certified, _) =
             solve(&json!({"model":m,"options":{"prune":false,"certificates":true}})).unwrap();
         let b = BoundResult::from_json_str(&certified.to_string()).unwrap();
@@ -682,8 +768,8 @@ mod tests {
     #[test]
     fn solve_rejects_unsupported_and_bad_options() {
         for options in [
-            json!({"prune":true}),
-            json!({"hyperarc":true}),
+            json!({"prune":"yes"}),
+            json!({"hyperarc":"yes"}),
             json!({"backend":"native"}),
             json!({"timeout_ms":10}),
             json!({"timeout_ms":-1}),

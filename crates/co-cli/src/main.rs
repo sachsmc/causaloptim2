@@ -1,6 +1,7 @@
 //! `causaloptim2`: command line interface.
 //!
-//! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates]`: symbolic bounds
+//! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune]`: symbolic bounds
 //!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
 //!   exact validity and sharpness certificates (co-cert).
 //! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
@@ -10,6 +11,10 @@
 //! * `eval <bounds.json> --data <file.csv|file.json> [--exact] [--format json|text]`: bounds
 //!   at data (probabilities, counts or individual rows), active terms, testable implications.
 //! * `matrices <file.cobound> [--format json|csv] [--out PATH]`: every intermediate (D11).
+//! * `covariates <file.cobound> --covariate S [--base FILE] [--levels N] [--data FILE]
+//!   [--samples N] [--seed N] [--exact] [--format json|text] [--out FILE] [--average-out
+//!   FILE]`: cm / ca / co for a discrete covariate with the validity and sharpness audits
+//!   (co-cov, card V1). `eval` also evaluates the covariate-averaged bound results it writes.
 //! * `export <bounds.json> --format latex|mathml|markdown|text|json|r|python|js|stan|julia
 //!   [--out FILE] [--name NAME] [--prob P|Pr] [--notation full|subscript] [--env cases|align]
 //!   [--standalone] [--uppercase] [--style report|1x] [--order X,Y,...] [--math]`: documents
@@ -22,7 +27,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use co_bounds::{eval, export, matrices, solve, text, BoundResult, CddBackend, SolveOptions};
+use co_bounds::{
+    eval, export, matrices, solve, text, AnyBoundResult, AutoBackend, BackendChoice, BoundResult,
+    CddBackend, Redundancy, SolveOptions, ValueDetail,
+};
 use co_lp::{CompileOptions, Diagnostic};
 use co_model::Model;
 use serde_json::{json, Value};
@@ -51,6 +59,50 @@ enum MatrixFormat {
     Csv,
 }
 
+/// `--backend`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum BackendArg {
+    /// Pick per problem (the heuristic).
+    Auto,
+    /// cddlib (double description).
+    #[value(alias = "cddlib")]
+    Cdd,
+    /// lrslib (reverse search).
+    #[value(alias = "lrslib")]
+    Lrs,
+}
+
+impl BackendArg {
+    fn backend(self) -> AutoBackend {
+        AutoBackend::new(match self {
+            BackendArg::Auto => BackendChoice::Auto,
+            BackendArg::Cdd => BackendChoice::Cdd,
+            BackendArg::Lrs => BackendChoice::Lrs,
+        })
+    }
+}
+
+/// `--redundancy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum RedundancyArg {
+    /// No redundancy removal.
+    None,
+    /// Drop duplicate rows (exact, no LP).
+    Duplicates,
+    /// Full redundancy removal with LPs (1.x `redundant = TRUE`).
+    Full,
+}
+
+impl RedundancyArg {
+    fn redundancy(self) -> Redundancy {
+        match self {
+            RedundancyArg::None => Redundancy::None,
+            RedundancyArg::Duplicates => Redundancy::Duplicates,
+            RedundancyArg::Full => Redundancy::Full,
+        }
+    }
+}
+
 #[derive(Subcommand, Debug)]
 enum Command {
     /// Compute symbolic lower and upper bounds for a .cobound model.
@@ -66,12 +118,28 @@ enum Command {
         /// Do not merge identical columns of the LP.
         #[arg(long)]
         no_merge: bool,
+        /// Reduce the LP using hyperarc fibers (up to 10 million type/configuration pairs).
+        #[arg(long)]
+        hyperarc: bool,
+        /// Enable exact dominance pruning of bound terms.
+        #[arg(long, conflicts_with = "no_prune")]
+        prune: bool,
+        /// Disable dominance pruning of bound terms.
+        #[arg(long, conflicts_with = "prune")]
+        no_prune: bool,
         /// Skip the observable constraints (V->H of the columns of P).
         #[arg(long)]
         no_observable_constraints: bool,
         /// Add exact validity and sharpness certificates (the `certificates` member).
         #[arg(long)]
         certificates: bool,
+        /// Vertex-enumeration backend: `auto` picks cddlib or lrslib per dual polyhedron
+        /// (spec/decisions/backend-selection.md); `lrs` needs a build with the `lrs` feature.
+        #[arg(long, value_enum, default_value_t = BackendArg::Auto)]
+        backend: BackendArg,
+        /// Redundancy removal before vertex enumeration (`full` = 1.x `redundant = TRUE`).
+        #[arg(long, value_enum, default_value_t = RedundancyArg::Duplicates)]
+        redundancy: RedundancyArg,
     },
     /// Re-check the certificates of a bound result exactly against its model (no LP solved).
     Verify {
@@ -120,6 +188,47 @@ enum Command {
         #[arg(long)]
         out: Option<PathBuf>,
     },
+    /// Covariate analysis (Jonzon et al. 2025): the covariate-marginal bound cm, the symbolic
+    /// covariate-averaged bound ca over a discrete covariate, and the covariate-optimal bound
+    /// co of the S-augmented model (when admissible in 2.0), with validity and sharpness
+    /// audits.
+    Covariates {
+        /// The model: the S-augmented model (covariate placed in the DAG), or the base model
+        /// without the covariate (role ancillary; needs --levels).
+        file: PathBuf,
+        /// The covariate's name.
+        #[arg(long)]
+        covariate: String,
+        /// The base model (without the covariate) for a placed covariate. Default: the
+        /// S-augmented model with the covariate deleted (not a latent projection).
+        #[arg(long)]
+        base: Option<PathBuf>,
+        /// Number of levels of the covariate (required for role ancillary).
+        #[arg(long)]
+        levels: Option<u32>,
+        /// Data over the observed variables including the covariate: CSV (variable columns
+        /// with an optional count/prob column) or JSON (`{"counts": ...}` or `{"rows": ...}`).
+        #[arg(long)]
+        data: Option<PathBuf>,
+        /// Number of exact rational draws of P_V for the audits (role placed; 0: no audit).
+        #[arg(long, default_value_t = 200)]
+        samples: usize,
+        /// Seed of the draws.
+        #[arg(long, default_value_t = 1)]
+        seed: u64,
+        /// Print exact rationals instead of numbers (JSON).
+        #[arg(long)]
+        exact: bool,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Text)]
+        format: Format,
+        /// Write the analysis to this file instead of standard output.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Also write the covariate-averaged bound ca as a bound-result document (schema 1.1).
+        #[arg(long)]
+        average_out: Option<PathBuf>,
+    },
     /// Export a bound result: LaTeX, MathML, Markdown, text, JSON, or generated R, Python,
     /// JavaScript, Stan or Julia functions.
     Export {
@@ -150,7 +259,7 @@ enum Command {
         /// Documents: MAX/MIN instead of max/min.
         #[arg(long)]
         uppercase: bool,
-        /// Text: `report`, or `1x` for the causaloptim 1.x bound strings (MAX {...}).
+        /// Text: `report`, or `1x` for affine causaloptim 1.x bounds (averages require report).
         #[arg(long, value_enum, default_value_t = StyleArg::Report)]
         style: StyleArg,
         /// Text, 1x style: variable order of the 1.x graph (digit order of the 1.x parameter
@@ -278,15 +387,22 @@ fn write_out(out: Option<&Path>, text: &str) -> Result<(), Failure> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_solve(
     file: &Path,
     format: Format,
     out: Option<&Path>,
     no_merge: bool,
+    hyperarc: bool,
+    prune: bool,
+    no_prune: bool,
     no_obs: bool,
     certificates: bool,
+    backend: BackendArg,
+    redundancy: RedundancyArg,
 ) -> Result<(), Failure> {
     let model = load_model(file, format)?;
+    let defaults = SolveOptions::default();
     let opts = SolveOptions {
         compile: CompileOptions {
             merge_columns: !no_merge,
@@ -294,12 +410,22 @@ fn cmd_solve(
         },
         observable_constraints: !no_obs,
         created: None,
+        redundancy: redundancy.redundancy(),
+        hyperarc_max_work: hyperarc.then_some(10_000_000),
+        prune: if prune {
+            true
+        } else if no_prune {
+            false
+        } else {
+            defaults.prune
+        },
     };
+    let backend = backend.backend();
     let mut s =
-        solve(&model, &opts, &CddBackend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
+        solve(&model, &opts, &backend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
     print_warnings(&s.diagnostics);
     if certificates {
-        co_cert::attach_certificates(&mut s, &CddBackend).map_err(|e| {
+        co_cert::attach_certificates(&mut s, &backend).map_err(|e| {
             Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
         })?;
     }
@@ -421,16 +547,31 @@ fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
 fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(), Failure> {
     let btext = std::fs::read_to_string(bounds)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
-    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let any = AnyBoundResult::from_json_any(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let b = match any.into_affine() {
+        Ok(b) => b,
+        Err(avg) => return cmd_eval_average(&avg, data, exact, format),
+    };
     let dtext = std::fs::read_to_string(data)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", data.display())))?;
     let is_json = data
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
         || dtext.trim_start().starts_with(['{', '[']);
+    let mut parameters = None;
     let dists = if is_json {
         let v: Value = serde_json::from_str(&dtext)
             .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+        if b.joint_domain.is_some() {
+            let obj = v.get("parameters").and_then(Value::as_object).ok_or_else(|| Failure::Input("parameterized evaluation requires a JSON object with `probabilities` and `parameters`".into()))?;
+            let mut values = std::collections::BTreeMap::new();
+            for (name, value) in obj {
+                let raw = match value { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), _ => return Err(Failure::Input(format!("parameter {name} must be a rational string or number"))) };
+                let x = co_bounds::num::parse_lenient(&raw).map_err(Failure::Input)?;
+                values.insert(name.clone(), x);
+            }
+            parameters = Some(values);
+        }
         eval::distributions_from_json(&b, &v)
     } else {
         eval::distributions_from_csv(&b, &dtext)
@@ -439,8 +580,11 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
     let mut rows = Vec::with_capacity(dists.len());
     for p in &dists {
         rows.push(
-            eval::evaluate(&b, p)
-                .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?,
+            match &parameters {
+                Some(theta) => eval::evaluate_with_parameters(&b, p, theta),
+                None => eval::evaluate(&b, p),
+            }
+            .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?,
         );
     }
     match format {
@@ -478,6 +622,82 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
     Ok(())
 }
 
+/// `eval` of a bound result with covariate-averaged bounds (kind `average`, schema 1.1).
+fn cmd_eval_average(
+    b: &AnyBoundResult,
+    data: &Path,
+    exact: bool,
+    format: Format,
+) -> Result<(), Failure> {
+    let dtext = std::fs::read_to_string(data)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", data.display())))?;
+    let is_json = data
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+        || dtext.trim_start().starts_with(['{', '[']);
+    let dists = if is_json {
+        let v: Value = serde_json::from_str(&dtext)
+            .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+        eval::distributions_from_json(b, &v)
+    } else {
+        eval::distributions_from_csv(b, &dtext)
+    }
+    .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+    let mut rows = Vec::with_capacity(dists.len());
+    for p in &dists {
+        rows.push(
+            eval::evaluate_any(b, p)
+                .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?,
+        );
+    }
+    match format {
+        Format::Json => {
+            let v = json!({"rows": rows.iter().map(|r| r.to_json(exact)).collect::<Vec<_>>()});
+            println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+        }
+        Format::Text => {
+            let n = |q: &co_bounds::num::Q| {
+                if exact {
+                    co_bounds::num::to_string(q)
+                } else {
+                    format!("{:.6}", co_bounds::num::to_f64(q))
+                }
+            };
+            for (i, r) in rows.iter().enumerate() {
+                println!(
+                    "row {i}: [{}, {}]{}",
+                    n(&r.lower.value),
+                    n(&r.upper.value),
+                    if r.valid {
+                        String::new()
+                    } else {
+                        format!(
+                            "  INVALID: violates observable constraints {:?}",
+                            r.violations
+                        )
+                    }
+                );
+                if let (ValueDetail::Average(lo), ValueDetail::Average(up)) =
+                    (&r.lower.detail, &r.upper.detail)
+                {
+                    for (l, u) in lo.iter().zip(up) {
+                        println!(
+                            "  stratum {}: weight {}, conditional bounds {}",
+                            l.level,
+                            n(&l.weight),
+                            match (&l.value, &u.value) {
+                                (Some(a), Some(b)) => format!("[{}, {}]", n(&a.value), n(&b.value)),
+                                _ => "not evaluated (weight 0)".into(),
+                            }
+                        );
+                    }
+                }
+            }
+        }
+    }
+    Ok(())
+}
+
 fn cmd_export(
     bounds: &Path,
     format: export::Format,
@@ -486,14 +706,14 @@ fn cmd_export(
 ) -> Result<(), Failure> {
     let btext = std::fs::read_to_string(bounds)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
-    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
-    let r = export::export(&b, format, opts).map_err(|e| Failure::Usage(e.to_string()))?;
+    let b = AnyBoundResult::from_json_any(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let r = export::export_any(&b, format, opts).map_err(|e| Failure::Usage(e.to_string()))?;
     write_out(out, &r.text)
 }
 
 fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result<(), Failure> {
     let model = load_model(file, Format::Text)?;
-    let s = solve(&model, &SolveOptions::default(), &CddBackend)
+    let s = solve(&model, &SolveOptions::default(), &AutoBackend::default())
         .map_err(|e| Failure::Rejected(e.diagnostics, Format::Text))?;
     match format {
         MatrixFormat::Json => {
@@ -514,6 +734,91 @@ fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result
             Ok(())
         }
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn cmd_covariates(
+    file: &Path,
+    covariate: &str,
+    base: Option<&Path>,
+    levels: Option<u32>,
+    data: Option<&Path>,
+    samples: usize,
+    seed: u64,
+    exact: bool,
+    format: Format,
+    out: Option<&Path>,
+    average_out: Option<&Path>,
+) -> Result<(), Failure> {
+    let model = load_model(file, format)?;
+    let base_model = match base {
+        Some(p) => Some(load_model(p, format)?),
+        None => None,
+    };
+    let joint = match data {
+        None => None,
+        Some(path) => {
+            let dtext = std::fs::read_to_string(path)
+                .map_err(|e| Failure::Input(format!("cannot read {}: {e}", path.display())))?;
+            let is_json = path
+                .extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+                || dtext.trim_start().starts_with(['{', '[']);
+            let table = if is_json {
+                let v: Value = serde_json::from_str(&dtext)
+                    .map_err(|e| Failure::Input(format!("{}: {e}", path.display())))?;
+                eval::count_table_from_json(&v).unwrap_or_else(|| {
+                    Err("expected {\"counts\": {...}} or {\"rows\": {...}} over the observed variables".into())
+                })
+            } else {
+                eval::count_table_from_csv(&dtext)
+            }
+            .map_err(|e| Failure::Input(format!("{}: {e}", path.display())))?;
+            Some(
+                co_cov::Joint::from_table(&table)
+                    .map_err(|e| Failure::Input(format!("{}: {e}", path.display())))?,
+            )
+        }
+    };
+    let placed = model.id(covariate).is_some();
+    if !placed && base_model.is_some() {
+        return Err(Failure::Input(format!(
+            "--base is for a covariate placed in the DAG, but {} has no variable {covariate}",
+            file.display()
+        )));
+    }
+    let req = co_cov::CovariateRequest {
+        base: if placed {
+            base_model.as_ref()
+        } else {
+            Some(&model)
+        },
+        augmented: placed.then_some(&model),
+        covariate,
+        levels,
+        data: joint.as_ref(),
+    };
+    let opts = co_cov::CovariateOptions {
+        samples,
+        seed,
+        ..co_cov::CovariateOptions::default()
+    };
+    let a = co_cov::covariate_bounds(&req, &opts, &CddBackend)
+        .map_err(|e| Failure::Rejected(e.diagnostics(), format))?;
+    print_warnings(&a.cm.diagnostics);
+    if let Some(p) = average_out {
+        std::fs::write(p, a.ca.to_json_pretty())
+            .map_err(|e| Failure::Input(format!("cannot write {}: {e}", p.display())))?;
+    }
+    let text = match format {
+        Format::Json => {
+            let mut t = serde_json::to_string_pretty(&a.to_json(exact)).expect("json");
+            t.push('\n');
+            t
+        }
+        Format::Text => a.to_text(),
+    };
+    write_out(out, &text)
 }
 
 fn run(cli: Cli) -> Result<(), Failure> {
@@ -559,15 +864,25 @@ fn run(cli: Cli) -> Result<(), Failure> {
             format,
             out,
             no_merge,
+            hyperarc,
+            prune,
+            no_prune,
             no_observable_constraints,
             certificates,
+            backend,
+            redundancy,
         } => cmd_solve(
             &file,
             format,
             out.as_deref(),
             no_merge,
+            hyperarc,
+            prune,
+            no_prune,
             no_observable_constraints,
             certificates,
+            backend,
+            redundancy,
         ),
         Command::Verify {
             bounds,
@@ -582,6 +897,31 @@ fn run(cli: Cli) -> Result<(), Failure> {
             format,
         } => cmd_eval(&bounds, &data, exact, format),
         Command::Matrices { file, format, out } => cmd_matrices(&file, format, out.as_deref()),
+        Command::Covariates {
+            file,
+            covariate,
+            base,
+            levels,
+            data,
+            samples,
+            seed,
+            exact,
+            format,
+            out,
+            average_out,
+        } => cmd_covariates(
+            &file,
+            &covariate,
+            base.as_deref(),
+            levels,
+            data.as_deref(),
+            samples,
+            seed,
+            exact,
+            format,
+            out.as_deref(),
+            average_out.as_deref(),
+        ),
     }
 }
 

@@ -1,8 +1,8 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.2.0",
   "metadata": {
-    "title": "IV with a bounded proportion of defiers (Tier A3 placeholder)",
-    "description": "Balke-Pearl IV where the proportion of defiers is at most delta. The bounds are max/min of affine functions of (p, delta) (proposal Tier A3, card X2); delta = 0 reproduces iv-monotone. Engines without X2 reject the probability constraint with Q121.",
+    "title": "IV with a bounded proportion of defiers (Tier A3)",
+    "description": "Balke-Pearl IV where the proportion of defiers is at most delta. The bounds are max/min of affine functions of (p, delta) on the joint feasible domain (proposal Tier A3, card X2); delta = 0 reproduces iv-monotone.",
     "citation": "spec/proposal.md §5, Tier A3."
   },
   "variables": [

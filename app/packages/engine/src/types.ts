@@ -6,6 +6,19 @@
 // either implementation without changes.
 
 export type {
+  AnyBoundResult,
+  BoundExpr,
+  AverageKind,
+  AverageBound,
+  AverageStratum,
+  CovariateResult,
+  AnyEvaluateResult,
+  AnyEvaluateRow,
+  AverageEvaluateRow,
+  ValueDetail,
+  AffineValueDetail,
+  AverageValueDetail,
+  StratumValueDetail,
   BoundResult,
   CheckResult,
   Cobound,
@@ -16,6 +29,15 @@ export type {
   EvaluateInput,
   EvaluateResult,
   EvaluateRow,
+  ParameterEvaluateRow,
+  ParameterErrorCode,
+  ParameterPointError,
+  ParameterGridPoint,
+  ParameterGridResult,
+  EvaluateWithParametersRequest,
+  EvaluateParameterGridRequest,
+  ParameterRange,
+  JointConstraint,
   ExplainData,
   ExplainStep,
   ExportFormat,
@@ -41,6 +63,9 @@ export type {
 } from './generated';
 
 import type {
+  AnyBoundResult,
+  AnyEvaluateResult,
+  CovariateResult,
   BoundResult,
   CheckResult,
   Cobound,
@@ -49,6 +74,8 @@ import type {
   Diagnostic,
   EvaluateInput,
   EvaluateResult,
+  ParameterEvaluateRow,
+  ParameterGridResult,
   ExplainData,
   ExplainStep,
   ExportFormat,
@@ -65,9 +92,12 @@ export type EngineFn =
   | 'compile'
   | 'solve'
   | 'evaluate'
+  | 'evaluate_with_parameters'
+  | 'evaluate_parameter_grid'
   | 'export'
   | 'explain_data'
   | 'certificates'
+  | 'covariates'
   | 'check'
   | 'parse'
   | 'version';
@@ -122,6 +152,20 @@ export interface Engine {
     exact?: boolean,
     opts?: CallOptions,
   ): Promise<EngineResponse<EvaluateResult>>;
+  evaluateWithParameters(
+    bounds: BoundResult,
+    probabilities: Probabilities,
+    parameters: Probabilities,
+    exact?: boolean,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<ParameterEvaluateRow>>;
+  evaluateParameterGrid(
+    bounds: BoundResult,
+    probabilities: Probabilities,
+    points: Probabilities[],
+    exact?: boolean,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<ParameterGridResult>>;
   export(
     source: { bounds: BoundResult } | { model: Cobound },
     format: ExportFormat,
@@ -139,6 +183,37 @@ export interface Engine {
     extra?: { at?: Probabilities; side?: 'lower' | 'upper' },
     opts?: CallOptions,
   ): Promise<EngineResponse<unknown>>;
+  covariates(
+    request: {
+      model: Cobound;
+      covariate: string;
+      base?: Cobound;
+      levels?: number;
+      data?: unknown;
+      samples?: number;
+      seed?: number;
+      exact?: boolean;
+    },
+    opts?: CallOptions,
+  ): Promise<EngineResponse<unknown>>;
+}
+
+/** Extra operations exposed by createJsonEngine without changing the A1 seam. */
+export interface ExtendedEngine extends Engine {
+  covariates(...args: Parameters<Engine['covariates']>): Promise<EngineResponse<CovariateResult>>;
+  /** Handles affine or averaged bounds; narrow rows via `'lower_detail' in row`. */
+  evaluateAny(
+    bounds: AnyBoundResult,
+    input: EvaluateInput,
+    exact?: boolean,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<AnyEvaluateResult>>;
+  exportAny(
+    bounds: AnyBoundResult,
+    format: ExportFormat,
+    options?: Record<string, unknown>,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<ExportResult>>;
 }
 
 /**

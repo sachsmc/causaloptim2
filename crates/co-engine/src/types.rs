@@ -168,6 +168,9 @@ pub struct Term {
     #[ts(type = "Record<string, string>")]
     pub coefficients: Map<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "Record<string, string>")]
+    pub parameter_coefficients: Option<Map<String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "Record<string, unknown>")]
@@ -183,6 +186,29 @@ pub enum BoundKind {
 pub struct AffineExtremum {
     pub kind: BoundKind,
     pub terms: Vec<Term>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub enum AverageKind {
+    #[serde(rename = "average")]
+    Average,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct AverageStratum {
+    pub level: u32,
+    pub weight: String,
+    pub bound: Box<BoundExpr>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct AverageBound {
+    pub kind: AverageKind,
+    pub covariate: String,
+    pub strata: Vec<AverageStratum>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+pub enum BoundExpr {
+    Affine(AffineExtremum),
+    Average(AverageBound),
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[ts(optional_fields)]
@@ -213,6 +239,20 @@ pub struct ObservableConstraint {
     pub coefficients: Map<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct ParameterRange {
+    pub lower: String,
+    pub upper: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct JointConstraint {
+    pub relation: Relation,
+    pub constant: String,
+    #[ts(type = "Record<string, string>")]
+    pub coefficients: Map<String>,
+    #[ts(type = "Record<string, string>")]
+    pub parameter_coefficients: Map<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[ts(optional_fields)]
@@ -290,6 +330,11 @@ pub struct BoundResult {
     pub observables: Map<ObservableInfo>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub observable_constraints: Option<Vec<ObservableConstraint>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "Record<string, ParameterRange>")]
+    pub parameters: Option<Map<ParameterRange>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint_domain: Option<Vec<JointConstraint>>,
     pub sharpness: Sharpness,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_used: Option<ModelUsed>,
@@ -300,6 +345,63 @@ pub struct BoundResult {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "Record<string, unknown>")]
     pub extensions: Option<Map<Value>>,
+}
+/// Bound result with affine or (possibly nested) averaged expressions.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[ts(optional_fields)]
+pub struct AnyBoundResult {
+    #[serde(rename = "$schema", default, skip_serializing_if = "Option::is_none")]
+    pub schema: Option<String>,
+    pub schema_version: String,
+    pub query: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query_expanded: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constraints: Option<Vec<String>>,
+    pub lower: BoundExpr,
+    pub upper: BoundExpr,
+    #[ts(type = "Record<string, ObservableInfo>")]
+    pub observables: Map<ObservableInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub observable_constraints: Option<Vec<ObservableConstraint>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "Record<string, ParameterRange>")]
+    pub parameters: Option<Map<ParameterRange>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint_domain: Option<Vec<JointConstraint>>,
+    pub sharpness: Sharpness,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model_used: Option<ModelUsed>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "unknown")]
+    pub certificates: Option<Value>,
+    pub provenance: Provenance,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "Record<string, unknown>")]
+    pub extensions: Option<Map<Value>>,
+}
+/// Typed portion of covariates output; audit-specific fields remain opaque.
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct CovariateResult {
+    pub covariate: String,
+    pub levels: u32,
+    pub role: String,
+    pub base_derived: bool,
+    pub cm: BoundResult,
+    pub ca: AnyBoundResult,
+    #[ts(type = "unknown")]
+    pub co: Value,
+    #[ts(type = "unknown")]
+    pub co_constraints_checked: Value,
+    #[ts(type = "unknown")]
+    pub hint: Value,
+    #[ts(type = "unknown")]
+    pub at_data: Value,
+    #[ts(type = "unknown")]
+    pub audit: Value,
+    #[ts(type = "unknown")]
+    pub verdicts: Value,
+    pub notes: Vec<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[ts(optional_fields)]
@@ -377,7 +479,7 @@ pub enum ProbabilityInput {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct DataRows {
     pub variables: Vec<String>,
-    pub rows: Vec<Vec<f64>>,
+    pub rows: Vec<Vec<NumberOrString>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(untagged)]
@@ -429,6 +531,7 @@ pub struct CompileResult {
     pub sharpness_preview: Option<SharpnessPreview>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[ts(optional_fields)]
 pub struct EvaluateRow {
     pub lower: NumberOrString,
     pub upper: NumberOrString,
@@ -436,6 +539,12 @@ pub struct EvaluateRow {
     pub lower_term: u64,
     #[ts(type = "number")]
     pub upper_term: u64,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number[]")]
+    pub lower_active: Option<Vec<u64>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number[]")]
+    pub upper_active: Option<Vec<u64>>,
     pub valid: bool,
     #[ts(type = "number[]")]
     pub violations: Vec<u64>,
@@ -443,6 +552,120 @@ pub struct EvaluateRow {
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct EvaluateResult {
     pub rows: Vec<EvaluateRow>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct AffineValueDetail {
+    pub value: NumberOrString,
+    #[ts(type = "number[]")]
+    pub active: Vec<u64>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct StratumValueDetail {
+    pub level: u32,
+    pub weight: NumberOrString,
+    pub bound: Option<Box<ValueDetail>>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct AverageValueDetail {
+    pub value: NumberOrString,
+    pub strata: Vec<StratumValueDetail>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+pub enum ValueDetail {
+    Affine(AffineValueDetail),
+    Average(AverageValueDetail),
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct AverageEvaluateRow {
+    pub lower: NumberOrString,
+    pub upper: NumberOrString,
+    pub lower_detail: ValueDetail,
+    pub upper_detail: ValueDetail,
+    pub valid: bool,
+    #[ts(type = "number[]")]
+    pub violations: Vec<u64>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+pub enum AnyEvaluateRow {
+    Affine(EvaluateRow),
+    Average(AverageEvaluateRow),
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct AnyEvaluateResult {
+    pub rows: Vec<AnyEvaluateRow>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct ParameterEvaluateRow {
+    pub lower: NumberOrString,
+    pub upper: NumberOrString,
+    #[ts(type = "number")]
+    pub lower_term: u64,
+    #[ts(type = "number")]
+    pub upper_term: u64,
+    #[ts(type = "number[]")]
+    pub lower_active: Vec<u64>,
+    #[ts(type = "number[]")]
+    pub upper_active: Vec<u64>,
+    pub valid: bool,
+    #[ts(type = "number[]")]
+    pub violations: Vec<u64>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(rename_all = "lowercase")]
+pub enum ParameterErrorCode {
+    Infeasible,
+    Invalid,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct ParameterPointError {
+    pub code: ParameterErrorCode,
+    pub message: String,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[serde(untagged)]
+pub enum ParameterGridPoint {
+    Success {
+        #[ts(type = "number")]
+        index: u64,
+        result: ParameterEvaluateRow,
+        error: Option<()>,
+    },
+    Failure {
+        #[ts(type = "number")]
+        index: u64,
+        result: Option<()>,
+        error: ParameterPointError,
+    },
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+pub struct ParameterGridResult {
+    pub points: Vec<ParameterGridPoint>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[ts(optional_fields)]
+pub struct EvaluateWithParametersRequest {
+    pub api_version: ApiVersion,
+    pub bounds: BoundResult,
+    pub probabilities: Probabilities,
+    pub parameters: Probabilities,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, TS)]
+#[ts(optional_fields)]
+pub struct EvaluateParameterGridRequest {
+    pub api_version: ApiVersion,
+    pub bounds: BoundResult,
+    pub probabilities: Probabilities,
+    pub points: Vec<Probabilities>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub exact: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub job_id: Option<String>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct ExportResult {
@@ -476,8 +699,8 @@ pub struct TermMapEntry {
     #[ts(type = "number")]
     pub vertex: u64,
     pub bound: BoundSide,
-    #[ts(type = "number")]
-    pub term: u64,
+    #[ts(type = "number | null")]
+    pub term: Option<u64>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct Citation {

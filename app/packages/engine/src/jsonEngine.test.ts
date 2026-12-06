@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { createJsonEngine } from './jsonEngine';
-import type { Cobound } from './generated';
+import type { AnyBoundResult, Cobound } from './generated';
 import type { EngineFn, JsonTransport } from './types';
 
 const model = {
@@ -22,6 +22,38 @@ const okResponse = (result: unknown) =>
   JSON.stringify({ api_version: '1', ok: true, result, diagnostics: [] });
 
 describe('createJsonEngine', () => {
+  it('exposes typed any-bound operations without changing the affine seam', async () => {
+    const { transport, calls } = recordingTransport(() => okResponse({ rows: [] }));
+    const engine = createJsonEngine('wasm', transport);
+    const bounds = {} as AnyBoundResult;
+    if (engine.kind === 'mock') {
+      // An averaged expression cannot be passed through the legacy affine API.
+      // @ts-expect-error AnyBoundResult can contain average nodes
+      await engine.evaluate(bounds, { probabilities: {} });
+    }
+    const result = await engine.evaluateAny(bounds, { probabilities: { p: '1/3' } }, true);
+    for (const row of result.result?.rows ?? []) {
+      if ('lower_detail' in row && 'strata' in row.lower_detail) {
+        expect(Array.isArray(row.lower_detail.strata)).toBe(true);
+      }
+    }
+    await engine.exportAny(bounds, 'json');
+    expect(calls.map((c) => c.fn)).toEqual(['evaluate', 'export']);
+    expect(JSON.parse(calls[0]!.request)).toEqual({
+      api_version: '1',
+      bounds,
+      probabilities: { p: '1/3' },
+      exact: true,
+    });
+    expect(JSON.parse(calls[1]!.request)).toEqual({
+      api_version: '1',
+      bounds,
+      format: 'json',
+      options: {},
+    });
+    await engine.evaluateAny(bounds, { counts: { variables: ['W'], rows: [[0, '1/3']] } }, true);
+    expect(JSON.parse(calls[2]!.request).counts.rows).toEqual([[0, '1/3']]);
+  });
   it('sends spec §12 request shapes for every function', async () => {
     const { transport, calls } = recordingTransport(() => okResponse({}));
     const engine = createJsonEngine('wasm', transport);
@@ -30,6 +62,8 @@ describe('createJsonEngine', () => {
     await engine.compile(model, { hyperarc: true });
     await engine.solve(model, { backend: 'cddlib', timeout_ms: 5 });
     await engine.evaluate({} as never, { probabilities: { p: '1/2' } }, true);
+    await engine.evaluateWithParameters({} as never, { p: '1/2' }, { delta: 0.5 }, true);
+    await engine.evaluateParameterGrid({} as never, { p: '1/2' }, [{ delta: '1/2' }, {}]);
     await engine.export({ model }, 'latex', { prob: 'P' });
     await engine.explainData(model, ['lp'], { max_rows: 3 });
     await engine.certificates({ model }, { side: 'lower' });
@@ -49,6 +83,20 @@ describe('createJsonEngine', () => {
       bounds: {},
       probabilities: { p: '1/2' },
       exact: true,
+    });
+    expect(byFn.get('evaluate_with_parameters')).toEqual({
+      api_version: '1',
+      bounds: {},
+      probabilities: { p: '1/2' },
+      parameters: { delta: 0.5 },
+      exact: true,
+    });
+    expect(byFn.get('evaluate_parameter_grid')).toEqual({
+      api_version: '1',
+      bounds: {},
+      probabilities: { p: '1/2' },
+      points: [{ delta: '1/2' }, {}],
+      exact: false,
     });
     expect(byFn.get('export')).toEqual({
       api_version: '1',

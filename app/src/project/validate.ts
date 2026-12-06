@@ -7,8 +7,8 @@ import coboundSchema from '../../../spec/cobound.schema.json';
 import { checkModelStructure } from '../model/checks';
 import type { Cobound } from '../model/types';
 
-/** The newest minor version of the .cobound format this reader understands (1.0.x). */
-export const SUPPORTED_MINOR = 0;
+/** The newest minor version of the .cobound format this reader understands (1.2.x). */
+export const SUPPORTED_MINOR = 2;
 
 export interface ProjectError {
   kind: 'json' | 'version' | 'schema' | 'model';

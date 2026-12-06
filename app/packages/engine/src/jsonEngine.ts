@@ -4,6 +4,7 @@ import {
   isAbortError,
   type CallOptions,
   type Engine,
+  type ExtendedEngine,
   type EngineFn,
   type EngineResponse,
   type JsonTransport,
@@ -16,7 +17,7 @@ import {
  * exactly those of app/src/engine/jsonEngine.ts, so the A1 UI sees no
  * difference between the mock and the real engine.
  */
-export function createJsonEngine(kind: Engine['kind'], transport: JsonTransport): Engine {
+export function createJsonEngine(kind: Engine['kind'], transport: JsonTransport): ExtendedEngine {
   async function call<T>(
     fn: EngineFn,
     fields: Record<string, unknown>,
@@ -45,10 +46,19 @@ export function createJsonEngine(kind: Engine['kind'], transport: JsonTransport)
     solve: (model, options, opts) => call('solve', { model, options: options ?? {} }, opts),
     evaluate: (bounds, input, exact = false, opts) =>
       call('evaluate', { bounds, ...input, exact }, opts),
+    evaluateAny: (bounds, input, exact = false, opts) =>
+      call('evaluate', { bounds, ...input, exact }, opts),
+    exportAny: (bounds, format, options, opts) =>
+      call('export', { bounds, format, options: options ?? {} }, opts),
+    evaluateWithParameters: (bounds, probabilities, parameters, exact = false, opts) =>
+      call('evaluate_with_parameters', { bounds, probabilities, parameters, exact }, opts),
+    evaluateParameterGrid: (bounds, probabilities, points, exact = false, opts) =>
+      call('evaluate_parameter_grid', { bounds, probabilities, points, exact }, opts),
     export: (source, format, options, opts) =>
       call('export', { ...source, format, options: options ?? {} }, opts),
     explainData: (model, steps, limits, opts) =>
       call('explain_data', { model, steps, limits: limits ?? {} }, opts),
     certificates: (source, extra, opts) => call('certificates', { ...source, ...extra }, opts),
+    covariates: (request, opts) => call('covariates', request, opts),
   };
 }

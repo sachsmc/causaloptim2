@@ -118,4 +118,18 @@ describe('tauri transport', () => {
     expect(injectJobId('42', 'j1')).toBe('42');
     expect(JSON.parse(injectJobId('{"a":1}', 'j1'))).toEqual({ a: 1, job_id: 'j1' });
   });
+  it('preserves exact numeric tokens while routing parameter operations', async () => {
+    const invoke = vi.fn(async () => '{}');
+    const t = new TauriTransport({ invoke, jobIdFactory: () => 'j' });
+    const request =
+      '{"api_version":"1","points":[{"delta":0.50000000000000000001}],"job_id":"old"}';
+    for (const fn of ['evaluate_with_parameters', 'evaluate_parameter_grid'] as const) {
+      await t.call(fn, request);
+      expect(invoke).toHaveBeenLastCalledWith(`engine_${fn}`, {
+        request: '{"api_version":"1","points":[{"delta":0.50000000000000000001}],"job_id":"j"}',
+        jobId: 'j',
+      });
+    }
+    expect(injectJobId('{"x":9007199254740993}', 'j')).toBe('{"x":9007199254740993,"job_id":"j"}');
+  });
 });
