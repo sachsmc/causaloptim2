@@ -60,17 +60,31 @@ NULL
   stop(cond)
 }
 
+#' Surface engine diagnostics
+#'
+#' Engine diagnostics have a severity: `error` (raised as a `co_error` by [.co_call()]),
+#' `warning` (raised as an R warning of class `co_warning`) and `info` (a `message()`, so that
+#' benign model notices — an enlarged side, an added latent common cause — stay visible without
+#' making every `solve()` look like it went wrong). `suppressMessages()` silences the info level.
+#' @keywords internal
 .co_warn <- function(diags) {
   df <- .co_diagnostics_df(diags)
   df <- df[!is.na(df$severity) & df$severity != "error", , drop = FALSE]
   if (!nrow(df)) {
     return(invisible(NULL))
   }
-  cond <- structure(
-    class = c("co_warning", "warning", "condition"),
-    list(message = .format_diagnostics(df), call = NULL, diagnostics = df)
-  )
-  warning(cond)
+  is_warning <- df$severity == "warning"
+  if (any(is_warning)) {
+    cond <- structure(
+      class = c("co_warning", "warning", "condition"),
+      list(message = .format_diagnostics(df[is_warning, , drop = FALSE]), call = NULL,
+        diagnostics = df[is_warning, , drop = FALSE])
+    )
+    warning(cond)
+  }
+  if (any(!is_warning)) {
+    message(.format_diagnostics(df[!is_warning, , drop = FALSE]))
+  }
   invisible(NULL)
 }
 

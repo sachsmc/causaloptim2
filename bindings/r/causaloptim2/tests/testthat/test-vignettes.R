@@ -55,9 +55,14 @@ test_that("from_causaloptim reports renames and rewrites", {
 
 test_that("from_causaloptim converts a 1.x completion into explicit nesting", {
   # Mediation DAG: Y(M(X = 1)) omits the direct path X -> Y, so 1.x completion forces it; the
-  # explicit nested form Y(M(X = 1), X = 1) is what 2.0's Rule P reads the same way.
+  # explicit nested form Y(M(X = 1), X = 1) is what 2.0's Rule P reads the same way. The rewrite
+  # makes OnlyR fail for the automatic partition, so the engine reports (info L207) that it
+  # enlarged the outcome side: a valid relaxation, surfaced as an R message.
   g <- igraph::graph_from_literal(X -+ M, M -+ Y, X -+ Y)
-  m <- from_causaloptim(g, effectt = "p{Y(M(X = 1)) = 1}")
+  expect_message(
+    m <- from_causaloptim(g, effectt = "p{Y(M(X = 1)) = 1}"),
+    "L207"
+  )
   expect_true(attr(m, "rewrites")$changed)
   expect_equal(attr(m, "rewrites")$query_2x, "p{Y(M(X = 1), X = 1) = 1}")
 })
