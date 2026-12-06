@@ -33,10 +33,28 @@ export interface Parameter {
   description?: string;
 }
 
+export type Assignment = Record<string, number>;
+
+export interface ObservedTable {
+  variables: string[];
+  condition?: Assignment;
+  missing_cells?: Assignment[];
+  description?: string;
+}
+
+export interface ExperimentalArm {
+  do: Assignment;
+  observe: string[];
+  description?: string;
+}
+
 export interface Observation {
   regime: string;
   description?: string;
-  condition?: Record<string, number>;
+  condition?: Assignment;
+  tables?: ObservedTable[];
+  cells?: Assignment[];
+  arms?: ExperimentalArm[];
   [key: string]: unknown;
 }
 
