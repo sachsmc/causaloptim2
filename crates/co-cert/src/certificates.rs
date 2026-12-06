@@ -101,9 +101,11 @@ pub fn certify(
         for (k, term) in bound_of(&solved.result, side).terms.iter().enumerate() {
             let t = lp.dense_term(term).map_err(CertError::Input)?;
             let hint = ds
-                .term_of_vertex
+                .generators
+                .points
                 .iter()
-                .position(|&x| x == k)
+                .enumerate()
+                .find_map(|(v, _)| (ds.result_term_of_vertex(v) == Some(k)).then_some(v))
                 .map(|v| ds.generators.points[v].as_slice());
             let y = validity_certificate(&lp, side, &t, hint, backend).map_err(|e| match e {
                 CertError::NotValid(m) => {
@@ -139,6 +141,13 @@ pub fn certify_at(
     p: &[Q],
     backend: &dyn PolyBackend,
 ) -> Result<Vec<TermWitness>, CertError> {
+    if p.len() != lp.n_obs() {
+        return Err(CertError::Input(format!(
+            "p has {} entries, expected {}",
+            p.len(),
+            lp.n_obs()
+        )));
+    }
     let get = |s: &str| lp.symbols.iter().position(|x| x == s).map(|i| p[i].clone());
     let mut out = Vec::new();
     for side in [Side::Lower, Side::Upper] {

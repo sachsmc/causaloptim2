@@ -23,7 +23,10 @@ fn dual_json(d: &DualSide) -> Value {
         "vertices": d.generators.points.iter().map(|p| qs(p)).collect::<Vec<_>>(),
         "rays": d.generators.rays.iter().map(|p| qs(p)).collect::<Vec<_>>(),
         "lines": d.generators.lines.iter().map(|p| qs(p)).collect::<Vec<_>>(),
-        "term_of_vertex": d.term_of_vertex,
+        "term_of_vertex": (0..d.generators.points.len()).map(|i| d.result_term_of_vertex(i)).collect::<Vec<_>>(),
+        "unpruned_term_of_vertex": d.term_of_vertex,
+        "unpruned_bound": d.unpruned_bound,
+        "old_to_new": d.old_to_new,
     })
 }
 
@@ -132,6 +135,23 @@ pub fn to_json(s: &Solved) -> Value {
         },
         "objective": objective,
         "constraint_rows": constraint_rows,
+        "hyperarc": s.hyperarc.as_ref().map(|h| {
+            let side = |p: &co_lp::LinearProblem, reps: &[usize]| json!({
+                "representatives_full": reps,
+                "column_names": p.column_names,
+                "P_entries": p_entries(&p.p.columns),
+                "alpha": p.objective.as_ref().map(|o| o.alpha.iter().map(ToString::to_string).collect::<Vec<_>>()),
+                "constraint_rows": p.constraint_rows.iter().map(|r| json!({
+                    "constraint": r.constraint, "relation": r.rel,
+                    "b": r.b.iter().map(ToString::to_string).collect::<Vec<_>>(),
+                    "d": r.d.constant.to_string()
+                })).collect::<Vec<_>>()
+            });
+            json!({"groups_full": h.groups, "fiber_of_full": h.fiber_of,
+                "n_hyperarcs": h.n_hyperarcs,
+                "lower": side(&h.lower, &h.lower_representatives),
+                "upper": side(&h.upper, &h.upper_representatives)})
+        }),
         "identities": s.domain.identities().iter().map(|v| qs(v)).collect::<Vec<_>>(),
         "dual": {"lower": dual_json(&s.lower), "upper": dual_json(&s.upper)},
         "observable_constraints": observable,
@@ -172,6 +192,56 @@ pub fn to_csv(s: &Solved) -> Vec<(String, String)> {
     let full = &c.full;
     let rows: Vec<String> = prob.p.rows.iter().map(|o| o.symbol.clone()).collect();
     let mut files = Vec::new();
+
+    if let Some(h) = &s.hyperarc {
+        for (side, p, reps) in [
+            ("lower", &h.lower, &h.lower_representatives),
+            ("upper", &h.upper, &h.upper_representatives),
+        ] {
+            let mut out = csv_row(
+                std::iter::once("observable".to_string()).chain(p.column_names.iter().cloned()),
+            );
+            for (r, line) in rows.iter().zip(dense_p(rows.len(), &p.p.columns)) {
+                out.push_str(&csv_row(std::iter::once(r.clone()).chain(line)));
+            }
+            files.push((format!("hyperarc_{side}_P.csv"), out));
+            let mut out =
+                csv_row(["fiber", "name", "representative_full", "alpha"].map(String::from));
+            for (j, &rep) in reps.iter().enumerate() {
+                out.push_str(&csv_row([
+                    j.to_string(),
+                    p.column_names[j].clone(),
+                    rep.to_string(),
+                    p.objective
+                        .as_ref()
+                        .map_or(String::new(), |o| o.alpha[j].to_string()),
+                ]));
+            }
+            files.push((format!("hyperarc_{side}_columns.csv"), out));
+            let mut out = csv_row(
+                ["constraint", "relation", "d"]
+                    .map(String::from)
+                    .into_iter()
+                    .chain(p.column_names.iter().cloned()),
+            );
+            for r in &p.constraint_rows {
+                let rel = match r.rel {
+                    co_lp::RowRel::Le => "<=",
+                    co_lp::RowRel::Eq => "==",
+                };
+                out.push_str(&csv_row(
+                    [
+                        r.constraint.to_string(),
+                        rel.to_string(),
+                        r.d.constant.to_string(),
+                    ]
+                    .into_iter()
+                    .chain(r.b.iter().map(ToString::to_string)),
+                ));
+            }
+            files.push((format!("hyperarc_{side}_constraint_rows.csv"), out));
+        }
+    }
 
     let mut p =
         csv_row(std::iter::once("observable".to_string()).chain(prob.column_names.iter().cloned()));
@@ -253,7 +323,11 @@ pub fn to_csv(s: &Solved) -> Vec<(String, String)> {
         );
         for (k, y) in d.generators.points.iter().enumerate() {
             v.push_str(&csv_row(
-                std::iter::once(d.term_of_vertex[k].to_string()).chain(qs(y)),
+                std::iter::once(
+                    d.result_term_of_vertex(k)
+                        .map_or(String::new(), |v| v.to_string()),
+                )
+                .chain(qs(y)),
             ));
         }
         files.push((format!("dual_{side}_vertices.csv"), v));

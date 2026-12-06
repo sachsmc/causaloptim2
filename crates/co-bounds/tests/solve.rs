@@ -220,6 +220,83 @@ fn unconstrained_iv_is_tight_and_valid() {
     check_tight(&s);
 }
 
+#[test]
+fn optional_reductions_preserve_exact_bounds_and_mappings() {
+    for extra in [
+        "",
+        r#", "constraints": ["p{X(Z = 1) = 0; X(Z = 0) = 1} <= 1/10"]"#,
+    ] {
+        let m = model(extra);
+        for hyperarc in [None, Some(100_000)] {
+            for prune in [false, true] {
+                let opts = SolveOptions {
+                    hyperarc_max_work: hyperarc,
+                    prune,
+                    ..SolveOptions::default()
+                };
+                let s = solve(&m, &opts, &CddBackend).unwrap();
+                check_tight(&s);
+                assert_eq!(s.hyperarc.is_some(), hyperarc.is_some());
+                let options = s.result.provenance.options.as_ref().unwrap();
+                assert_eq!(options["prune"], prune);
+                assert_eq!(options["hyperarc"], hyperarc.is_some());
+                for (ds, bound) in [(&s.lower, &s.result.lower), (&s.upper, &s.result.upper)] {
+                    assert_eq!(ds.old_to_new.len(), ds.unpruned_bound.terms.len());
+                    assert_eq!(ds.kept_indices.len(), bound.terms.len());
+                    for (new, &old) in ds.kept_indices.iter().enumerate() {
+                        assert_eq!(ds.old_to_new[old], Some(new));
+                        assert_eq!(ds.unpruned_bound.terms[old], bound.terms[new]);
+                    }
+                    for &old in &ds.term_of_vertex {
+                        assert!(old < ds.unpruned_bound.terms.len());
+                    }
+                }
+            }
+        }
+    }
+    let opts = SolveOptions {
+        hyperarc_max_work: Some(0),
+        ..SolveOptions::default()
+    };
+    assert!(solve(&model(""), &opts, &CddBackend)
+        .unwrap_err()
+        .codes()
+        .contains(&"B306"));
+}
+
+#[test]
+fn hyperarc_direction_specific_objectives_are_used() {
+    let m = Model::from_json_str(
+        r#"{
+        "schema_version":"1.0.0",
+        "variables":[{"name":"Z","levels":2},{"name":"X","levels":2},{"name":"Y","levels":2}],
+        "edges":[{"from":"Z","to":"X"},{"from":"X","to":"Y"}],
+        "latent_sets":[{"members":["X","Y"]}],
+        "sides":{"left":["Z"],"right":["X","Y"]},
+        "query":"p{Y(X = 1) = 1}"
+    }"#,
+    )
+    .unwrap();
+    let opts = SolveOptions {
+        hyperarc_max_work: Some(32),
+        prune: true,
+        ..SolveOptions::default()
+    };
+    let s = solve(&m, &opts, &CddBackend).unwrap();
+    let h = s.hyperarc.as_ref().unwrap();
+    assert_eq!(h.n_hyperarcs, 12);
+    assert!(h.lower.objective.as_ref().unwrap().alpha != h.upper.objective.as_ref().unwrap().alpha);
+    assert_eq!(
+        s.lower.problem.h,
+        co_bounds::DualProblem::new(&h.lower, co_bounds::Side::Lower).h
+    );
+    assert_eq!(
+        s.upper.problem.h,
+        co_bounds::DualProblem::new(&h.upper, co_bounds::Side::Upper).h
+    );
+    check_tight(&s);
+}
+
 proptest! {
     #![proptest_config(ProptestConfig::with_cases(64))]
     /// Validity: for any response-type distribution q, L(Pq) ≤ αᵀq ≤ U(Pq).
