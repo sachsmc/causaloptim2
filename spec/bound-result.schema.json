@@ -9,7 +9,7 @@
   "properties": {
     "$schema": {"type": "string"},
     "schema_version": {
-      "description": "Semantic version of the bound-result format; this schema is 1.0.0. Same compatibility policy as .cobound (spec/README.md §3).",
+      "description": "Semantic version of the bound-result format; this schema is 1.1.0 (1.1 adds the bound kind 'average'; affine-only results are still written as 1.0.0). Same compatibility policy as .cobound (spec/README.md §3).",
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
@@ -154,8 +154,32 @@
       }
     },
     "bound": {
-      "description": "A bound. Discriminated by `kind`. Schema 1.0 defines the affine kinds 'max' and 'min'. Future minor versions add variants as further `oneOf` branches with new `kind` values (reserved: 'support_function' for data-weighted objectives, proposal §10.5; 'point' for identified functionals). Readers must reject an unknown kind with a clear diagnostic rather than mis-evaluate it.",
-      "oneOf": [{"$ref": "#/$defs/affine_extremum"}]
+      "description": "A bound. Discriminated by `kind`. Schema 1.0 defines the affine kinds 'max' and 'min'; schema 1.1 adds 'average' (covariate-averaged bounds, card V1). Future minor versions add variants as further `oneOf` branches with new `kind` values (reserved: 'support_function' for data-weighted objectives, proposal §10.5; 'point' for identified functionals). Readers must reject an unknown kind with a clear diagnostic rather than mis-evaluate it.",
+      "oneOf": [{"$ref": "#/$defs/affine_extremum"}, {"$ref": "#/$defs/average"}]
+    },
+    "average": {
+      "description": "Schema 1.1 (card V1; Jonzon, Gabriel, Sjolander & Sachs 2025, arXiv:2502.03156). The covariate-averaged bound sum over strata s of p(S = s) * L_s, where L_s is the base bound with every observable conditioned on S = s. Value: the sum of weight * value(bound) over the strata whose weight is nonzero; a stratum with weight zero contributes zero and its bound is not evaluated (its conditional observables are undefined). Normative checks validate.py performs: levels distinct; the weight is the observable {event: {S: level}, given: <the enclosing strata>}; every observable of a stratum's bound has S = level in `given`; the leaves of `lower` have kind 'max' and those of `upper` kind 'min'; a document containing 'average' has schema_version 1.1 or later. Valid if the conditional bounds are pointwise valid (Prop. 1, Lean CausalOptim.Covariates.proposition1); sharp iff they are uniformly sharp (Prop. 2, finite S, Lean CausalOptim.Covariates.proposition2).",
+      "type": "object",
+      "required": ["kind", "covariate", "strata"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {"const": "average"},
+        "covariate": {"$ref": "#/$defs/name"},
+        "strata": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["level", "weight", "bound"],
+            "additionalProperties": false,
+            "properties": {
+              "level": {"$ref": "#/$defs/level"},
+              "weight": {"description": "Symbol of the observable p(S = level).", "$ref": "#/$defs/symbol"},
+              "bound": {"$ref": "#/$defs/bound"}
+            }
+          }
+        }
+      }
     },
     "observable": {
       "type": "object",
