@@ -944,7 +944,9 @@ impl CovariateAnalysis {
         let co_sharp = co.sharpness.label == SharpnessLabel::Sharp;
         let mut out = Vec::new();
         if let Some(c) = &self.at_data {
-            if let Some((gl, gu)) = c.gaps() {
+            if !c.co_violations.is_empty() {
+                out.push("no at-data sharpness verdict: the data violate co's observable constraints and are incompatible with the S-augmented model".into());
+            } else if let Some((gl, gu)) = c.gaps() {
                 if gl.is_positive() || gu.is_positive() {
                     out.push(format!(
                         "ca is not sharp at these data: gap = {} (lower), {} (upper)",

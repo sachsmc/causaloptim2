@@ -155,11 +155,12 @@ re-check from the bound result and its model, no LP), `mint_at` (exact primal LP
 
 Rust `co_bounds::export::export_any` accepts schema 1.0 affine and schema 1.1 averaged
 results; `export` remains the affine API. Averaged exports retain the weighted sums of
-stratum-specific maxima/minima. Generated functions treat a zero-weight stratum as zero;
-when its conditional cells are unavailable, supply `NA` (R) or `NaN` (other languages)
-in those columns. Implications involving unavailable cells are skipped. The generated
-wrappers still require the observable columns; standard probability constraints are not
-checked. The legacy `1x` text style cannot represent averaged bounds and is rejected.
+stratum-specific maxima/minima. Generated functions treat a zero-weight stratum as zero.
+Mapping-based wrappers (R, Python, JavaScript and Julia) permit omitted conditional cells
+for zero-weight strata; positional calls, including Stan, must supply placeholders (`NA`
+in R or `NaN` in the other languages) for unavailable cells. Implications involving
+unavailable cells are skipped; standard probability constraints are not checked. The legacy
+`1x` text style cannot represent averaged bounds and is rejected; use `--style report` instead.
 
 ## 9. Simulation helpers
 

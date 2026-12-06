@@ -91,12 +91,41 @@ export function checkModelStructure(doc: Cobound): ModelIssue[] {
       add('/sides', 'sides.left and sides.right must partition the variables');
     }
   }
-  const cond = doc.observation?.condition ?? {};
-  for (const [v, lv] of Object.entries(cond)) {
-    const k = levels.get(v);
-    if (k === undefined) add('/observation/condition', `condition variable ${v} is undeclared`);
-    else if (lv >= k) add('/observation/condition', `condition ${v} = ${lv} is out of range`);
-  }
+  // Schema validation checks assignment shape and nonnegative integer levels first.
+  const checkAssignment = (
+    assignment: Record<string, number>,
+    path: string,
+    within?: Set<string>,
+  ) => {
+    for (const [v, lv] of Object.entries(assignment)) {
+      const k = levels.get(v);
+      if (k === undefined) add(path, `variable ${v} is undeclared`);
+      else if (lv >= k) add(path, `${v} = ${lv} is out of range`);
+      else if (within && !within.has(v)) add(path, `${v} is not a variable of the table`);
+    }
+  };
+  const obs = doc.observation;
+  if (obs?.condition) checkAssignment(obs.condition, '/observation/condition');
+  obs?.cells?.forEach((cell, i) => checkAssignment(cell, `/observation/cells/${i}`));
+  obs?.tables?.forEach((table, i) => {
+    const path = `/observation/tables/${i}`;
+    for (const v of table.variables) {
+      if (!levels.has(v)) add(`${path}/variables`, `variable ${v} is undeclared`);
+    }
+    if (table.condition) checkAssignment(table.condition, `${path}/condition`);
+    const tableVariables = new Set([...table.variables, ...Object.keys(table.condition ?? {})]);
+    table.missing_cells?.forEach((cell, j) =>
+      checkAssignment(cell, `${path}/missing_cells/${j}`, tableVariables),
+    );
+  });
+  obs?.arms?.forEach((arm, i) => {
+    const path = `/observation/arms/${i}`;
+    checkAssignment(arm.do, `${path}/do`);
+    for (const v of arm.observe) {
+      if (!levels.has(v)) add(`${path}/observe`, `observed variable ${v} is undeclared`);
+      else if (Object.hasOwn(arm.do, v)) add(`${path}/observe`, `${v} is both set and observed`);
+    }
+  });
   const pnames = new Set<string>();
   (doc.parameters ?? []).forEach((p, i) => {
     if (pnames.has(p.name)) add(`/parameters/${i}/name`, `duplicate parameter name ${p.name}`);

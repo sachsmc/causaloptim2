@@ -49,9 +49,11 @@ pub use ast::{
     Observable, ObservableConstraint, ObservableDict, Rat, ReadError, Relation, Sharpness,
     SharpnessLabel, Stratum, StratumValue, Term, ValueDetail,
 };
+#[cfg(feature = "lrs")]
+pub use backend::LrsBackend;
 #[cfg(feature = "cdd")]
-pub use backend::CddBackend;
-pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend};
+pub use backend::{AutoBackend, BackendChoice, CddBackend};
+pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend, Redundancy};
 pub use dual::{DualProblem, Side};
 pub use eval::{evaluate, EvalRow};
 pub use hash::{canonical_model, model_hash};

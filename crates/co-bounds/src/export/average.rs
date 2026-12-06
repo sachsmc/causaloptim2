@@ -12,17 +12,7 @@ fn expression(e: &BoundExpr, b: &BoundResult, f: Format, o: &ExportOptions) -> S
                 .map(|t| match f {
                     Format::Latex => latex::latex_term(b, t, &names, &o.prob),
                     Format::Mathml => mathml::term_ml(b, t, &names, &o.prob),
-                    Format::Text if o.style == super::TextStyle::Causaloptim1x => {
-                        let names = super::text::name_1x(b, &o.order);
-                        t.to_text(&|s| {
-                            names
-                                .as_ref()
-                                .and_then(|v| {
-                                    v.iter().find(|(k, _)| k == s).map(|(_, n)| n.clone())
-                                })
-                                .unwrap_or_else(|| s.to_string())
-                        })
-                    }
+
                     Format::Text | Format::Markdown => {
                         t.to_text(&|s| observable(b, s).display_form())
                     }
@@ -61,11 +51,7 @@ fn expression(e: &BoundExpr, b: &BoundResult, f: Format, o: &ExportOptions) -> S
                     },
                     terms.join("<mo>,</mo>")
                 ),
-                Format::Text if o.style == super::TextStyle::Causaloptim1x => format!(
-                    "{} {{{}}}",
-                    if max { "MAX" } else { "MIN" },
-                    terms.join(", ")
-                ),
+
                 Format::Text | Format::Markdown => format!(
                     "{} {{{}}}",
                     match (max, o.uppercase) {
@@ -116,16 +102,7 @@ fn expression(e: &BoundExpr, b: &BoundResult, f: Format, o: &ExportOptions) -> S
                             "<mrow>{}<mo>&#x2062;</mo><mo>(</mo>{v}<mo>)</mo></mrow>",
                             mathml::observable_ml(&observable(b, w), &names, &o.prob)
                         ),
-                        Format::Text if o.style == super::TextStyle::Causaloptim1x => {
-                            let names = super::text::name_1x(b, &o.order);
-                            let name = names
-                                .as_ref()
-                                .and_then(|v| {
-                                    v.iter().find(|(k, _)| k == w).map(|(_, n)| n.as_str())
-                                })
-                                .unwrap_or(w);
-                            format!("{name} * ({v})")
-                        }
+
                         Format::Text | Format::Markdown => {
                             format!("{} * ({v})", observable(b, w).display_form())
                         }

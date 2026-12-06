@@ -294,6 +294,11 @@ pub fn export_any(
     if let Ok(affine) = b.clone().into_affine() {
         return export(&affine, format, opts);
     }
+    if format == Format::Text && opts.style == TextStyle::Causaloptim1x {
+        return Err(ExportError(
+            "1x text style cannot represent averaged bounds; use --style report instead".into(),
+        ));
+    }
     if format.is_code() {
         code::check_name(&opts.name, format)?;
     }

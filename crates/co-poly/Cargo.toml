@@ -18,9 +18,13 @@ gmp = []
 # Vendored mini-gmp + mini-mpq (GMP 6.3.0): exact, dependency-free, ~8x slower. Fallback only;
 # takes precedence over `gmp` when both are enabled.
 mini-gmp = []
+# The lrslib backend (`Lrs`): vendored lrslib 7.3a (GPL-2.0-or-later), native targets only.
+# Built offline from `vendor/lrslib` with the same GMP as cddlib (see build.rs).
+lrs = []
 
 [dependencies]
 num-bigint = "0.4"
+num-integer = "0.1"
 num-rational = "0.4"
 num-traits = "0.2"
 serde = { version = "1", features = ["derive"] }
@@ -30,3 +34,7 @@ serde_json = "1"
 
 [build-dependencies]
 cc = "1.2"
+
+[[example]]
+name = "backend_bench"
+required-features = ["lrs"]

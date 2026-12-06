@@ -76,6 +76,68 @@ fn analyse(
     covariate_bounds(&req, &opts, &CddBackend).unwrap()
 }
 
+#[test]
+fn sharpness_verdict_requires_compatible_data() {
+    let aug = load("jonzon_e.cobound");
+    let base = load("jonzon_base.cobound");
+    let joint = |dependent: bool| {
+        let mut cells = BTreeMap::new();
+        for s in 0..2 {
+            for z in 0..2 {
+                for x in 0..2 {
+                    let count = if dependent && s == z { 3 } else { 1 };
+                    cells.insert(vec![s, z, x, x], Q::from_integer(count.into()));
+                }
+            }
+        }
+        Joint {
+            variables: ["S", "Z", "X", "Y"].iter().map(|s| s.to_string()).collect(),
+            cells,
+        }
+    };
+    let mut bad = analyse(&aug, Some(&base), 12, Some(&joint(true)));
+    let comparison = bad.at_data.as_ref().unwrap();
+    assert!(!comparison.co_violations.is_empty());
+    assert_ne!(comparison.ca, *comparison.co.as_ref().unwrap());
+    let verdict = bad.sharpness_verdict();
+    assert!(
+        verdict.contains("no at-data sharpness verdict"),
+        "{verdict}"
+    );
+    assert!(
+        verdict.contains("violate co's observable constraints"),
+        "{verdict}"
+    );
+    assert!(!verdict.contains("ca is sharp at these data"), "{verdict}");
+    assert!(verdict.contains("sampled distributions"), "{verdict}");
+
+    // Even nonzero positive or negative raw gaps cannot justify at-data claims.
+    for delta in [num::one(), -num::one(), num::zero()] {
+        let c = bad.at_data.as_mut().unwrap();
+        c.co = Some(c.ca.clone());
+        c.co.as_mut().unwrap().lower = &c.ca.lower + delta;
+        let verdict = bad.sharpness_verdict();
+        assert!(
+            verdict.contains("no at-data sharpness verdict"),
+            "{verdict}"
+        );
+        assert!(
+            !verdict.contains("ca is not sharp at these data"),
+            "{verdict}"
+        );
+        assert!(
+            !verdict.contains("ca is narrower than co at these data"),
+            "{verdict}"
+        );
+        assert!(verdict.contains("sampled distributions"), "{verdict}");
+    }
+
+    let good = analyse(&aug, Some(&base), 0, Some(&joint(false)));
+    assert!(good.at_data.as_ref().unwrap().co_violations.is_empty());
+    let verdict = good.sharpness_verdict();
+    assert!(verdict.contains("ca is sharp at these data"), "{verdict}");
+}
+
 /// Paper Table 1: co⊆cm, co⊆ca, ca⊆cm, width(co)/width(cm), width(co)/width(ca),
 /// width(ca)/width(cm).
 const PAPER: [(&str, [f64; 6]); 6] = [

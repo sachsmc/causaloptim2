@@ -149,18 +149,23 @@ fn average_exports_and_executes_empty_stratum() {
             export(&b_affine, f, &ExportOptions::default()).unwrap()
         );
     }
-    let one_x = export_any(
-        &b,
-        Format::Text,
-        &ExportOptions {
-            style: TextStyle::Causaloptim1x,
-            ..ExportOptions::default()
-        },
-    )
-    .unwrap()
-    .text;
-    assert!(one_x.contains("MAX {") && one_x.contains("MIN {") && one_x.contains("p_S_0 * ("));
-    assert!(!one_x.contains("91827364"));
+    let one_x = ExportOptions {
+        style: TextStyle::Causaloptim1x,
+        ..ExportOptions::default()
+    };
+    let err = export_any(&b, Format::Text, &one_x)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("cannot represent averaged bounds") && err.contains("--style report"),
+        "{err}"
+    );
+    assert_eq!(
+        export_any(&b_affine.to_any(), Format::Text, &one_x).unwrap(),
+        export(&b_affine, Format::Text, &one_x).unwrap()
+    );
+    // The text style option must not block other export formats.
+    assert!(export_any(&b, Format::Json, &one_x).is_ok());
     let html = dir.join("standalone.html");
     std::fs::write(
         &html,

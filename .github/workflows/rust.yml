@@ -23,3 +23,8 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+      # card P2: the vendored lrslib backend and the backend selection (feature `lrs`)
+      - name: Clippy (lrs)
+        run: cargo clippy --workspace --all-targets --features lrs -- -D warnings
+      - name: Test (lrs)
+        run: cargo test --workspace --features lrs

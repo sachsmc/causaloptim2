@@ -20,7 +20,7 @@ cddlib and lrslib are GPL-2.0-or-later. Linking or bundling either one makes the
 
 | Component | License | Why |
 |---|---|---|
-| `crates/co-poly` | **GPL-2.0-or-later** | Vendors cddlib (card E3; `crates/co-poly/vendor/`, full GPL-2.0 text in `crates/co-poly/COPYING`); lrslib is a candidate backend |
+| `crates/co-poly` | **GPL-2.0-or-later** | Vendors cddlib (card E3) and, behind the `lrs` feature, lrslib 7.3a (card P2); `crates/co-poly/vendor/`, full GPL-2.0 text in `crates/co-poly/COPYING` |
 | The desktop and web app bundle (`app/`) | GPL-2.0-or-later | Ships a binary that contains `co-poly` |
 | The R package (`bindings/r/`) | GPL-2.0-or-later | Bundles `co-poly` |
 | The Python wheels (`bindings/python/`) | GPL-2.0-or-later | Bundle `co-poly` |
@@ -34,6 +34,8 @@ cddlib and lrslib are GPL-2.0-or-later. Linking or bundling either one makes the
 * `co-bounds` (card E5) does the latter: its default build has no `co-poly` dependency (the vertex enumeration goes
   through the `co_bounds::PolyBackend` trait), and the optional, non-default `cdd` feature adds `co-poly` and the
   `CddBackend`. A binary built with `co-bounds/cdd` is GPL-2.0-or-later. The `causaloptim2` binary (`co-cli`) enables it.
+  The non-default `lrs` feature of `co-bounds`, `co-cli`, `co-cert` and `co-bench` (card P2) adds the vendored lrslib
+  (`LrsBackend`, and lrslib in `AutoBackend`'s per-problem selection); it is GPL-2.0-or-later in the same way.
 * `co-cli` and `co-wasm` are MIT as source. A build of either that links `co-poly` with a vendored cddlib is
   GPL-2.0-or-later as a binary.
 * A permissive build needs a native Rust vertex enumerator instead of cddlib/lrslib (proposal §3.4); this is optional
