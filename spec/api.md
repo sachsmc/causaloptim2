@@ -40,7 +40,7 @@ implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
   `.diagnostics` (list of dicts). Codes are those of `query-language.md` §3 plus model codes `M###` (E2), construction
   codes `L2##` (E4, `co_lp::codes`) and solve codes `B3##` (E5, `co_bounds::codes`: `B301` backend failure, `B302` a
   dual polyhedron without vertices, `B303` no query, `B304` canonical model not buildable, `B305` contradictory
-  constraints).
+  constraints) and the certificate code `C401` (a certificate could not be produced or does not verify; CLI).
 
 ## 1. Graph and model construction
 
@@ -135,9 +135,15 @@ All evaluation functions accept exactly one of `probs`, `counts` or `data`, and 
 
 | Purpose | R | Python | Notes |
 |---|---|---|---|
-| all certificates | `certificates(b_or_problem, side = c("lower", "upper"))` | `co.certificates(b_or_problem, side=("lower", "upper"))` | Validity (dual vector per term) and sharpness witnesses (primal per term), exact. Port of `prepare_certificates` + `cell_certificate` |
+| all certificates | `certificates(b_or_problem, side = c("lower", "upper"))` | `co.certificates(b_or_problem, side=("lower", "upper"))` | Validity (dual vector per term) and sharpness witnesses (primal per term), exact. Port of `prepare_certificates` + `cell_certificate`. Inequality and equality constraint rows are supported |
 | at the user's data | `certify_at(m_or_b, probs, side = c("lower", "upper"))` | `co.certify_at(m_or_b, probs, side=...)` | Port of `mint_at` / `cell_certificate_at_p` (restricted LP) |
 | verify | `verify_certificate(cert, probs = NULL)` | `co.verify_certificate(cert, probs=None)` | Exact re-check; returns `TRUE`/`True` or the failing rows |
+
+Engine (card C1, `crates/co-cert`, MIT): `co_cert::certify` / `attach_certificates` (all terms; fills the bound result's
+`certificates`), `certify_at` (witnesses for the active terms at `p`), `verify_bound_result` with `lp_of_result` (exact
+re-check from the bound result and its model, no LP), `mint_at` (exact primal LP at `p`), and the 1.x vertex API
+`prepare_certificates`, `cell_certificate`, `cell_certificate_at_p`, `verify`. CLI: `causaloptim2 solve --certificates`,
+`causaloptim2 verify <bounds.json> --model <file.cobound>`. JSON shape: `bound-result.schema.json` `$defs/certificates`.
 
 ## 8. Export
 
