@@ -1,0 +1,27 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Instrumental variable with monotonicity X(Z = 1) >= X(Z = 0)",
+    "description": "Golden-corpus case 'iv_monotone' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute; the latent node(s) Ul have a single observed child and are dropped.",
+    "citation": "tests/testthat/test-known-bounds.R:85; vignettes/shinyapp.Rmd:30; tests/testthat/test-server.R:1173",
+    "corpus": {
+      "case": "iv_monotone",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["X", "Y"]},
+  "constraints": ["X(Z = 1) >= X(Z = 0)"],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

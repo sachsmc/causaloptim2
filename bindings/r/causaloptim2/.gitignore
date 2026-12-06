@@ -1,0 +1,5 @@
+src/rust/vendor
+src/Makevars
+src/Makevars.win
+causaloptim2_*.tar.gz
+*.Rcheck

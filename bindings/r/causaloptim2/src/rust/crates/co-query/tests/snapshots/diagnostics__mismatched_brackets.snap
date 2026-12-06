@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 1} = 1)\")"
+---
+query: "p{Y(X = 1} = 1)"
+---- rendered
+error[Q002]: mismatched brackets: expected `)` to close the `(` opened before, found `}`
+  | p{Y(X = 1} = 1)
+  |          ^
+  = help: replace `}` by `)`
+---- json
+[
+  {
+    "code": "Q002",
+    "severity": "error",
+    "message": "mismatched brackets: expected `)` to close the `(` opened before, found `}`",
+    "span": {
+      "start": 9,
+      "end": 10
+    },
+    "suggestion": {
+      "message": "replace `}` by `)`",
+      "edit": {
+        "span": {
+          "start": 9,
+          "end": 10
+        },
+        "text": ")"
+      }
+    }
+  }
+]

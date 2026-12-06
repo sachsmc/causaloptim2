@@ -1,0 +1,27 @@
+                         GNU GENERAL PUBLIC LICENSE
+                           Version 2, June 1991
+
+ Copyright (C) 1989, 1991 Free Software Foundation, Inc.,
+ 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+ Everyone is permitted to copy and distribute verbatim copies
+ of this license document, but changing it is not allowed.
+
+                            Preamble
+
+  The licenses for most software are designed to take away your
+freedom to share and change it.  By contrast, the GNU General Public
+License is intended to guarantee your freedom to share and change free
+software--to make sure the software is free for all its users.  This
+General Public License applies to most of the Free Software
+Foundation's software and to any other program whose authors commit to
+using it.  (You can also apply it to your programs, too.)
+
+Copyright (C) 2026 Michael C Sachs
+
+This package is licensed under the GNU General Public License version 2
+or later (GPL-2.0-or-later, decision D2), because it bundles co-poly,
+which vendors cddlib (GPL-2.0-or-later). The full GPL-2 text is in
+crates/co-poly/COPYING of the repository; cddlib's own notices are in
+src/rust/crates/co-poly/vendor/cddlib/. The core Rust crates (co-model,
+co-query, co-lp, co-bounds) are MIT; the combined R package is GPL-2.0-or-later.
+See LICENSE.note for the licenses of the vendored Rust crates.

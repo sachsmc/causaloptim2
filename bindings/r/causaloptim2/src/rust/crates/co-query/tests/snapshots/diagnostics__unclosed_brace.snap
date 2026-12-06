@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 1) = 1\")"
+---
+query: "p{Y(X = 1) = 1"
+---- rendered
+error[Q002]: unclosed `{`
+  | p{Y(X = 1) = 1
+  |  ^
+  = help: add `}`
+---- json
+[
+  {
+    "code": "Q002",
+    "severity": "error",
+    "message": "unclosed `{`",
+    "span": {
+      "start": 1,
+      "end": 2
+    },
+    "suggestion": {
+      "message": "add `}`",
+      "edit": {
+        "span": {
+          "start": 14,
+          "end": 14
+        },
+        "text": "}"
+      }
+    }
+  }
+]

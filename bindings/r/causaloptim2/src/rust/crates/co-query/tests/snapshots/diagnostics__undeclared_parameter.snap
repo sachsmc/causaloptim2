@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"constraint\", \"p{Y = 1} <= delta + gamma\")"
+---
+constraint: "p{Y = 1} <= delta + gamma"
+---- rendered
+error[Q109]: undeclared parameter `gamma`
+  | p{Y = 1} <= delta + gamma
+  |                     ^^^^^
+  = help: declare it in the model's `parameters`
+---- json
+[
+  {
+    "code": "Q109",
+    "severity": "error",
+    "message": "undeclared parameter `gamma`",
+    "span": {
+      "start": 20,
+      "end": 25
+    },
+    "suggestion": {
+      "message": "declare it in the model's `parameters`"
+    }
+  }
+]

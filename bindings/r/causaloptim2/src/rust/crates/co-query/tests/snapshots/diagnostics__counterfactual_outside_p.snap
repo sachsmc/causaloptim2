@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"Y(X = 1)\")"
+---
+query: "Y(X = 1)"
+---- rendered
+error[Q003]: expected a probability `p{...}`, a number, a shorthand, a parameter or `(`, found the counterfactual `Y(...)`
+  | Y(X = 1)
+  | ^^
+  = help: a counterfactual must be inside an event, as in `p{Y(...) = 1}`
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "expected a probability `p{...}`, a number, a shorthand, a parameter or `(`, found the counterfactual `Y(...)`",
+    "span": {
+      "start": 0,
+      "end": 2
+    },
+    "suggestion": {
+      "message": "a counterfactual must be inside an event, as in `p{Y(...) = 1}`"
+    }
+  }
+]
