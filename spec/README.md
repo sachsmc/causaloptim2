@@ -46,11 +46,12 @@ Rscript spec/tools/causaloptim1x_result.R iv_med_implicit   # 1.1.0 evidence for
 
 ## 3. Versioning
 
-Both formats carry `schema_version` (semver, currently `1.2.0`). Version 1.1 added the observation regimes of card
+Both formats carry `schema_version` (semver, currently `1.2.0` for `.cobound` and `1.3.0` for bound results). Version 1.1 added the observation regimes of card
 X1 to `.cobound`, the optional `do` of an observable to the bound result, and covariate-averaged bound kind
 `average` (card V1). Version 1.2 adds symbolic sensitivity parameter solving and parameterized bound results
-(card X2). Writers use the oldest applicable version: `1.0.0` bound results when neither `do` observables,
-averaged bounds, nor parameter fields are present.
+(card X2). Bound-result version 1.3 adds the relaxation report `relaxation` (card X3). Writers use the oldest
+applicable version: `1.0.0` bound results when neither `do` observables, averaged bounds, parameter fields nor a
+relaxation report are present.
 Parameter declarations and parameterized constraint syntax were already accepted as reserved features in 1.0;
 older engines could reject solving such constraints with Q121.
 
@@ -60,7 +61,7 @@ older engines could reject solving such constraints with Q121.
 * Unknown fields are rejected, except inside `metadata`, `layout` and `extensions` (namespaced `x-…` keys, preserved by
   writers).
 
-Planned extensions: `sharpness` reason codes (X3); per-term `active` regions (P3);
+Planned extensions: per-term `active` regions (P3);
 bound kind `support_function` (future project, proposal §10.5). `certificates` is final (card C1,
 `crates/co-cert/README.md`). The observation regimes `selection`, `marginal`, `missing_cells` and `experimental` (with
 experimental `arms`) are in schema 1.1 (card X1, [`observation-regimes.md`](observation-regimes.md)).
@@ -127,6 +128,11 @@ them and the engine (E2) must enforce them.
     rational, parameter fields need bound-result `schema_version` ≥ 1.2.0, and a parameterized result carries
     `joint_domain`. Parameter fields cannot be combined with `average` bounds: the joint feasibility domain under
     covariate conditioning has not been implemented; covariate conditioning/averaging of parameterized bounds errors;
+  * relaxation report (schema 1.3, card X3): `relaxation.label` equals `sharpness.label`, `summary` is the display text
+    of the label, the label is `valid_not_guaranteed_sharp` exactly when `added_confounding` has a right-side entry
+    (Corollary 2: only Condition 4 decides), something is relaxed (`added_confounding` or `enlarged_by` non-empty),
+    `added_confounding` equals `model_used.latent_sets_added` when both are present, and `relaxation` needs
+    bound-result `schema_version` ≥ 1.3.0;
   * the model hash and the observables match the companion `.cobound`, if one exists.
 
 ## 6. Acceptance status (card F2)

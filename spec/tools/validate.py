@@ -337,6 +337,39 @@ def check_cobound(doc: dict) -> list[str]:
 # bound-result checks
 # --------------------------------------------------------------------------
 
+LABEL_TEXT = {"sharp": "sharp (Prop. 4)", "valid_not_guaranteed_sharp": "valid; sharpness not guaranteed (Corollary 2)"}
+
+
+def check_relaxation(doc: dict, minor: int) -> list[str]:
+    """Normative checks of the schema 1.3 relaxation report (card X3; JCGS Corollary 2)."""
+    r = doc.get("relaxation")
+    if r is None:
+        return []
+    errs = []
+    if minor < 3:
+        errs.append("relaxation needs bound-result schema 1.3")
+    if r["label"] != doc["sharpness"]["label"]:
+        errs.append("relaxation.label differs from sharpness.label")
+    if r["summary"] != LABEL_TEXT[r["label"]]:
+        errs.append(f"relaxation.summary should be {LABEL_TEXT[r['label']]!r}")
+    if not r["added_confounding"] and not r.get("enlarged_by"):
+        errs.append("relaxation is present but relaxes nothing")
+    r_added = any(a["side"] == "right" for a in r["added_confounding"])
+    if (r["label"] == "valid_not_guaranteed_sharp") != r_added:
+        errs.append("relaxation.label must be valid_not_guaranteed_sharp exactly when right-side confounding is added")
+    for i, d in enumerate(r["dropped_assumptions"]):
+        if d["kind"] == "no_common_cause" and (len(d["variables"]) != 2 or d.get("latent_sets")):
+            errs.append(f"relaxation.dropped_assumptions[{i}]: no_common_cause needs exactly two variables and no latent_sets")
+        if d["kind"] == "independent_latents" and len(d.get("latent_sets", [])) < 2:
+            errs.append(f"relaxation.dropped_assumptions[{i}]: independent_latents needs at least two latent_sets")
+    mu = doc.get("model_used", {})
+    if "latent_sets_added" in mu:
+        key = lambda a: (a["side"], a["members"])
+        if sorted(map(key, mu["latent_sets_added"])) != sorted(map(key, r["added_confounding"])):
+            errs.append("relaxation.added_confounding differs from model_used.latent_sets_added")
+    return errs
+
+
 def check_bound(doc: dict, path: Path) -> list[str]:
     errs = []
     obs = doc["observables"]
@@ -436,6 +469,7 @@ def check_bound(doc: dict, path: Path) -> list[str]:
         major_v, minor_v = (int(x) for x in doc["schema_version"].split(".")[:2])
         if (major_v, minor_v) < (1, 1):
             errs.append(f"schema_version {doc['schema_version']}: bound kind 'average' needs 1.1 or later")
+    errs.extend(check_relaxation(doc, minor))
     companion = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
     if companion.exists():
         model = json.loads(companion.read_text(encoding="utf-8"))

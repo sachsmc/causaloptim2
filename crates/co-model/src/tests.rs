@@ -896,3 +896,153 @@ fn sides_report_serializes() {
     assert_eq!(j["sharpness_reasons"], json!(["conditions_hold"]));
     assert_eq!(rep.explanations.len(), 3);
 }
+
+// ---------------------------------------------------------------- relaxation report (X3)
+
+fn dropped_kinds(r: &RelaxationReport) -> Vec<(Side, AssumptionKind, Vec<String>)> {
+    r.dropped_assumptions
+        .iter()
+        .map(|d| (d.side, d.kind, d.variables.clone()))
+        .collect()
+}
+
+#[test]
+fn relaxation_none_when_conditions_hold() {
+    let m = iv();
+    let r = m.relaxation_report(&m.auto_sides(&s(&m, &["Y"])));
+    assert!(!r.relaxed() && r.is_sharp());
+    assert_eq!(r.summary, "sharp (Prop. 4)");
+    assert!(r.added_confounding.is_empty() && r.dropped_assumptions.is_empty());
+    assert_eq!(r.reasons[0].code, "r_confounding_as_drawn");
+    assert_eq!(
+        r.reasons[0].theorem.as_deref(),
+        Some("CausalOptim.Bound.proposition4_tight")
+    );
+    assert!(r.notes.is_empty());
+}
+
+#[test]
+fn relaxation_pair_chain_drops_independence_and_a_pair() {
+    // Bellot's pair chain: X -> W -> Y with latent sets {X, W}, {W, Y}.
+    let m = model(
+        &["X", "W", "Y"],
+        &[("X", "W"), ("W", "Y")],
+        &[&["X", "W"], &["W", "Y"]],
+    );
+    let r = m.relaxation_report(&m.auto_sides(&s(&m, &["Y"])));
+    assert!(r.relaxed() && !r.is_sharp());
+    assert_eq!(r.summary, "valid; sharpness not guaranteed (Corollary 2)");
+    assert_eq!(
+        dropped_kinds(&r),
+        vec![
+            (
+                Side::Right,
+                AssumptionKind::NoCommonCause,
+                vec!["X".to_string(), "Y".to_string()]
+            ),
+            (
+                Side::Right,
+                AssumptionKind::IndependentLatents,
+                vec!["W".to_string(), "X".to_string(), "Y".to_string()]
+            ),
+        ]
+    );
+    assert_eq!(
+        r.dropped_assumptions[1].latent_sets,
+        vec![
+            vec!["W".to_string(), "X".to_string()],
+            vec!["W".to_string(), "Y".to_string()]
+        ]
+    );
+    assert_eq!(r.reasons[0].code, "r_confounding_added");
+    assert_eq!(
+        r.reasons[0].theorem.as_deref(),
+        Some("CausalOptim.Bound.proposition4_valid")
+    );
+    let j = serde_json::to_value(&r).unwrap();
+    assert_eq!(j["label"], "valid_not_guaranteed_sharp");
+    assert_eq!(j["side_origin"], "automatic");
+    assert!(j.get("enlarged_by").is_none() && j.get("automatic_right").is_none());
+}
+
+#[test]
+fn relaxation_pairwise_arcs_only_independence() {
+    // every pair drawn, no single set: only the independence of the three latents is dropped
+    let m = model(
+        &["X", "M", "Y"],
+        &[("X", "M"), ("M", "Y"), ("X", "Y")],
+        &[&["X", "M"], &["M", "Y"], &["X", "Y"]],
+    );
+    let r = m.relaxation_report(&m.auto_sides(&s(&m, &["Y"])));
+    assert!(!r.is_sharp());
+    assert_eq!(r.added_confounding.len(), 1);
+    assert_eq!(r.added_confounding[0].members, vec!["M", "X", "Y"]);
+    assert_eq!(
+        dropped_kinds(&r),
+        vec![(
+            Side::Right,
+            AssumptionKind::IndependentLatents,
+            vec!["M".to_string(), "X".to_string(), "Y".to_string()]
+        )]
+    );
+    assert_eq!(r.dropped_assumptions[0].latent_sets.len(), 3);
+}
+
+#[test]
+fn relaxation_left_only_is_sharp_with_a_note() {
+    // two independent instruments
+    let m = model(
+        &["Z1", "Z2", "X", "Y"],
+        &[("Z1", "X"), ("Z2", "X"), ("X", "Y")],
+        &[&["X", "Y"]],
+    );
+    let r = m.relaxation_report(&m.auto_sides(&s(&m, &["Y"])));
+    assert!(r.relaxed() && r.is_sharp());
+    assert_eq!(r.summary, "sharp (Prop. 4)");
+    assert_eq!(
+        dropped_kinds(&r),
+        vec![(
+            Side::Left,
+            AssumptionKind::NoCommonCause,
+            vec!["Z1".to_string(), "Z2".to_string()]
+        )]
+    );
+    assert_eq!(r.reasons[0].code, "r_confounding_as_drawn");
+    assert_eq!(r.notes.len(), 1);
+    assert_eq!(r.notes[0].code, "l_confounding_added");
+    assert!(r.notes[0].message.contains("testable constraints"));
+    assert_eq!(
+        r.notes[0].theorem.as_deref(),
+        Some("CausalOptim.Bound.compatible_of_feasible")
+    );
+}
+
+#[test]
+fn relaxation_enlarged_right_side_adds_confounding() {
+    // Bellot's mediated chain X <-> W -> Y, enlarged by W (and X through the latent)
+    let m = model(&["X", "W", "Y"], &[("X", "W"), ("W", "Y")], &[&["X", "W"]]);
+    let auto = m.auto_sides(&s(&m, &["Y"]));
+    assert_eq!(auto.right, s(&m, &["Y"]));
+    assert!(m.relaxation_report(&auto).is_sharp());
+    let big = auto.enlarge_right(&m, &s(&m, &["W"]));
+    assert_eq!(big.origin, SideOrigin::Enlarged);
+    let r = m.relaxation_report(&big);
+    assert!(!r.is_sharp());
+    assert_eq!(r.automatic_right, Some(vec!["Y".to_string()]));
+    assert_eq!(r.enlarged_by, vec!["W", "X"]);
+    assert_eq!(
+        r.notes.iter().map(|n| n.code.as_str()).collect::<Vec<_>>(),
+        ["right_side_enlarged"]
+    );
+    assert_eq!(r.added_confounding.len(), 2);
+}
+
+#[test]
+fn relaxation_is_part_of_the_sides_report() {
+    let m = model(&["Z", "X", "Y"], &[("Z", "X"), ("X", "Y")], &[]);
+    let rep = m.sides_report(&s(&m, &["Y"]));
+    assert!(rep.relaxation.relaxed() && rep.relaxation.is_sharp());
+    let j = serde_json::to_value(&rep).unwrap();
+    assert_eq!(j["relaxation"]["label"], "sharp");
+    assert_eq!(j["relaxation"]["added_confounding"][0]["side"], "left");
+}
