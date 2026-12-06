@@ -2,6 +2,7 @@ import { useAnalysis } from '../analysis/store';
 import { DiagnosticList } from '../layout/DiagnosticList';
 import { Pane } from '../layout/Pane';
 import { useProject } from '../project/store';
+import { ObservationEditor } from './ObservationEditor';
 
 /** Constraints, parameters and the engine's live `compile` summary. Editing arrives with A3/A4. */
 export function ConstraintsPane() {
@@ -38,6 +39,7 @@ export function ConstraintsPane() {
               </ul>
             </>
           )}
+          <ObservationEditor />
           <h3 style={{ margin: '8px 0 4px', fontSize: 13 }}>Model check</h3>
           {r ? (
             <p data-testid="compile-summary">
