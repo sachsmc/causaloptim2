@@ -10,12 +10,12 @@ board `causaloptim2` (proposal §11).
 ## Layout (planned; created by card F1)
 
 ```
-crates/        Rust engine (co-model, co-query, co-lp, co-poly, co-bounds, co-cert, co-cov, co-cli, co-wasm)
+crates/        Rust engine (co-model, co-query, co-lp, co-poly, co-bounds, co-cert, co-cov, co-cli, co-wasm; co-bench: benchmarks)
 app/           TypeScript UI (React) + Tauri 2 desktop shell; WASM web build
 bindings/r/    causaloptim2 R package (extendr)
 bindings/python/  causaloptim2 Python package (PyO3/maturin)
 corpus/        golden test corpus extracted from causaloptim 1.1.0
-bench/         benchmarks; bench/r-baseline/ holds the 1.1.0 timing scripts
+bench/         1.1.0 timing baseline, performance gate (bench/compare) and results (bench/README.md)
 docs/          Quarto book
 spec/          proposal, schemas, grammar, decisions, reports
 refs/          papers (gitignored)

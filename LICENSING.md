@@ -11,6 +11,7 @@ Licensed under the MIT license in [`LICENSE`](LICENSE) (Copyright (c) 2026 Micha
 |---|---|
 | `crates/co-model`, `co-query`, `co-lp`, `co-bounds`, `co-cert`, `co-cov` | MIT |
 | `crates/co-cli` (binary `causaloptim2`), `crates/co-wasm` | MIT (see the caveat below) |
+| `crates/co-bench` (benchmarks and `bench/compare`; `publish = false`, not distributed) | MIT as source; the benchmark executable links `co-poly`, the `compare` binary does not |
 | `spec/`, `corpus/`, `docs/`, `bench/` | MIT unless a file says otherwise |
 
 ## GPL-2.0-or-later: anything with cddlib or lrslib
