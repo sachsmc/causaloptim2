@@ -4,7 +4,11 @@
 //! bound result with sharpness and provenance. Every intermediate is kept in [`Solved`] (D11).
 
 use std::collections::BTreeSet;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+#[cfg(not(all(target_arch = "wasm32", target_os = "unknown")))]
+use std::time::Instant;
+#[cfg(all(target_arch = "wasm32", target_os = "unknown"))]
+use web_time::Instant;
 
 use co_lp::{CompileOptions, Compiled, Diagnostic};
 use co_model::Model;

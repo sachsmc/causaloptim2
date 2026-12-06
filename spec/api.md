@@ -145,6 +145,11 @@ re-check from the bound result and its model, no LP), `mint_at` (exact primal LP
 `prepare_certificates`, `cell_certificate`, `cell_certificate_at_p`, `verify`. CLI: `causaloptim2 solve --certificates`,
 `causaloptim2 verify <bounds.json> --model <file.cobound>`. JSON shape: `bound-result.schema.json` `$defs/certificates`.
 
+Engine bounds-only requests return existing certificates for the selected side(s), with warning `W401`: the bound result
+does not contain the LP needed to verify them. Missing certificates, incomplete per-term validity, and bounds-only
+requests with `at` are rejected (`C401`); provide the model to construct or verify certificates and data-specific
+witnesses. Stored `unattained` entries are not certificates.
+
 ## 8. Export
 
 | Purpose | R | Python | Formats |
@@ -152,6 +157,13 @@ re-check from the bound result and its model, no LP), `mint_at` (exact primal LP
 | bounds as text or code | `export(b, format, file = NULL, ...)` | `co.export(b, format, file=None, **opts)` | `"latex"` (options `prob = "P"` or `"Pr"`, `env = "cases"` or `"align"`, `notation = "full"` (`P(X = 1 \| Z = 0)`) or `"subscript"` (`p_{1\|0}` plus a legend), `standalone`, `uppercase`), `"mathml"` (`prob`, `notation`, `standalone`, `uppercase`), `"markdown"` (`math = TRUE` for LaTeX blocks), `"text"` (`style = "report"` or `"1x"`, the causaloptim 1.x `MAX {...}` strings with 1.x parameter names, whose digit order is `order =` the 1.x graph variable order), `"json"` (bound-result), `"r"`, `"python"`, `"js"`, `"stan"`, `"julia"` (generated functions `NAME_lower`, `NAME_upper`, `NAME_check`, `NAME` named by `name =` (default `"bounds"`), observables as arguments in identifier form, the dictionary and model hash in comments). Rust: `co_bounds::export::{export, ExportOptions, Format}`; CLI: `causaloptim2 export <bounds.json> --format ...` |
 | LaTeX shortcut | `latex(b, prob = "P")` | `co.latex(b, prob="P")` | Same as `export(b, "latex")` |
 | LP files | `export_lp(problem, format, file = NULL, side = "lower", at = NULL)` | `co.export_lp(problem, format, file=None, side="lower", at=None)` | `"cdd_ine"` (dual H-rep, as fed to cddlib), `"lrs"`, `"mps"`, `"lp"` (CPLEX LP; numeric at `at = probs`), `"json"` |
+
+Engine MPS and CPLEX LP exports require `options.at` with all observables and accept `options.side`. They export the
+numeric primal LP, not the dual H-representation. Rational coefficients and RHSs are represented exactly by integer
+row scaling and a free objective-value variable `z`; solution software may still use floating-point arithmetic.
+Response columns are `q0`, `q1`, … in compiled column order. MPS uses free format and the `OBJSENSE` extension;
+readers that ignore or do not support `OBJSENSE` must explicitly set the requested objective sense. Symbolic model
+parameters are not supported by numeric export.
 
 ## 9. Simulation helpers
 
