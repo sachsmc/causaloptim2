@@ -5,6 +5,9 @@ Authors@R: c(
   person("Michael C", "Sachs", email = "sachsmc@gmail.com", role = c("aut", "cre")),
   person("Komei", "Fukuda", role = "cph",
     comment = "copyright holder of cddlib, bundled via co-poly"),
+  person("David", "Avis", role = "cph",
+    comment = "copyright holder of lrslib 7.3a, shipped (uncompiled) in the
+      bundled co-poly crate"),
   person("Free Software Foundation, Inc.", role = "cph",
     comment = "copyright holder of mini-gmp and the GNU General Public License,
       bundled via co-poly"),

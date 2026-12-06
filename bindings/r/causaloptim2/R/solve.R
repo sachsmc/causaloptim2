@@ -6,8 +6,9 @@
 #' `solve` is the base generic, so `base::solve()` on a matrix is unaffected.
 #'
 #' @param m A `co_model`.
-#' @param backend `"auto"` or `"cddlib"` (the only backend in this build; `"lrslib"` is card P2
-#'   and `"native"` is not planned).
+#' @param backend `"auto"` or `"cddlib"`. The engine also has an lrslib backend (`"lrslib"`,
+#'   card P2), but this package compiles the engine with the cddlib feature only, so `"lrslib"`
+#'   is a `B301` error; `"native"` is not planned.
 #' @param prune Kept for API compatibility. The engine always returns the canonical,
 #'   non-dominated term set; LP-based pruning of terms is card P3.
 #' @param hyperarc Use the hyperarc encoding (card P3; not available in this build).
@@ -35,7 +36,11 @@ solve.co_model <- function(m, backend = "auto", prune = TRUE, hyperarc = FALSE,
     .co_abort(list(list(
       code = "B301", severity = "error",
       message = sprintf(
-        "backend %s is not available in this build (only \"cddlib\"; lrslib is card P2)",
+        paste0(
+          "backend %s is not enabled in this build: the package compiles the engine with the ",
+          "cddlib feature only. The lrslib backend (card P2) needs the `lrs` feature, which ",
+          "vendors lrslib; use backend = \"auto\" or \"cddlib\"."
+        ),
         sQuote(backend)
       )
     )))

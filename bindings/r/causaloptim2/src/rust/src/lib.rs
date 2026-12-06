@@ -141,6 +141,17 @@ fn compile_opts(options: &Value) -> CompileOptions {
     o
 }
 
+/// `options.redundancy` (`"none"`, `"duplicates"` or `"full"`; the engine default is
+/// `"duplicates"`). Unknown spellings fall back to the default rather than failing, because this
+/// is a performance knob and not part of the R API's contract.
+fn redundancy_of(options: &Value) -> co_bounds::Redundancy {
+    match options.get("redundancy").and_then(Value::as_str) {
+        Some("none") => co_bounds::Redundancy::None,
+        Some("full") => co_bounds::Redundancy::Full,
+        _ => co_bounds::Redundancy::Duplicates,
+    }
+}
+
 fn format_q(q: &Q) -> String {
     num::to_string(q)
 }
@@ -360,6 +371,7 @@ fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             .as_bool()
             .unwrap_or(true),
         created: None,
+        redundancy: redundancy_of(&req["options"]),
     };
     let mut solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
     let diagnostics = diag_values(solved.diagnostics.clone());
@@ -496,6 +508,7 @@ fn op_matrices(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         compile: compile_opts(&req["options"]),
         observable_constraints: true,
         created: None,
+        redundancy: redundancy_of(&req["options"]),
     };
     let solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
     let diagnostics = diag_values(solved.diagnostics.clone());
@@ -836,6 +849,7 @@ fn op_certificates(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         compile: compile_opts(&req["options"]),
         observable_constraints: true,
         created: None,
+        redundancy: redundancy_of(&req["options"]),
     };
     let solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
     let mut diagnostics = diag_values(solved.diagnostics.clone());

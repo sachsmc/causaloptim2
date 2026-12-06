@@ -7,7 +7,11 @@ crates/co-poly/COPYING of the repository; cddlib's own notices are in
 src/rust/crates/co-poly/vendor/cddlib/ (see its AUTHORS file for the
 list of cddlib authors, headed by Komei Fukuda). mini-gmp (vendored via
 co-poly under src/rust/crates/co-poly/vendor/mini-gmp/) is copyright
-the Free Software Foundation, Inc. (GPL-2.0-or-later). The core Rust
+the Free Software Foundation, Inc. (GPL-2.0-or-later). lrslib 7.3a
+(src/rust/crates/co-poly/vendor/lrslib/, copyright David Avis,
+GPL-2.0-or-later) is shipped with the bundled crate but is not compiled
+by this package: the engine is built with the cddlib feature only. The
+core Rust
 crates (co-model, co-query, co-lp, co-bounds) are MIT; the combined R
 package is GPL-2.0-or-later. LICENSE.note (package root) lists the
 licenses of the vendored Rust crates.
