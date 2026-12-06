@@ -8,7 +8,7 @@ use co_lp::{CompileOptions, Compiled};
 use co_model::Model;
 use num_traits::Zero;
 
-use crate::backend::{HMatrix, PolyBackend};
+use crate::backend::{Generators, HMatrix, PolyBackend};
 use crate::dual::{DualProblem, Side};
 use crate::num::{self, Q};
 
@@ -129,6 +129,31 @@ pub fn sensitivity(
     if lp.objective.is_none() {
         return Err(SensitivityError::Construction("model has no query".into()));
     }
+    let lower_dual = DualProblem::new(lp, Side::Lower);
+    let upper_dual = DualProblem::new(lp, Side::Upper);
+    let lg = backend
+        .h_to_v(&lower_dual.h)
+        .map_err(|e| SensitivityError::Construction(e.to_string()))?;
+    let ug = backend
+        .h_to_v(&upper_dual.h)
+        .map_err(|e| SensitivityError::Construction(e.to_string()))?;
+    if lg.points.is_empty() || ug.points.is_empty() {
+        return Err(SensitivityError::Construction("dual has no vertex".into()));
+    }
+    from_enumerated(model, compiled, &lower_dual, &lg, &upper_dual, &ug, backend)
+}
+
+/// Build sensitivity data from the already selected and enumerated duals.
+pub(crate) fn from_enumerated(
+    model: &Model,
+    compiled: Compiled,
+    lower_dual: &DualProblem,
+    lg: &Generators,
+    upper_dual: &DualProblem,
+    ug: &Generators,
+    backend: &dyn PolyBackend,
+) -> Result<Sensitivity, SensitivityError> {
+    let lp = compiled.problem();
     let parameters: Vec<_> = model
         .parameters()
         .iter()
@@ -143,31 +168,20 @@ pub fn sensitivity(
             .iter()
             .map(|p| p.symbol.clone())
             .collect::<Vec<_>>();
-    let lower_dual = DualProblem::new(lp, Side::Lower);
-    let upper_dual = DualProblem::new(lp, Side::Upper);
-    let lg = backend
-        .h_to_v(&lower_dual.h)
-        .map_err(|e| SensitivityError::Construction(e.to_string()))?;
-    let ug = backend
-        .h_to_v(&upper_dual.h)
-        .map_err(|e| SensitivityError::Construction(e.to_string()))?;
-    if lg.points.is_empty() || ug.points.is_empty() {
-        return Err(SensitivityError::Construction("dual has no vertex".into()));
-    }
     let lower = lg
         .points
         .iter()
-        .map(|y| image(lp, &lower_dual, &parameters, y))
+        .map(|y| image(lp, lower_dual, &parameters, y))
         .collect();
     let upper = ug
         .points
         .iter()
-        .map(|y| image(lp, &upper_dual, &parameters, y))
+        .map(|y| image(lp, upper_dual, &parameters, y))
         .collect();
     let mut domain = Vec::new();
     for (generators, equality) in [(&lg.rays, false), (&lg.lines, true)] {
         for y in generators {
-            let mut a = image(lp, &lower_dual, &parameters, y);
+            let mut a = image(lp, lower_dual, &parameters, y);
             a.constant = -a.constant;
             for x in a.observables.iter_mut().chain(a.parameters.iter_mut()) {
                 *x = -x.clone();

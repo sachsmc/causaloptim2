@@ -75,12 +75,13 @@ fn sensitivity_solve_and_evaluate_json() {
         co_bounds::BoundResult::from_json_str(&std::fs::read_to_string(&bounds).unwrap()).unwrap();
     let reasons = &result.sharpness.reasons;
     assert!(reasons.iter().any(|r| r.code == "parameters_pointwise"
-        && r.theorem.is_none()
-        && r.message.contains("not formalized")));
+        && r.theorem.as_deref() == Some("CausalOptim.Bound.dual_certificate_le_lowerBound")
+        && r.message.contains("upperBound_le_dual_certificate")
+        && r.message.contains("not verified")));
     assert!(reasons
         .iter()
-        .filter(|r| r.theorem.is_some())
-        .all(|r| r.message.contains("does not formalize")));
+        .filter(|r| r.theorem.is_some() && r.code != "parameters_pointwise")
+        .all(|r| r.message.contains("pointwise certificate theorems")));
 
     let data = std::fs::read_to_string(data_dir.join("iv_sensitivity.data.json")).unwrap();
     let input = dir.path().join("input.json");
@@ -129,6 +130,45 @@ fn sensitivity_solve_and_evaluate_json() {
         .assert()
         .code(3)
         .stderr(predicate::str::contains("infeasible joint point"));
+}
+
+#[cfg(feature = "lrs")]
+#[test]
+fn sensitivity_cli_backend_overrides_and_redundancy() {
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../co-bounds/tests/data");
+    let dir = tempfile::tempdir().unwrap();
+    for (backend, library) in [("cdd", "cddlib"), ("lrs", "lrslib")] {
+        for redundancy in ["none", "duplicates", "full"] {
+            let bounds = dir.path().join(format!("{backend}-{redundancy}.json"));
+            cli()
+                .arg("solve")
+                .arg(data_dir.join("iv_sensitivity.cobound"))
+                .args(["--backend", backend, "--redundancy", redundancy])
+                .arg("--out")
+                .arg(&bounds)
+                .assert()
+                .success();
+            let result: Value = serde_json::from_slice(&std::fs::read(&bounds).unwrap()).unwrap();
+            assert_eq!(result["provenance"]["backend"], library);
+            assert_eq!(result["provenance"]["options"]["redundancy"], redundancy);
+            let out = cli()
+                .arg("eval")
+                .arg(&bounds)
+                .arg("--data")
+                .arg(data_dir.join("iv_sensitivity.data.json"))
+                .args(["--exact", "--format", "json"])
+                .output()
+                .unwrap();
+            assert!(
+                out.status.success(),
+                "{}",
+                String::from_utf8_lossy(&out.stderr)
+            );
+            let value: Value = serde_json::from_slice(&out.stdout).unwrap();
+            assert_eq!(value["rows"][0]["lower"], "-1/2");
+            assert_eq!(value["rows"][0]["upper"], "1/2");
+        }
+    }
 }
 
 #[test]
@@ -513,6 +553,77 @@ fn solve_with_certificates_and_verify() {
         .assert()
         .code(1)
         .stderr(predicate::str::contains("no certificates"));
+}
+
+fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
+    cli()
+        .arg("solve")
+        .arg(corpus(case))
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn solve_backend_and_redundancy_flags_give_the_same_bounds() {
+    // card P2: --backend (auto | cdd | lrs) and --redundancy (none | duplicates | full) never
+    // change the bounds; the provenance records the choice
+    let reference = solve_json("iv_ate");
+    let mut variants: Vec<Vec<&str>> = vec![
+        vec!["--backend", "cdd"],
+        vec!["--backend", "cddlib", "--redundancy", "none"],
+        vec!["--backend", "auto", "--redundancy", "full"],
+        vec!["--redundancy", "duplicates"],
+    ];
+    if cfg!(feature = "lrs") {
+        variants.push(vec!["--backend", "lrs"]);
+        variants.push(vec!["--backend", "lrslib", "--redundancy", "full"]);
+    }
+    for args in variants {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: stdout={} stderr={}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        for k in ["lower", "upper", "observable_constraints"] {
+            assert_eq!(v[k], reference[k], "{args:?}: {k}");
+        }
+        let opts = &v["provenance"]["options"];
+        let backend = args
+            .iter()
+            .position(|a| *a == "--backend")
+            .map_or("auto", |i| args[i + 1]);
+        let expect = match backend {
+            "cdd" | "cddlib" => "cddlib",
+            "lrs" | "lrslib" => "lrslib",
+            b => b,
+        };
+        assert_eq!(opts["backend"], expect, "{args:?}");
+        let red = args
+            .iter()
+            .position(|a| *a == "--redundancy")
+            .map_or("duplicates", |i| args[i + 1]);
+        assert_eq!(opts["redundancy"], red, "{args:?}");
+    }
+    // an unknown backend is a usage error
+    let out = solve_with("iv_ate", &["--backend", "native"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+#[cfg(not(feature = "lrs"))]
+fn solve_backend_lrs_without_the_feature_is_an_error() {
+    let out = solve_with("iv_ate", &["--backend", "lrs"]);
+    assert_eq!(out.status.code(), Some(1));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], false);
+    assert!(v["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap()
+        .contains("lrs"));
 }
 
 fn exported_bounds(dir: &std::path::Path, case: &str) -> PathBuf {

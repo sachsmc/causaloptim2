@@ -20,6 +20,10 @@ path = "src/bin/compare.rs"
 name = "corpus"
 harness = false
 
+[[example]]
+name = "solve_duals"
+required-features = ["lrs"]
+
 [dependencies]
 clap.workspace = true
 serde = { version = "1", features = ["derive"] }
@@ -33,3 +37,8 @@ criterion = { version = "0.8.2", default-features = false, features = ["cargo_be
 num-bigint = "0.4"
 num-traits = "0.2"
 tempfile = "3"
+
+[features]
+# Card P2: lrslib in the backend selection of the benchmarks (vendored lrslib), and the
+# `enum_lrs_*` groups with CO_BENCH_BACKENDS=1.
+lrs = ["co-bounds/lrs", "co-poly/lrs"]

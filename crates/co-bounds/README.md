@@ -76,8 +76,11 @@ used (e.g. `sort`) cannot be redefined in `Main`; include the file into a module
 * **Constraint rows.** 1.x supports only response-type constraints (its `iqR`/`iqb` are never set). Constant
   and parameterized probability constraints are solved. Parameterized results use schema 1.2 with separate parameter
   coefficients, ranges and joint observable–parameter feasibility constraints. Use `evaluate_with_parameters` or
-  `evaluate_parameter_grid`; the legacy evaluator rejects these results. JSON export preserves the full domain;
-  other exporters and certificates currently reject parameterized results.
+  `evaluate_parameter_grid`; the legacy evaluator rejects these results. JSON export preserves the full
+  domain; LaTeX, MathML, Markdown, the text report and the R/Python/JavaScript/Stan/Julia code
+  generators render the joint domain and parameter ranges (their `_check` functions enforce them). Only
+  the 1.x text style rejects parameterized results (`text style 1x does not support parameterized
+  results`), and certificates are not produced for them (co-cert rejects parameterized terms).
   Contradictory constraints are rejected with `B305` (1.x would print bounds for an empty model).
 
 ## Diagnostics

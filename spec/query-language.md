@@ -399,11 +399,25 @@ and checks its closed range and the **joint** feasibility domain in `(p, θ)`, n
 The domain includes the restrictions induced by dual rays and lines. An infeasible point has no bounds. A default is
 metadata for callers, not an implicit value supplied by evaluation.
 
-Lean's existing `CausalOptim.Bound.dual_certificate_le_lowerBound` and
-`CausalOptim.Bound.upperBound_le_dual_certificate` establish weak duality for their stated certificate LP; they do
-not by themselves formalize X2's additional parameterized inequality/equality rows, joint-domain projection, or
-the implementation's vertex enumeration and completeness. The same weak-duality argument applies algebraically to
-those rows, but this extension is not claimed as a Lean theorem. See `corpus/sensitivity/` for 2.0-only examples.
+Fixed-parameter validity is a Lean theorem, stated pointwise.
+`CausalOptim.Bound.dual_certificate_le_lowerBound` (`CausalOptim/Bounds.lean:328`) and
+`CausalOptim.Bound.upperBound_le_dual_certificate` (`CausalOptim/Bounds.lean:340`) take arbitrary
+`Bmat` and `d` (for any finite row index `κ`), so for any fixed `θ`, substituting `d(θ)` gives a Lean
+weak-duality certificate for the LP with rows `B q ≥ d(θ)`. The engine's `B_le q ≤ d_le(θ)` rows enter
+after negation, `(-B_le) q ≥ -d_le(θ)`, and an equality row `B_eq q = d_eq(θ)` enters as the pair of
+opposite inequalities, exactly as `CausalOptim/Observation.lean`'s `addEqVec_le_iff` (`addEqRows` /
+`addEqVec`) and its fused certificate forms encode it (the equality multiplier is then free). Provided
+the feasible set at that `(p, θ)` is nonempty, each dual-feasible certificate therefore bounds
+`lowerBound` / `upperBound` at that point — this covers the parameterized rows pointwise, with `θ`
+entering only through `d(θ)`.
+
+What these theorems do not cover — and are not claimed to cover — is the implementation around them:
+that the engine's vertex enumeration is complete (that the enumerated vertices attain the pointwise
+optima), the joint-domain projection in `(p, θ)` (including the restrictions induced by dual rays and
+lines), and the Rust certificate serialization (co-cert rejects parameterized terms, and `solve` emits
+no certificates for parameterized results). Sharpness of the printed symbolic bounds at a point
+additionally rests on the unverified enumeration/completeness step, not on the certificate theorems
+alone. See `corpus/sensitivity/` for 2.0-only examples.
 
 ## 7. Factual events and the left side
 

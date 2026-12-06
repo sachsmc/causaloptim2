@@ -29,10 +29,13 @@ def fix(ct: pathlib.Path):
     for k, v in VALS.items():
         text = re.sub(r"^(%s\.workspace\s*=\s*).*$" % re.escape(k),
                       lambda m, vv=v, kk=k: f"{kk} = {vv}", text, flags=re.M)
+    # R's source archive excludes bundled examples, so do not leave explicit
+    # [[example]] targets that make Cargo require the excluded files.
+    text = re.sub(r"(?ms)^\[\[example\]\]\n.*?(?=^\[|\Z)", "", text)
     # Remove any trailing [workspace] (copies must not be their own workspace;
     # the FFI crate's [workspace] governs).
     text = re.sub(r"\n\[workspace\]\s*$", "\n", text)
-    ct.write_text(text)
+    ct.write_text(text.rstrip() + "\n")
 
 def main():
     dest_root = WORK / "bindings" / "r" / "causaloptim2" / "src" / "rust" / "crates"

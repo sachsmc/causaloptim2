@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { EXAMPLES } from '../engine/mock';
 import type { FileService, OpenedFile } from './files';
@@ -77,6 +78,62 @@ describe('project store: open', () => {
 });
 
 describe('project store: save', () => {
+  it.each(['iv_bivariate', 'iv_experimental_arm', 'iv_missing_cell', 'iv_missing_x1_z1'])(
+    'opens, saves and reopens X1 corpus project %s preserving its fields',
+    async (id) => {
+      const text = readFileSync(`../corpus/cases/${id}.cobound`, 'utf8');
+      const original = JSON.parse(text);
+      const { service, saved } = fakeFiles();
+      setFileService(service);
+      expect(useProject.getState().openText(`${id}.cobound`, text)).toBe(true);
+      await useProject.getState().save();
+      expect(saved).toHaveLength(1);
+      const result = JSON.parse(saved[0]!.text);
+      expect(result).toEqual({
+        ...original,
+        metadata: { ...original.metadata, modified: expect.any(String) },
+      });
+      expect(useProject.getState().openText('reopened.cobound', saved[0]!.text)).toBe(true);
+      expect(useProject.getState().doc).toEqual(result);
+    },
+  );
+
+  it('keeps edits made while a save is in flight dirty', async () => {
+    const { service } = fakeFiles();
+    let finish!: (value: { name: string; path: string }) => void;
+    service.save = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    setFileService(service);
+    useProject.getState().openText('bp.cobound', bpText);
+    const pending = useProject.getState().save();
+    useProject.getState().setQuery('ATE(X -> Y)');
+    finish({ name: 'bp.cobound', path: '/data/bp.cobound' });
+    await pending;
+    expect(useProject.getState().dirty).toBe(true);
+    expect(useProject.getState().doc?.query).toBe('ATE(X -> Y)');
+    expect(useProject.getState().target?.path).toBe('/data/bp.cobound');
+  });
+
+  it('does not attach a completed save to a newly opened project', async () => {
+    const { service } = fakeFiles();
+    let finish!: (value: { name: string; path: string }) => void;
+    service.save = () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      });
+    setFileService(service);
+    useProject.getState().openText('bp.cobound', bpText);
+    const pending = useProject.getState().save();
+    useProject.getState().newProject();
+    finish({ name: 'bp.cobound', path: '/data/bp.cobound' });
+    await pending;
+    expect(useProject.getState().target).toBeNull();
+    expect(useProject.getState().dirty).toBe(true);
+    expect(useProject.getState().doc?.metadata?.title).toBe('Untitled');
+  });
+
   it('saves valid JSON that re-opens identically, clears dirty and updates recent', async () => {
     const { service, saved } = fakeFiles();
     setFileService(service);

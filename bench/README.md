@@ -31,7 +31,8 @@ igraph versions. Expected-error and path-completion cases record the stage at wh
 
 The criterion benchmark is `crates/co-bench/benches/corpus.rs`, with ids `<group>/<case>`:
 
-* `e2e/<case>`: parse the `.cobound` text (already in memory), then run `co_bounds::solve` with the cddlib backend.
+* `e2e/<case>`: parse the `.cobound` text (already in memory), then run `co_bounds::solve` with `AutoBackend`.
+  This selects cddlib by default and may select lrslib when the `lrs` feature is enabled.
   This covers construction, both vertex enumerations, canonical terms and the observable constraints: one
   `causaloptim2 solve` without file I/O.
   * **1.1.0 counterpart:** `total_s`.
@@ -41,7 +42,7 @@ The criterion benchmark is `crates/co-bench/benches/corpus.rs`, with ids `<group
     the case.
   * `interventional_direct` and `meas_error_outcome` run the fixtures in `crates/co-bounds/tests/data/`, which
     express the 1.x model's unobserved variable as a `marginal` observation regime (card X1).
-* `enum_lower/<case>`, `enum_upper/<case>`: `co_poly::h_to_v` on the dual H-representation stored in
+* `enum_lower/<case>`, `enum_upper/<case>`: `co_poly::h_to_v_with` with auto selection and duplicate-row removal on the dual H-representation stored in
   `corpus/cases/<case>.expected.json`. `dual.min` gives the lower bound and `dual.max` the upper.
   * **1.1.0 counterpart:** `scdd_min_s` / `scdd_max_s`, which is `rcdd::scdd` on the same matrix with the options
     that `opt_effect()` passes (adjacency and incidence on).
@@ -79,6 +80,20 @@ Options (see `bench/compare --help`):
 * `--baseline`, `--out`, `--json`, `--date`;
 * `--subset all|fast`, `--tolerance 0.10`;
 * `--scale <factor>|auto`, `--machine-reference`, `--update-machine-reference`.
+
+### Backend selection (card P2)
+
+`e2e` solves with `co_bounds::AutoBackend::default()` and the default `SolveOptions` (duplicate-row removal), and the
+`enum_*` groups time the production enumeration path `co_poly::h_to_v_with(h, BackendChoice::Auto,
+Redundancy::Duplicates)`. In the default build `Auto` is always cddlib. Build with `--features lrs` to include the
+vendored lrslib and the per-problem selection (`spec/decisions/backend-selection.md`); CI gates both builds.
+`CO_BENCH_BACKENDS=1` adds the ungated groups `enum_cdd_*` (plain cddlib on the stored matrix, the P1 measurement)
+and, with `--features lrs`, `enum_lrs_*` (plain lrslib).
+
+```sh
+for r in 1 2 3; do CRITERION_HOME="$PWD/target/crit-lrs$r" cargo bench -p co-bench --features lrs --bench corpus; done
+bench/compare --criterion target/crit-lrs1 --criterion target/crit-lrs2 --criterion target/crit-lrs3
+```
 
 ### Shared machines: use repeated runs
 

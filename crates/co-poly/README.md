@@ -25,9 +25,20 @@ LP, over a vendored cddlib. **Licence: GPL-2.0-or-later** (`COPYING`), because i
 
 ## Backends
 
-`PolyBackend` is the trait with `h_to_v`, `v_to_h`, `canonicalize_h`, `canonicalize_v` and `solve_lp`. `Cdd` is the
-only implementation and is what `default_backend()` returns; the free functions use it. P2 adds lrslib as another
-implementation behind a feature flag. Implementations must be exact and `Send + Sync`.
+`PolyBackend` is the trait with `h_to_v`, `v_to_h`, `canonicalize_h`, `canonicalize_v` and `solve_lp`. `Cdd` is
+what `default_backend()` returns; the free functions use it. Implementations must be exact and `Send + Sync`.
+
+* **`Lrs`** (feature `lrs`, card P2, native only): H→V and V→H by lrslib 7.3a's reverse search (`src/lrs.rs`,
+  `csrc/shim_lrs.c`, `vendor/lrslib`). It starts in 64-bit arithmetic and restarts in 128-bit and then GMP on overflow,
+  so results are exact. Redundancy removal and LP are delegated to `Cdd`. The output describes the same polyhedron as
+  cddlib's but in lrslib's order and with possibly different vertex representatives modulo the lineality space; compare
+  with `VRep::equivalent`. lrslib has globals, so every call runs under its own process-wide mutex.
+* **Selection** (`src/select.rs`): `h_to_v_with(h, BackendChoice, Redundancy)` is the production path. It removes
+  redundancy (`None`; `Duplicates`, the default, drops rows equal up to a positive factor; `Full` is
+  `canonicalize_h`, i.e. 1.x `redundant = TRUE`), then enumerates with the chosen backend: `Cdd`, `Lrs`, or `Auto`,
+  which applies `choose(&HFeatures::of(h))`. The rule and its benchmark data are in
+  `spec/decisions/backend-selection.md`; `examples/backend_bench.rs` and `tools/fit_backend_rule.py` reproduce them.
+  Without the `lrs` feature `Auto` is always cddlib.
 
 ## cddlib: build, global state, threads
 
@@ -78,6 +89,10 @@ implementation behind a feature flag. Implementations must be exact and `Send + 
     can differ from the older cddlib bundled in rcdd.
 * **`tests/api.rs`** covers hand-checked small cases: rays and lines, empty polyhedra and the whole space,
   unbounded and infeasible LPs, serde, and 8 threads calling concurrently.
+* **`tests/lrs.rs`** (feature `lrs`): lrslib's H→V equals cddlib's polyhedron on all 76 corpus duals, plus small
+  cases (rational input, rays and lines, cones, empty sets, V→H, arithmetic restarts).
+* **`tests/select.rs`**: the selection features (ranks over a prime field), duplicate-row removal and `h_to_v_with` with every
+  backend choice and redundancy option.
 
 **Benchmark.** Run `cargo run --release -p co-poly --example bench_ivtern` against
 `Rscript crates/co-poly/tools/rcdd_bench_ivtern.R`. Both take the median of 7 runs on the IV-ternary dual
