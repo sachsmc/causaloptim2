@@ -355,14 +355,45 @@ def check_bound(doc: dict, path: Path) -> list[str]:
         if "display" in o and o["display"] != naming.display(o["event"], o["given"], do):
             errs.append(f"observable {sym}: display {o['display']} should be {naming.display(o['event'], o['given'], do)}")
 
+    covariate_levels: dict[str, int] = {}
+
+    def leaves(node, where, leaf_kind, context, out):
+        """Affine leaves of a bound (recursing into 'average', schema 1.1) and their checks."""
+        if node.get("kind") == "average":
+            cov = node["covariate"]
+            if cov in context:
+                errs.append(f"{where}: nested average over {cov} inside a stratum of {cov}")
+            levels = [s["level"] for s in node["strata"]]
+            if len(set(levels)) != len(levels):
+                errs.append(f"{where}: average over {cov} lists a level twice")
+            covariate_levels[cov] = max(covariate_levels.get(cov, 0), max(levels) + 1)
+            for s in node["strata"]:
+                here = f"{where}[{cov}={s['level']}]"
+                w = obs.get(s["weight"])
+                if w is None:
+                    errs.append(f"{here}: weight {s['weight']} not in observables")
+                elif w["event"] != {cov: s["level"]} or w["given"] != context:
+                    errs.append(f"{here}: weight {s['weight']} is not p({cov} = {s['level']} | enclosing strata)")
+                leaves(s["bound"], here, leaf_kind, {**context, cov: s["level"]}, out)
+            return
+        if node.get("kind") != leaf_kind:
+            errs.append(f"{where}: kind {node.get('kind')} should be {leaf_kind}")
+        for i, t in enumerate(node.get("terms", [])):
+            for sym in t["coefficients"]:
+                o = obs.get(sym)
+                if o is not None and any(o["given"].get(v) != l for v, l in context.items()):
+                    errs.append(f"{where}[{i}]: observable {sym} is not conditioned on {context}")
+            out.append((f"{where}[{i}]", t))
+
     def forms():
-        for side in ("lower", "upper"):
-            for i, t in enumerate(doc[side].get("terms", [])):
-                yield f"{side}[{i}]", t
+        for side, leaf_kind in (("lower", "max"), ("upper", "min")):
+            out = []
+            leaves(doc[side], side, leaf_kind, {}, out)
+            yield from out
         for i, c in enumerate(doc.get("observable_constraints", [])):
             yield f"observable_constraints[{i}]", c
 
-    for where, f in forms():
+    for where, f in list(forms()):
         if not rational_ok(f["constant"]):
             errs.append(f"{where}: constant {f['constant']} not reduced")
         for sym, c in f["coefficients"].items():
@@ -370,13 +401,18 @@ def check_bound(doc: dict, path: Path) -> list[str]:
                 errs.append(f"{where}: symbol {sym} not in observables")
             if not rational_ok(c):
                 errs.append(f"{where}: coefficient {c} not reduced")
+    if covariate_levels:
+        major, minor = (int(x) for x in doc["schema_version"].split(".")[:2])
+        if (major, minor) < (1, 1):
+            errs.append(f"schema_version {doc['schema_version']}: bound kind 'average' needs 1.1 or later")
     companion = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
     if companion.exists():
         model = json.loads(companion.read_text(encoding="utf-8"))
         h = model_hash(model)
         if doc["provenance"]["model_hash"] != h:
             errs.append(f"provenance.model_hash {doc['provenance']['model_hash']} != hash of {companion.name} ({h})")
-        levels = {v["name"]: v["levels"] for v in model["variables"]}
+        # an averaged result is over the base model plus its covariate(s)
+        levels = {**covariate_levels, **{v["name"]: v["levels"] for v in model["variables"]}}
         for sym, o in obs.items():
             for var, lv in list(o["event"].items()) + list(o["given"].items()) + list(o.get("do", {}).items()):
                 if var not in levels or lv >= levels[var]:
