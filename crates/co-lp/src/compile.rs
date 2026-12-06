@@ -217,6 +217,48 @@ fn names(dag: &Dag, s: impl IntoIterator<Item = usize>) -> Vec<String> {
     v
 }
 
+/// `M103` (an outcome on the conditioning side) also fires for the outcomes of experimental
+/// arms, which join the query outcomes in the side check. Name the arms whose observed
+/// variables are on the conditioning side, so the message does not blame the query alone.
+fn name_arm_outcomes(mut d: Diagnostic, arm_cells: &[ArmCell], dag: &Dag) -> Diagnostic {
+    if d.code != co_model::diag::codes::OUTCOME_ON_LEFT {
+        return d;
+    }
+    let mut owners: BTreeMap<usize, BTreeSet<String>> = BTreeMap::new();
+    for c in arm_cells {
+        let mut vs = VarSet::new();
+        form_outcomes(&c.query.form, &mut vs);
+        for v in vs {
+            if d.nodes.contains(&dag.names[v]) {
+                owners
+                    .entry(c.arm)
+                    .or_default()
+                    .insert(dag.names[v].clone());
+            }
+        }
+    }
+    if owners.is_empty() {
+        return d;
+    }
+    let what: Vec<String> = owners
+        .iter()
+        .map(|(a, vs)| {
+            format!(
+                "/observation/arms/{a} observes {}",
+                vs.iter().cloned().collect::<Vec<_>>().join(", ")
+            )
+        })
+        .collect();
+    if let Some(rest) = d.message.strip_prefix("Query outcome") {
+        d.message = format!("Outcome{rest}");
+    }
+    d.message.push_str(&format!(
+        " The outcomes of experimental arms count too: {}. An arm may only observe outcome-side variables.",
+        what.join("; ")
+    ));
+    d
+}
+
 fn join_names(v: &[String]) -> String {
     match v.len() {
         0 => String::new(),
@@ -568,7 +610,11 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
             .map(Diagnostic::from_model)
             .collect();
         if side_diags.iter().any(Diagnostic::is_error) {
-            diags.extend(side_diags);
+            diags.extend(
+                side_diags
+                    .into_iter()
+                    .map(|d| name_arm_outcomes(d, &arm_cells, &dag)),
+            );
             return Err(fail(diags));
         }
         let is_right: Vec<bool> = (0..dag.n()).map(|v| sa.right.contains(&v)).collect();

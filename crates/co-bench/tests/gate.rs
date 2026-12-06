@@ -124,6 +124,52 @@ fn passes_when_every_case_is_faster() {
     // 38 e2e checks + 34 x 2 enumeration checks.
     assert_eq!(r.json["checks"].as_array().unwrap().len(), 38 + 68);
     assert!(r.markdown.contains("| `two_ivs` |"));
+    assert!(!r.markdown.contains("## Informational"));
+}
+
+/// Corpus cases with no 1.1.0 baseline (card X1 observation regimes) are informational: they are
+/// listed, never gated, and their absence is not "missing".
+#[test]
+fn cases_without_baseline_are_informational() {
+    let x1 = [
+        "iv_bivariate",
+        "iv_experimental_arm",
+        "iv_missing_cell",
+        "iv_missing_x1_z1",
+    ];
+    let b = baseline();
+    for c in x1 {
+        assert!(b.raw["cases"].get(c).is_none(), "{c} is in the baseline");
+        assert!(
+            repo_root()
+                .join(format!("corpus/cases/{c}.expected.json"))
+                .is_file(),
+            "{c}"
+        );
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    synthetic(tmp.path(), &all_cases(), |_, _| Some(0.5), 0.001);
+    // Slow, unbaselined benchmarks change nothing in the verdict.
+    for c in x1 {
+        for m in Metric::ALL {
+            write_estimate(tmp.path(), m.group(), c, 100.0);
+        }
+    }
+    let r = compare(tmp.path(), &[]);
+    assert_eq!(r.code, 0, "{}", r.stdout);
+    assert_eq!(r.json["checks"].as_array().unwrap().len(), 38 + 68);
+    assert_eq!(r.json["informational"].as_array().unwrap().len(), 4 * 3);
+    assert!(r.markdown.contains("## Informational"));
+    assert!(r.markdown.contains("| `iv_experimental_arm` |"));
+    assert!(
+        r.stdout.contains("12 informational benchmarks"),
+        "{}",
+        r.stdout
+    );
+    // The fast subset does not list them.
+    let r = compare(tmp.path(), &["--subset", "fast"]);
+    assert_eq!(r.code, 0, "{}", r.stdout);
+    assert!(r.json["informational"].as_array().unwrap().is_empty());
 }
 
 #[test]

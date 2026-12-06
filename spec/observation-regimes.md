@@ -70,6 +70,7 @@ A bound result under a regime other than plain `joint` carries the sharpness rea
   dropped.
 * **Experimental arms need `OnlyR`.** Every arm cell is analysed like the query (path completion, `OnlyR`), and the
   automatic side assignment includes the arm outcomes. An arm that is not `OnlyR` for the final sides is rejected (`Q120`).
+  With fixed sides, an arm that observes a conditioning-side variable is rejected by the Condition 5 check (`M103`).
 * **Selection is not covered as such.** L1 does not cover selection (outcome-dependent sampling) when the data are known
   only conditionally on `S = 1`. The `selection` regime reproduces the causaloptim 1.x assumption (§4). Under that assumption
   the known quantities are population cells, so the regime is the joint table with every unselected cell missing: a
@@ -192,6 +193,7 @@ observational table. Data that contradict the arm are flagged by `causaloptim2 e
 | `L209` | error | an observed table pools conditioning strata and the sides are fixed |
 | `L210` | info | an observed table has no outcome-side variable and is ignored |
 | `Q120` | error | an arm cell is not `OnlyR` for the side assignment |
+| `M103` | error | with fixed sides, an arm observes a conditioning-side variable (arm outcomes join the query outcomes in Condition 5; the message names the arm, e.g. `/observation/arms/0 observes Z`) |
 
 ## 7. Versioning and the model hash
 

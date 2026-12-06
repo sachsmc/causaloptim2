@@ -182,10 +182,21 @@ fn regime_reason(compiled: &Compiled, regime: co_model::Regime) -> SharpnessReas
     } else {
         ""
     };
+    // With right-side confounding added (Corollary 2), Prop. 4 holds for the relaxed model only:
+    // the bounds stay valid for the drawn model but need not be attained.
+    let relaxed = compiled
+        .sharpness_reasons
+        .iter()
+        .any(|c| c == "r_confounding_added");
+    let attained = if relaxed {
+        "valid for every compatible m; attained by the model with the added right-side confounding, but not necessarily by the drawn model (see r_confounding_added)"
+    } else {
+        "valid and attained for every compatible m"
+    };
     SharpnessReason {
         code: "regime_linear_map".into(),
         message: format!(
-            "Observation regime with {what}. The bounds are the extremes of the query over {{q in the simplex : M q = m}}, valid and attained for every compatible m (Prop. 4 for linear observation maps).{selection}"
+            "Observation regime with {what}. The bounds are the extremes of the query over {{q in the simplex : M q = m}}, {attained} (Prop. 4 for linear observation maps).{selection}"
         ),
         theorem: Some(theorem.to_string()),
         details: None,

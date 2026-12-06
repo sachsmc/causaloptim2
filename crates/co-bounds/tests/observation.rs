@@ -609,6 +609,61 @@ fn pooled_tables_relax_or_fail_and_regimes_reach_every_subcommand_input() {
     let s = solved(&m);
     assert!(s.compiled.sides.right.contains(&0));
     assert!(s.diagnostics.iter().any(|d| d.code == "L207"));
+    // the enlarged sides add right-side confounding: valid, not guaranteed sharp, and the
+    // regime reason says that attainment is for the relaxed model only
+    assert_eq!(
+        s.result.sharpness.label,
+        co_bounds::SharpnessLabel::ValidNotGuaranteedSharp
+    );
+    let reason = s
+        .result
+        .sharpness
+        .reasons
+        .iter()
+        .find(|x| x.code == "regime_linear_map")
+        .unwrap();
+    assert!(
+        reason
+            .message
+            .contains("not necessarily by the drawn model"),
+        "{}",
+        reason.message
+    );
+    // without the relaxation the regime reason claims attainment
+    let bivariate = solved(&iv(
+        json!({"regime": "marginal", "tables": [{"variables": ["X", "Z"]}, {"variables": ["Y", "Z"]}]}),
+    ));
+    let reason = bivariate
+        .result
+        .sharpness
+        .reasons
+        .iter()
+        .find(|x| x.code == "regime_linear_map")
+        .unwrap();
+    assert!(reason
+        .message
+        .contains("valid and attained for every compatible m"));
+    // with fixed sides, an arm that observes a conditioning-side variable is an M103 that
+    // names the arm
+    let mut doc = model_json(
+        &bases()[0],
+        &json!({"regime": "joint", "arms": [{"do": {"X": 1}, "observe": ["Z"]}]}),
+    );
+    doc["sides"] = json!({"left": ["Z"], "right": ["X", "Y"]});
+    let e = solve(
+        &Model::from_json_value(doc).unwrap(),
+        &SolveOptions::default(),
+        &CddBackend,
+    )
+    .unwrap_err();
+    let d = e.diagnostics.iter().find(|d| d.code == "M103").unwrap();
+    assert!(
+        d.message
+            .starts_with("Outcome Z is on the conditioning side")
+            && d.message.contains("/observation/arms/0 observes Z"),
+        "{}",
+        d.message
+    );
     // with the sides fixed it is an error (L209)
     let mut doc = model_json(
         &bases()[0],
