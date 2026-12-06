@@ -112,6 +112,7 @@ export interface AffineExtremum {
 export interface ObservableInfo {
   event: Record<string, number>;
   given: Record<string, number>;
+  do?: Record<string, number>;
   display?: string;
 }
 

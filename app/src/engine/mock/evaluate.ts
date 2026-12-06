@@ -2,11 +2,8 @@ import type { BoundResult, LinearForm, ObservableInfo } from '../../model/types'
 import type { EvaluateInput, EvaluateResult, EvaluateRow, Probabilities } from '../types';
 import { add, cmp, formatQ, mul, parseQ, q, toNumber, type Q } from '../../model/rational';
 
-// Keep this local until ObservableInfo gains the schema 1.1 optional intervention field.
-type InterventionalObservable = ObservableInfo & { do?: Record<string, number> };
-
 /** Canonical display spelling, including an optional intervention (spec/observable-naming.md). */
-function observableDisplay(o: InterventionalObservable): string {
+function observableDisplay(o: ObservableInfo): string {
   const items = (part: Record<string, number>) =>
     Object.keys(part)
       .sort()
@@ -48,7 +45,7 @@ function probsFromCounts(
   // A single table has no arm assignment: conditioning on X=x is not do(X=x).
   // Refuse to derive experimental probabilities from observational rows or counts.
   for (const [sym, o] of Object.entries(observables)) {
-    if (Object.keys((o as InterventionalObservable).do ?? {}).length > 0) {
+    if (Object.keys(o.do ?? {}).length > 0) {
       throw new Error(
         `cannot evaluate interventional observable ${sym} from counts or rows; provide probabilities by arm`,
       );
