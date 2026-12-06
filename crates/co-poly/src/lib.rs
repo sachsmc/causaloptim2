@@ -21,17 +21,27 @@
 
 mod backend;
 pub mod cdd;
+mod equiv;
 mod error;
 mod lp;
+#[cfg(feature = "lrs")]
+pub mod lrs;
 pub mod rational;
 mod rep;
+pub mod select;
 
 pub use backend::{default_backend, Canonical, PolyBackend, RowFate};
 pub use cdd::{cdd_arithmetic, Cdd};
 pub use error::{CddError, PolyError};
 pub use lp::{Lp, LpSolution, LpSolver, LpStatus, Sense};
+#[cfg(feature = "lrs")]
+pub use lrs::{Lrs, LrsArithmetic};
 pub use rational::{ParseRationalError, Rational};
 pub use rep::{Generator, HRep, VRep};
+pub use select::{
+    choose, h_to_v_with, BackendChoice, BackendKind, Enumeration, HFeatures, Redundancy,
+    CDD_MIN_ROWS_PER_DIM, LRS_MAX_EFFECTIVE_DIM,
+};
 
 /// Name of this crate, used by the workspace smoke tests.
 pub const CRATE_NAME: &str = "co-poly";
