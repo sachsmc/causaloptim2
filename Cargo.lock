@@ -333,6 +333,7 @@ dependencies = [
  "clap",
  "co-bounds",
  "co-cert",
+ "co-cov",
  "co-gen",
  "co-lp",
  "co-model",
@@ -346,6 +347,14 @@ dependencies = [
 [[package]]
 name = "co-cov"
 version = "0.1.0"
+dependencies = [
+ "co-bounds",
+ "co-cert",
+ "co-lp",
+ "co-model",
+ "num-traits",
+ "serde_json",
+]
 
 [[package]]
 name = "co-gen"

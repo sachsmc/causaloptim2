@@ -20,6 +20,7 @@
 //! assert_eq!(r.filename, "bounds.R");
 //! ```
 
+mod average;
 pub mod code;
 pub mod latex;
 pub mod markdown;
@@ -34,7 +35,10 @@ use num_traits::{One, Signed, Zero};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::ast::{BoundResult, Observable, ObservableConstraint, Relation, SharpnessLabel, Term};
+use crate::ast::{
+    AnyBoundResult, BoundNode, BoundResult, Observable, ObservableConstraint, Relation,
+    SharpnessLabel, Term,
+};
 use crate::num::Q;
 
 /// An export format (`spec/api.md` §8 and the `export` request of §10).
@@ -282,12 +286,59 @@ impl fmt::Display for ExportError {
 
 impl std::error::Error for ExportError {}
 
+/// Export affine or covariate-averaged bounds. Affine results are identical to [`export`].
+pub fn export_any(
+    b: &AnyBoundResult,
+    format: Format,
+    opts: &ExportOptions,
+) -> Result<Exported, ExportError> {
+    if let Ok(affine) = b.clone().into_affine() {
+        return export(&affine, format, opts);
+    }
+    if b.joint_domain.is_some()
+        || !b.parameters.is_empty()
+        || b.lower.node_has_parameters()
+        || b.upper.node_has_parameters()
+    {
+        return Err(ExportError(
+            "parameterized averaged bounds are not supported".into(),
+        ));
+    }
+    if format == Format::Text && opts.style == TextStyle::Causaloptim1x {
+        return Err(ExportError(
+            "1x text style cannot represent averaged bounds; use --style report instead".into(),
+        ));
+    }
+    if format.is_code() {
+        code::check_name(&opts.name, format)?;
+    }
+    let text = average::render(b, format, opts)?;
+    let base = if format.is_code() {
+        opts.name.as_str()
+    } else {
+        "bounds"
+    };
+    Ok(Exported {
+        text,
+        mime: format.mime().into(),
+        filename: format!("{base}.{}", format.extension()),
+    })
+}
+
 /// Export a bound result in `format`.
 pub fn export(
     b: &BoundResult,
     format: Format,
     opts: &ExportOptions,
 ) -> Result<Exported, ExportError> {
+    if format == Format::Text
+        && opts.style == TextStyle::Causaloptim1x
+        && (b.joint_domain.is_some() || !b.parameters.is_empty())
+    {
+        return Err(ExportError(
+            "text style 1x does not support parameterized results".into(),
+        ));
+    }
     let base = if format.is_code() {
         code::check_name(&opts.name, format)?;
         opts.name.clone()
@@ -365,8 +416,37 @@ pub(crate) fn atoms<'a>(
 pub(crate) fn term_atoms(t: &Term) -> Vec<Atom<'_>> {
     atoms(
         &t.constant.0,
-        t.coefficients.iter().map(|(s, c)| (s.as_str(), &c.0)),
+        t.coefficients
+            .iter()
+            .chain(&t.parameter_coefficients)
+            .map(|(s, c)| (s.as_str(), &c.0)),
     )
+}
+
+/// Human-readable complete joint domain, also used in document exports.
+pub(crate) fn joint_lines(b: &BoundResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (name, range) in &b.parameters {
+        lines.push(format!("{} <= {} <= {}", range.lower, name, range.upper));
+    }
+    if let Some(domain) = &b.joint_domain {
+        for c in domain {
+            let t = Term {
+                constant: c.constant.clone(),
+                coefficients: c.coefficients.clone(),
+                parameter_coefficients: c.parameter_coefficients.clone(),
+                label: None,
+                active: None,
+            };
+            let relation = if c.relation == Relation::Ge {
+                ">="
+            } else {
+                "=="
+            };
+            lines.push(format!("{} {relation} 0", t.to_text(&|s| s.to_string())));
+        }
+    }
+    lines
 }
 
 pub(crate) fn constraint_atoms(c: &ObservableConstraint) -> Vec<Atom<'_>> {
@@ -546,6 +626,7 @@ pub(crate) fn constraint_text(c: &ObservableConstraint, name: &dyn Fn(&str) -> S
     let t = Term {
         constant: c.constant.clone(),
         coefficients: c.coefficients.clone(),
+        parameter_coefficients: Default::default(),
         label: None,
         active: None,
     };

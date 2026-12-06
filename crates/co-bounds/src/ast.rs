@@ -12,16 +12,23 @@ use serde_json::{Map, Value};
 
 use crate::num::{self, Q};
 
-/// The schema version this crate writes.
+/// Canonical ordering key for an affine term.
+pub type TermSortKey<'a> = (Vec<(&'a str, &'a Q)>, Vec<(&'a str, &'a Q)>, &'a Q);
+type TermComponents = (Rat, BTreeMap<String, Rat>, BTreeMap<String, Rat>);
+
+/// The schema version this crate writes for affine (`max`/`min`) bound results.
 pub const SCHEMA_VERSION: &str = "1.0.0";
 
-/// Bound-result schema 1.1.0: adds the optional `do` (intervention) of an observable, for the
-/// experimental arms of Tier A2. Writers emit 1.1.0 only when an observable has a `do` part, so
-/// every result expressible in 1.0 stays 1.0.
+/// Schema 1.1 adds average bounds and interventional observables.
 pub const SCHEMA_VERSION_1_1: &str = "1.1.0";
-
+/// Schema version for results containing an average bound.
+pub const SCHEMA_VERSION_AVERAGE: &str = SCHEMA_VERSION_1_1;
 /// The newest bound-result minor version this reader implements.
-pub const SUPPORTED_MINOR: u32 = 1;
+pub const SCHEMA_MINOR: u32 = 2;
+/// Alias for the newest supported minor version.
+pub const SUPPORTED_MINOR: u32 = SCHEMA_MINOR;
+/// Bound-result version with parameter coefficients and a joint domain.
+pub const SCHEMA_VERSION_1_2: &str = "1.2.0";
 
 /// An exact rational that serialises as a canonical reduced string and only deserialises from
 /// one (bound-result schema `rational`).
@@ -57,6 +64,9 @@ pub struct Term {
     pub constant: Rat,
     /// Nonzero coefficients by observable symbol (sorted by symbol).
     pub coefficients: BTreeMap<String, Rat>,
+    /// Nonzero coefficients by sensitivity parameter name.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameter_coefficients: BTreeMap<String, Rat>,
     /// Optional label.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub label: Option<String>,
@@ -75,15 +85,20 @@ impl Term {
                 .filter(|(_, c)| !num_traits::Zero::is_zero(c))
                 .map(|(s, c)| (s, Rat(c)))
                 .collect(),
+            parameter_coefficients: BTreeMap::new(),
             label: None,
             active: None,
         }
     }
 
     /// The canonical sort key: coefficients in symbol order, then the constant.
-    pub fn sort_key(&self) -> (Vec<(&str, &Q)>, &Q) {
+    pub fn sort_key(&self) -> TermSortKey<'_> {
         (
             self.coefficients
+                .iter()
+                .map(|(s, c)| (s.as_str(), &c.0))
+                .collect(),
+            self.parameter_coefficients
                 .iter()
                 .map(|(s, c)| (s.as_str(), &c.0))
                 .collect(),
@@ -93,6 +108,9 @@ impl Term {
 
     /// Value at `p` (exact). Errors name the first symbol without a value.
     pub fn eval(&self, p: &dyn Fn(&str) -> Option<Q>) -> Result<Q, String> {
+        if !self.parameter_coefficients.is_empty() {
+            return Err("parameter values required; use evaluate_with_parameters".into());
+        }
         let mut v = self.constant.0.clone();
         for (s, c) in &self.coefficients {
             let x = p(s).ok_or_else(|| format!("no value for observable {s}"))?;
@@ -105,10 +123,16 @@ impl Term {
     pub fn to_text(&self, name: &dyn Fn(&str) -> String) -> String {
         let mut out = String::new();
         let c = &self.constant.0;
-        if !num_traits::Zero::is_zero(c) || self.coefficients.is_empty() {
+        if !num_traits::Zero::is_zero(c)
+            || (self.coefficients.is_empty() && self.parameter_coefficients.is_empty())
+        {
             out.push_str(&num::to_string(c));
         }
-        for (s, k) in &self.coefficients {
+        for (s, k) in self
+            .coefficients
+            .iter()
+            .chain(self.parameter_coefficients.iter())
+        {
             let neg = num_traits::Signed::is_negative(&k.0);
             let a = num_traits::Signed::abs(&k.0);
             let body = if num_traits::One::is_one(&a) {
@@ -164,8 +188,11 @@ impl Bound {
     /// term; of duplicates the first is kept.
     pub fn normalize(&mut self) {
         self.terms.sort_by(|a, b| a.sort_key().cmp(&b.sort_key()));
-        self.terms
-            .dedup_by(|a, b| a.constant == b.constant && a.coefficients == b.coefficients);
+        self.terms.dedup_by(|a, b| {
+            a.constant == b.constant
+                && a.coefficients == b.coefficients
+                && a.parameter_coefficients == b.parameter_coefficients
+        });
     }
 
     /// A normalized copy.
@@ -177,11 +204,11 @@ impl Bound {
 
     /// True if the two bounds have the same kind and the same term sets after normalization.
     pub fn same_as(&self, other: &Bound) -> bool {
-        let strip = |b: &Bound| -> Vec<(Rat, BTreeMap<String, Rat>)> {
+        let strip = |b: &Bound| -> Vec<TermComponents> {
             b.normalized()
                 .terms
                 .into_iter()
-                .map(|t| (t.constant, t.coefficients))
+                .map(|t| (t.constant, t.coefficients, t.parameter_coefficients))
                 .collect()
         };
         self.kind == other.kind && strip(self) == strip(other)
@@ -215,6 +242,9 @@ impl Bound {
     pub fn eval_f64(&self, p: &dyn Fn(&str) -> Option<f64>) -> Result<(f64, usize), String> {
         let mut best: Option<(f64, usize)> = None;
         for (i, t) in self.terms.iter().enumerate() {
+            if !t.parameter_coefficients.is_empty() {
+                return Err("parameter values required; use evaluate_with_parameters".into());
+            }
             let mut v = num::to_f64(&t.constant.0);
             for (s, c) in &t.coefficients {
                 v += num::to_f64(&c.0)
@@ -239,6 +269,474 @@ impl Bound {
         self.terms
             .iter()
             .flat_map(|t| t.coefficients.keys().map(String::as_str))
+    }
+}
+
+/// One stratum `S = level` of a covariate-averaged bound: `weight · bound`.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stratum {
+    /// The covariate level `s`.
+    pub level: u32,
+    /// The observable symbol of the weight `p(S = s)` (its event is `{S: s}`).
+    pub weight: String,
+    /// The conditional bound `L_s`, over observables whose `given` contains `S = s`.
+    pub bound: BoundExpr,
+}
+
+/// A covariate-averaged bound `Σ_s p(S = s) · L_s(p(· | S = s))` over a discrete covariate
+/// (bound kind `average`, schema 1.1; Jonzon et al. 2025, card V1).
+///
+/// The value is exact but not affine in the observables: the weights multiply bounds over
+/// conditional observables. A stratum whose weight is zero contributes zero and its bound is
+/// not evaluated ("`P_S`-almost every `s`", Lean `CausalOptim.Covariates`).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Average {
+    /// The covariate `S`.
+    pub covariate: String,
+    /// One stratum per level of `S` (distinct levels, ascending).
+    pub strata: Vec<Stratum>,
+}
+
+/// A bound of any kind: affine (`max`/`min`) or covariate-averaged (`average`). The
+/// bound-result schema discriminates the variants by `kind`.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum BoundExpr {
+    /// `max` or `min` of affine terms.
+    Affine(Bound),
+    /// `average` over the strata of a covariate.
+    Average(Average),
+}
+
+#[derive(Serialize)]
+struct AverageOut<'a> {
+    kind: &'static str,
+    covariate: &'a str,
+    strata: &'a [Stratum],
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct AverageIn {
+    #[allow(dead_code)]
+    kind: String,
+    covariate: String,
+    strata: Vec<Stratum>,
+}
+
+impl Serialize for BoundExpr {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        match self {
+            BoundExpr::Affine(b) => b.serialize(s),
+            BoundExpr::Average(a) => AverageOut {
+                kind: "average",
+                covariate: &a.covariate,
+                strata: &a.strata,
+            }
+            .serialize(s),
+        }
+    }
+}
+
+impl<'de> Deserialize<'de> for BoundExpr {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        use serde::de::Error;
+        let v = Value::deserialize(d)?;
+        let kind = v
+            .get("kind")
+            .and_then(Value::as_str)
+            .ok_or_else(|| D::Error::custom("a bound needs a string \"kind\""))?
+            .to_string();
+        match kind.as_str() {
+            "max" | "min" => serde_json::from_value(v)
+                .map(BoundExpr::Affine)
+                .map_err(D::Error::custom),
+            "average" => {
+                let a: AverageIn = serde_json::from_value(v).map_err(D::Error::custom)?;
+                Ok(BoundExpr::Average(Average {
+                    covariate: a.covariate,
+                    strata: a.strata,
+                }))
+            }
+            other => Err(D::Error::custom(format!(
+                "unknown bound kind {other:?} (this reader implements \"max\", \"min\" and \"average\"; upgrade causaloptim2)"
+            ))),
+        }
+    }
+}
+
+/// The value of a [`BoundExpr`] at a point, with what attains it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExprValue {
+    /// The value.
+    pub value: Q,
+    /// Active terms (affine) or the per-stratum values (average).
+    pub detail: ValueDetail,
+}
+
+/// What attains the value of a [`BoundExpr`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ValueDetail {
+    /// Indices of the active terms of an affine bound (ascending; ties all listed).
+    Affine(Vec<usize>),
+    /// One entry per stratum of an averaged bound.
+    Average(Vec<StratumValue>),
+}
+
+/// The value of one stratum of an averaged bound.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct StratumValue {
+    /// The covariate level.
+    pub level: u32,
+    /// `p(S = level)`.
+    pub weight: Q,
+    /// The conditional bound's value; `None` when the weight is zero (not evaluated).
+    pub value: Option<Box<ExprValue>>,
+}
+
+impl ExprValue {
+    /// The first active term of an affine bound.
+    pub fn first_active(&self) -> Option<usize> {
+        match &self.detail {
+            ValueDetail::Affine(a) => a.first().copied(),
+            ValueDetail::Average(_) => None,
+        }
+    }
+
+    /// JSON form: `value` plus `active` (affine) or `strata` (average).
+    pub fn to_json(&self, exact: bool) -> Value {
+        let n = |q: &Q| {
+            if exact {
+                Value::String(num::to_string(q))
+            } else {
+                serde_json::json!(num::to_f64(q))
+            }
+        };
+        match &self.detail {
+            ValueDetail::Affine(a) => serde_json::json!({"value": n(&self.value), "active": a}),
+            ValueDetail::Average(st) => serde_json::json!({
+                "value": n(&self.value),
+                "strata": st.iter().map(|s| serde_json::json!({
+                    "level": s.level,
+                    "weight": n(&s.weight),
+                    "bound": s.value.as_ref().map(|v| v.to_json(exact)),
+                })).collect::<Vec<_>>(),
+            }),
+        }
+    }
+}
+
+impl BoundExpr {
+    /// The affine bound, if this is one.
+    pub fn as_affine(&self) -> Option<&Bound> {
+        match self {
+            BoundExpr::Affine(b) => Some(b),
+            BoundExpr::Average(_) => None,
+        }
+    }
+
+    /// True if an `average` node occurs anywhere.
+    pub fn has_average(&self) -> bool {
+        matches!(self, BoundExpr::Average(_))
+    }
+
+    /// Number of affine terms, summed over all strata.
+    pub fn n_terms(&self) -> usize {
+        match self {
+            BoundExpr::Affine(b) => b.terms.len(),
+            BoundExpr::Average(a) => a.strata.iter().map(|s| s.bound.n_terms()).sum(),
+        }
+    }
+
+    /// Exact value at `p`. A stratum with weight zero is skipped (its conditional observables
+    /// need not be defined).
+    pub fn eval(&self, p: &dyn Fn(&str) -> Option<Q>) -> Result<ExprValue, String> {
+        match self {
+            BoundExpr::Affine(b) => {
+                let v = b.eval(p)?;
+                Ok(ExprValue {
+                    value: v.value,
+                    detail: ValueDetail::Affine(v.active),
+                })
+            }
+            BoundExpr::Average(a) => {
+                let mut total = num::zero();
+                let mut strata = Vec::with_capacity(a.strata.len());
+                for s in &a.strata {
+                    let w = p(&s.weight)
+                        .ok_or_else(|| format!("no value for observable {}", s.weight))?;
+                    let value = if num_traits::Zero::is_zero(&w) {
+                        None
+                    } else {
+                        let v = s.bound.eval(p)?;
+                        total += &w * &v.value;
+                        Some(Box::new(v))
+                    };
+                    strata.push(StratumValue {
+                        level: s.level,
+                        weight: w,
+                        value,
+                    });
+                }
+                Ok(ExprValue {
+                    value: total,
+                    detail: ValueDetail::Average(strata),
+                })
+            }
+        }
+    }
+
+    /// Floating-point value at `p` (strata with weight zero skipped).
+    pub fn eval_f64(&self, p: &dyn Fn(&str) -> Option<f64>) -> Result<f64, String> {
+        match self {
+            BoundExpr::Affine(b) => b.eval_f64(p).map(|(v, _)| v),
+            BoundExpr::Average(a) => {
+                let mut total = 0.0;
+                for s in &a.strata {
+                    let w = p(&s.weight)
+                        .ok_or_else(|| format!("no value for observable {}", s.weight))?;
+                    if w != 0.0 {
+                        total += w * s.bound.eval_f64(p)?;
+                    }
+                }
+                Ok(total)
+            }
+        }
+    }
+
+    /// Every symbol used (term coefficients and weights).
+    pub fn symbols(&self) -> Vec<&str> {
+        match self {
+            BoundExpr::Affine(b) => b.symbols().collect(),
+            BoundExpr::Average(a) => a
+                .strata
+                .iter()
+                .flat_map(|s| std::iter::once(s.weight.as_str()).chain(s.bound.symbols()))
+                .collect(),
+        }
+    }
+
+    /// Normalize every affine bound ([`Bound::normalize`]).
+    pub fn normalize(&mut self) {
+        match self {
+            BoundExpr::Affine(b) => b.normalize(),
+            BoundExpr::Average(a) => a.strata.iter_mut().for_each(|s| s.bound.normalize()),
+        }
+    }
+}
+
+/// A bound node of a [`BoundResult`]: the affine [`Bound`] (schema 1.0) or any
+/// [`BoundExpr`] (schema 1.1). Implemented for exactly these two types.
+pub trait BoundNode {
+    /// The problems of this node as the `name` bound (`lower` expects `max` leaves, `upper`
+    /// `min` leaves), given the observable dictionary.
+    fn node_problems(&self, name: &str, leaf: BoundKind, dict: &ObservableDict) -> Vec<String>;
+    /// Every symbol used.
+    fn node_symbols(&self) -> Vec<&str>;
+    /// True if the node contains an `average`.
+    fn node_has_average(&self) -> bool;
+    /// True if any affine leaf term (including inside `average` strata) has parameter
+    /// coefficients.
+    fn node_has_parameters(&self) -> bool;
+    /// Check every parameter coefficient of every affine leaf term (including inside
+    /// `average` strata) against the declared `parameters`, appending problems for
+    /// undefined parameters and zero coefficients.
+    fn node_parameter_problems(
+        &self,
+        parameters: &BTreeMap<String, ParameterRange>,
+        out: &mut Vec<String>,
+    );
+}
+
+fn affine_problems(name: &str, b: &Bound, leaf: BoundKind) -> Vec<String> {
+    let mut out = Vec::new();
+    if b.kind != leaf {
+        out.push(match leaf {
+            BoundKind::Max => format!("{name} bound must have kind \"max\""),
+            BoundKind::Min => format!("{name} bound must have kind \"min\""),
+        });
+    }
+    if b.terms.is_empty() {
+        out.push(format!("{name} bound has no terms"));
+    }
+    for (i, t) in b.terms.iter().enumerate() {
+        for (s, c) in &t.coefficients {
+            if num_traits::Zero::is_zero(&c.0) {
+                out.push(format!("{name} term {i}: zero coefficient for {s}"));
+            }
+        }
+    }
+    out
+}
+
+impl BoundNode for Bound {
+    fn node_problems(&self, name: &str, leaf: BoundKind, _dict: &ObservableDict) -> Vec<String> {
+        affine_problems(name, self, leaf)
+    }
+    fn node_symbols(&self) -> Vec<&str> {
+        self.symbols().collect()
+    }
+    fn node_has_average(&self) -> bool {
+        false
+    }
+    fn node_has_parameters(&self) -> bool {
+        self.terms
+            .iter()
+            .any(|t| !t.parameter_coefficients.is_empty())
+    }
+    fn node_parameter_problems(
+        &self,
+        parameters: &BTreeMap<String, ParameterRange>,
+        out: &mut Vec<String>,
+    ) {
+        for t in &self.terms {
+            for (name, c) in &t.parameter_coefficients {
+                if !parameters.contains_key(name) {
+                    out.push(format!("undefined parameter {name}"));
+                }
+                if num_traits::Zero::is_zero(&c.0) {
+                    out.push(format!("zero parameter coefficient {name}"));
+                }
+            }
+        }
+    }
+}
+
+fn expr_problems(
+    name: &str,
+    e: &BoundExpr,
+    leaf: BoundKind,
+    dict: &ObservableDict,
+    context: &BTreeMap<String, u32>,
+    in_average: bool,
+    out: &mut Vec<String>,
+) {
+    match e {
+        BoundExpr::Affine(b) => {
+            out.extend(affine_problems(name, b, leaf));
+            if in_average {
+                // No runtime evaluator handles parameters under an `average`: `eval` on a
+                // stratum with a zero weight is skipped, so a parameter term there would be
+                // silently ignored, and `evaluate_any` takes no parameter values. Reject
+                // rather than validate a document no code path can evaluate.
+                for (i, t) in b.terms.iter().enumerate() {
+                    if !t.parameter_coefficients.is_empty() {
+                        let keys: Vec<&str> = t
+                            .parameter_coefficients
+                            .keys()
+                            .map(String::as_str)
+                            .collect();
+                        out.push(format!(
+                            "{name} term {i}: parameter coefficients {keys:?} are not supported inside an average stratum (no runtime support for nested parameters)"
+                        ));
+                    }
+                }
+            }
+            for s in b.symbols() {
+                if let Some(o) = dict.get(s) {
+                    for (v, l) in context {
+                        if o.given.get(v) != Some(l) {
+                            out.push(format!(
+                                "{name}: observable {s} is not conditioned on {v} = {l} (required inside that stratum)"
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+        BoundExpr::Average(a) => {
+            if !valid_name(&a.covariate) {
+                out.push(format!("{name}: invalid covariate name {:?}", a.covariate));
+            }
+            if context.contains_key(&a.covariate) {
+                out.push(format!(
+                    "{name}: nested average over {} inside a stratum of {}",
+                    a.covariate, a.covariate
+                ));
+            }
+            if a.strata.is_empty() {
+                out.push(format!(
+                    "{name}: average over {} has no strata",
+                    a.covariate
+                ));
+            }
+            let mut levels: Vec<u32> = a.strata.iter().map(|s| s.level).collect();
+            levels.sort_unstable();
+            levels.dedup();
+            if levels.len() != a.strata.len() {
+                out.push(format!(
+                    "{name}: average over {} lists a level twice",
+                    a.covariate
+                ));
+            }
+            for s in &a.strata {
+                let here = format!("{name}[{}={}]", a.covariate, s.level);
+                match dict.get(&s.weight) {
+                    None => {} // reported as an undefined symbol
+                    Some(o) => {
+                        let want: BTreeMap<String, u32> =
+                            [(a.covariate.clone(), s.level)].into_iter().collect();
+                        if o.event != want || o.given != *context {
+                            out.push(format!(
+                                "{here}: weight {} is not p({} = {}{})",
+                                s.weight,
+                                a.covariate,
+                                s.level,
+                                if context.is_empty() {
+                                    String::new()
+                                } else {
+                                    format!(
+                                        " | {}",
+                                        context
+                                            .iter()
+                                            .map(|(v, l)| format!("{v} = {l}"))
+                                            .collect::<Vec<_>>()
+                                            .join(", ")
+                                    )
+                                }
+                            ));
+                        }
+                    }
+                }
+                let mut inner = context.clone();
+                inner.insert(a.covariate.clone(), s.level);
+                expr_problems(&here, &s.bound, leaf, dict, &inner, true, out);
+            }
+        }
+    }
+}
+
+impl BoundNode for BoundExpr {
+    fn node_problems(&self, name: &str, leaf: BoundKind, dict: &ObservableDict) -> Vec<String> {
+        let mut out = Vec::new();
+        expr_problems(name, self, leaf, dict, &BTreeMap::new(), false, &mut out);
+        out
+    }
+    fn node_symbols(&self) -> Vec<&str> {
+        self.symbols()
+    }
+    fn node_has_average(&self) -> bool {
+        self.has_average()
+    }
+    fn node_has_parameters(&self) -> bool {
+        match self {
+            BoundExpr::Affine(b) => b.node_has_parameters(),
+            BoundExpr::Average(a) => a.strata.iter().any(|s| s.bound.node_has_parameters()),
+        }
+    }
+    fn node_parameter_problems(
+        &self,
+        parameters: &BTreeMap<String, ParameterRange>,
+        out: &mut Vec<String>,
+    ) {
+        match self {
+            BoundExpr::Affine(b) => b.node_parameter_problems(parameters, out),
+            BoundExpr::Average(a) => {
+                for s in &a.strata {
+                    s.bound.node_parameter_problems(parameters, out);
+                }
+            }
+        }
     }
 }
 
@@ -400,6 +898,7 @@ impl ObservableConstraint {
         let t = Term {
             constant: self.constant.clone(),
             coefficients: self.coefficients.clone(),
+            parameter_coefficients: BTreeMap::new(),
             label: None,
             active: None,
         };
@@ -512,10 +1011,32 @@ pub struct Provenance {
     pub note: Option<String>,
 }
 
-/// A bound result (`spec/bound-result.schema.json`).
+/// A parameter's declared closed rational range.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct BoundResult {
+pub struct ParameterRange {
+    pub lower: Rat,
+    pub upper: Rat,
+}
+
+/// A joint affine feasibility condition, relative to zero.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct JointConstraint {
+    pub relation: Relation,
+    pub constant: Rat,
+    pub coefficients: BTreeMap<String, Rat>,
+    pub parameter_coefficients: BTreeMap<String, Rat>,
+}
+
+/// A bound result (`spec/bound-result.schema.json`).
+///
+/// `B` is the type of the two bounds: the affine [`Bound`] for results of `solve` (schema
+/// 1.0, the default), or [`BoundExpr`] for results that may contain covariate-averaged
+/// bounds ([`AnyBoundResult`], schema 1.1).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BoundResult<B = Bound> {
     /// Optional pointer to the schema.
     #[serde(rename = "$schema", default, skip_serializing_if = "Option::is_none")]
     pub schema: Option<String>,
@@ -529,15 +1050,21 @@ pub struct BoundResult {
     /// The constraints as written.
     #[serde(default)]
     pub constraints: Vec<String>,
-    /// Lower bound (kind `max`).
-    pub lower: Bound,
-    /// Upper bound (kind `min`).
-    pub upper: Bound,
+    /// Lower bound (kind `max`, or an `average` of `max` bounds).
+    pub lower: B,
+    /// Upper bound (kind `min`, or an `average` of `min` bounds).
+    pub upper: B,
     /// The observable dictionary.
     pub observables: ObservableDict,
     /// Testable implications (standard probability constraints omitted).
     #[serde(default)]
     pub observable_constraints: Vec<ObservableConstraint>,
+    /// Declared parameters (schema 1.2).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub parameters: BTreeMap<String, ParameterRange>,
+    /// Complete feasibility domain over observables and parameters (schema 1.2).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub joint_domain: Option<Vec<JointConstraint>>,
     /// Guarantee label.
     pub sharpness: Sharpness,
     /// The model actually used.
@@ -583,20 +1110,42 @@ pub fn valid_model_hash(s: &str) -> bool {
     })
 }
 
-impl BoundResult {
-    /// Parse and validate a bound-result document.
-    pub fn from_json_str(text: &str) -> Result<BoundResult, ReadError> {
-        let r: BoundResult = serde_json::from_str(text).map_err(|e| ReadError {
-            problems: vec![e.to_string()],
-        })?;
-        let problems = r.validate();
-        if problems.is_empty() {
-            Ok(r)
-        } else {
-            Err(ReadError { problems })
+/// A bound result whose bounds may be covariate-averaged (schema 1.1, kind `average`).
+pub type AnyBoundResult = BoundResult<BoundExpr>;
+
+fn version_problems(version: &str, has_average: bool) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut parts = version.split('.');
+    let (ma, mi, pa) = (parts.next(), parts.next(), parts.next());
+    let num_ok = |p: Option<&str>| {
+        p.is_some_and(|x| {
+            !x.is_empty()
+                && x.bytes().all(|b| b.is_ascii_digit())
+                && (x == "0" || !x.starts_with('0'))
+        })
+    };
+    if parts.next().is_some() || !num_ok(ma) || !num_ok(mi) || !num_ok(pa) {
+        out.push(format!("schema_version {version:?} is not a version 1.m.p"));
+    } else if ma != Some("1") {
+        out.push(format!(
+            "schema_version {version} has an unsupported major version (this reader implements 1.{SCHEMA_MINOR})"
+        ));
+    } else {
+        let minor: u64 = mi.and_then(|m| m.parse().ok()).unwrap_or(u64::MAX);
+        if minor > u64::from(SCHEMA_MINOR) {
+            out.push(format!(
+                "schema_version {version} is newer than this reader (1.{SCHEMA_MINOR}); upgrade causaloptim2"
+            ));
+        } else if has_average && minor < 1 {
+            out.push(format!(
+                "schema_version {version}: bound kind \"average\" needs schema version 1.1 or later"
+            ));
         }
     }
+    out
+}
 
+impl<B: BoundNode + Serialize> BoundResult<B> {
     /// Serialize as pretty JSON (2-space indent, trailing newline).
     pub fn to_json_pretty(&self) -> String {
         let mut s = serde_json::to_string_pretty(self).expect("bound results serialize");
@@ -606,35 +1155,11 @@ impl BoundResult {
 
     /// The normative checks beyond the serde shape. Returns the problems (empty if valid).
     pub fn validate(&self) -> Vec<String> {
-        let mut out = Vec::new();
-        let mut parts = self.schema_version.split('.');
-        let (ma, mi, pa) = (parts.next(), parts.next(), parts.next());
-        let num_ok = |p: Option<&str>| {
-            p.is_some_and(|x| {
-                !x.is_empty()
-                    && x.bytes().all(|b| b.is_ascii_digit())
-                    && (x == "0" || !x.starts_with('0'))
-            })
-        };
-        if parts.next().is_some() || !num_ok(ma) || !num_ok(mi) || !num_ok(pa) {
-            out.push(format!(
-                "schema_version {:?} is not a version 1.m.p",
-                self.schema_version
-            ));
-        } else if ma != Some("1") {
-            out.push(format!(
-                "schema_version {} has an unsupported major version (this reader implements 1.{SUPPORTED_MINOR})",
-                self.schema_version
-            ));
-        } else if mi
-            .and_then(|m| m.parse::<u32>().ok())
-            .is_none_or(|m| m > SUPPORTED_MINOR)
-        {
-            out.push(format!(
-                "schema_version {} is newer than this reader (1.{SUPPORTED_MINOR}); upgrade causaloptim2",
-                self.schema_version
-            ));
-        } else if mi == Some("0")
+        let mut out = version_problems(
+            &self.schema_version,
+            self.lower.node_has_average() || self.upper.node_has_average(),
+        );
+        if self.schema_version.split('.').nth(1) == Some("0")
             && self
                 .observables
                 .0
@@ -646,24 +1171,78 @@ impl BoundResult {
                 self.schema_version
             ));
         }
-        if self.lower.kind != BoundKind::Max {
-            out.push("lower bound must have kind \"max\"".into());
+        out.extend(
+            self.lower
+                .node_problems("lower", BoundKind::Max, &self.observables),
+        );
+        out.extend(
+            self.upper
+                .node_problems("upper", BoundKind::Min, &self.observables),
+        );
+
+        // Parameter fields (schema 1.2, card X2), for either bound representation.
+        // `node_problems` above already covers the leaf-kind, non-empty-terms and
+        // zero-observable-coefficient checks for affine and averaged bounds alike.
+        let is_v12 = self
+            .schema_version
+            .split('.')
+            .nth(1)
+            .and_then(|m| m.parse::<u32>().ok())
+            .is_some_and(|m| m >= 2);
+        let has_params = self.lower.node_has_parameters() || self.upper.node_has_parameters();
+        let has_param_fields =
+            has_params || !self.parameters.is_empty() || self.joint_domain.is_some();
+        if !is_v12 && has_param_fields {
+            out.push("parameter fields require schema 1.2".into());
         }
-        if self.upper.kind != BoundKind::Min {
-            out.push("upper bound must have kind \"min\"".into());
+        // Mixing is unsupported: no producer emits it, `evaluate_any` takes no parameter
+        // values and would silently ignore `joint_domain`, and a zero-weight stratum would
+        // skip its (parameter-carrying) bound entirely. Reject instead of validating a
+        // document that cannot be evaluated. Nested parameter terms are also reported
+        // individually by `expr_problems` via `node_problems`.
+        let has_average = self.lower.node_has_average() || self.upper.node_has_average();
+        if has_average && has_param_fields {
+            out.push(
+                "parameter fields are not supported together with covariate-averaged bounds (average)"
+                    .into(),
+            );
         }
-        for (name, b) in [("lower", &self.lower), ("upper", &self.upper)] {
-            if b.terms.is_empty() {
-                out.push(format!("{name} bound has no terms"));
+        if (!self.parameters.is_empty() || has_params) && self.joint_domain.is_none() {
+            out.push("parameterized results require a joint domain".into());
+        }
+        for (name, range) in &self.parameters {
+            if !valid_name(name) {
+                out.push(format!("invalid parameter name {name:?}"));
             }
-            for (i, t) in b.terms.iter().enumerate() {
-                for (s, c) in &t.coefficients {
-                    if num_traits::Zero::is_zero(&c.0) {
-                        out.push(format!("{name} term {i}: zero coefficient for {s}"));
+            if range.lower.0 > range.upper.0 {
+                out.push(format!("invalid range for {name}"));
+            }
+        }
+        self.lower
+            .node_parameter_problems(&self.parameters, &mut out);
+        self.upper
+            .node_parameter_problems(&self.parameters, &mut out);
+        if let Some(domain) = &self.joint_domain {
+            for c in domain {
+                for (name, k) in &c.parameter_coefficients {
+                    if !self.parameters.contains_key(name) {
+                        out.push(format!("undefined parameter {name}"));
+                    }
+                    if num_traits::Zero::is_zero(&k.0) {
+                        out.push(format!("zero parameter coefficient {name}"));
+                    }
+                }
+                for (s, k) in &c.coefficients {
+                    if self.observables.get(s).is_none() {
+                        out.push(format!("undefined joint observable {s}"));
+                    }
+                    if num_traits::Zero::is_zero(&k.0) {
+                        out.push(format!("zero joint coefficient {s}"));
                     }
                 }
             }
         }
+
         for (s, o) in &self.observables.0 {
             if o.event.is_empty() {
                 out.push(format!("observable {s}: empty event"));
@@ -699,7 +1278,9 @@ impl BoundResult {
                 }
             }
         }
-        let used = self.lower.symbols().chain(self.upper.symbols()).chain(
+        let lower_syms = self.lower.node_symbols();
+        let upper_syms = self.upper.node_symbols();
+        let used = lower_syms.into_iter().chain(upper_syms).chain(
             self.observable_constraints
                 .iter()
                 .flat_map(|c| c.coefficients.keys().map(String::as_str)),
@@ -745,6 +1326,34 @@ impl BoundResult {
         }
         out
     }
+}
+
+impl BoundResult {
+    /// Parse and validate a bound-result document with affine bounds (kinds `max`/`min`).
+    /// A document with covariate-averaged bounds is rejected with a pointer to
+    /// [`AnyBoundResult::from_json_any`].
+    pub fn from_json_str(text: &str) -> Result<BoundResult, ReadError> {
+        let r: BoundResult = serde_json::from_str(text).map_err(|e| {
+            let averaged = serde_json::from_str::<Value>(text).ok().is_some_and(|v| {
+                ["lower", "upper"]
+                    .iter()
+                    .any(|k| v[*k]["kind"].as_str() == Some("average"))
+            });
+            ReadError {
+                problems: vec![if averaged {
+                    "this bound result has covariate-averaged bounds (kind \"average\", schema 1.1); read it with AnyBoundResult::from_json_any".to_string()
+                } else {
+                    e.to_string()
+                }],
+            }
+        })?;
+        let problems = r.validate();
+        if problems.is_empty() {
+            Ok(r)
+        } else {
+            Err(ReadError { problems })
+        }
+    }
 
     /// Normalize both bounds ([`Bound::normalize`]).
     pub fn normalize(&mut self) {
@@ -755,5 +1364,80 @@ impl BoundResult {
     /// Term-set equality of both bounds after normalization (`same_bounds`, `spec/api.md` §3).
     pub fn same_bounds(&self, other: &BoundResult) -> bool {
         self.lower.same_as(&other.lower) && self.upper.same_as(&other.upper)
+    }
+
+    /// The same result with the bounds as [`BoundExpr::Affine`] (no other change).
+    pub fn to_any(&self) -> AnyBoundResult {
+        self.clone().into_any()
+    }
+
+    /// [`Self::to_any`] by value.
+    pub fn into_any(self) -> AnyBoundResult {
+        self.map_bounds(BoundExpr::Affine)
+    }
+}
+
+impl<B> BoundResult<B> {
+    /// The same result with both bounds mapped by `f`.
+    pub fn map_bounds<C>(self, f: impl Fn(B) -> C) -> BoundResult<C> {
+        BoundResult {
+            schema: self.schema,
+            schema_version: self.schema_version,
+            query: self.query,
+            query_expanded: self.query_expanded,
+            constraints: self.constraints,
+            lower: f(self.lower),
+            upper: f(self.upper),
+            observables: self.observables,
+            observable_constraints: self.observable_constraints,
+            // Preserve the schema 1.2 parameter fields through bound mapping
+            // (`to_any`/`into_affine`); dropping them would silently de-parameterize.
+            parameters: self.parameters,
+            joint_domain: self.joint_domain,
+            sharpness: self.sharpness,
+            model_used: self.model_used,
+            certificates: self.certificates,
+            provenance: self.provenance,
+            extensions: self.extensions,
+        }
+    }
+}
+
+impl AnyBoundResult {
+    /// Parse and validate a bound-result document of any kind (schema 1.0–1.2).
+    /// Documents mixing `average` bounds with parameter fields are rejected by
+    /// [`BoundResult::validate`] (no runtime support for nested parameters).
+    pub fn from_json_any(text: &str) -> Result<AnyBoundResult, ReadError> {
+        let r: AnyBoundResult = serde_json::from_str(text).map_err(|e| ReadError {
+            problems: vec![e.to_string()],
+        })?;
+        let problems = r.validate();
+        if problems.is_empty() {
+            Ok(r)
+        } else {
+            Err(ReadError { problems })
+        }
+    }
+
+    /// True if either bound contains an `average` node.
+    pub fn has_average(&self) -> bool {
+        self.lower.has_average() || self.upper.has_average()
+    }
+
+    /// The affine result, if neither bound is averaged (otherwise `self` unchanged, boxed).
+    pub fn into_affine(self) -> Result<BoundResult, Box<AnyBoundResult>> {
+        if self.has_average() {
+            return Err(Box::new(self));
+        }
+        Ok(self.map_bounds(|b| match b {
+            BoundExpr::Affine(b) => b,
+            BoundExpr::Average(_) => unreachable!("checked above"),
+        }))
+    }
+
+    /// Normalize every affine bound.
+    pub fn normalize_all(&mut self) {
+        self.lower.normalize();
+        self.upper.normalize();
     }
 }

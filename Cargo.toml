@@ -17,3 +17,8 @@ license = "MIT"
 
 [workspace.dependencies]
 clap = { version = "4", features = ["derive"] }
+
+# Exact rational arithmetic dominates the test suites (co-cov audits, co-cert); optimise the
+# big-integer dependency even in dev/test builds. Workspace crates keep the default profile.
+[profile.dev.package.num-bigint]
+opt-level = 3
