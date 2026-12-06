@@ -1,0 +1,74 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 1668, original problem file target/e6/run1/problems/gen-1668.cobound (run1). 1.x bug: Original generated problem gen-1668 (seed 1668, run1); triage class 1x_bug, root cause monotone_nonbinary.",
+    "generator": {
+      "command": "causaloptim2 gen --seed 1668 --min-vars 2 --max-vars 6 --max-levels 4 --max-q 4096 --max-p 96 --max-all 16384",
+      "name": "co-gen",
+      "options": {
+        "compat_1x": true,
+        "max_all": "16384",
+        "max_levels": 4,
+        "max_p": "96",
+        "max_q": "4096",
+        "max_vars": 6,
+        "monotonicity": true,
+        "sides": "explicit"
+      },
+      "seed": 1668,
+      "template": "ate",
+      "version": 1
+    },
+    "title": "diff-143: monotone_nonbinary (original gen-1668)"
+  },
+  "variables": [
+    {
+      "name": "A",
+      "levels": 2
+    },
+    {
+      "name": "M1",
+      "levels": 2
+    },
+    {
+      "name": "K",
+      "levels": 3
+    },
+    {
+      "name": "Z1",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "M1",
+      "to": "K"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "K",
+        "M1"
+      ],
+      "name": "U1"
+    }
+  ],
+  "sides": {
+    "left": [
+      "A"
+    ],
+    "right": [
+      "K",
+      "M1",
+      "Z1"
+    ]
+  },
+  "monotone_edges": [
+    {
+      "from": "M1",
+      "to": "K"
+    }
+  ],
+  "query": "p{K(M1 = 1) = 2} - p{K(M1 = 0) = 2}"
+}

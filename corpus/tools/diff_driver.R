@@ -168,8 +168,8 @@ run_one <- function(file) {
     # the case like an expected error at stage optimize_effect_2 (the model, constraints and sample points are still
     # extracted): process_case() sees the 1.x message through a failing create_linearcausalproblem wrapper.
     cs$expect <- "error"; cs$error_stage <- "optimize_effect_2"
-    cs$error_note <- paste("1.x accepts the query, but optimize_effect_2 returns empty bounds (MAX {} / MIN {}):",
-                           "the dual polyhedron is a cone (the objective is identically zero) and scdd lists no vertex.")
+    cs$error_note <- paste("1.x accepts the query, but optimize_effect_2 returns empty bounds (MAX {} / MIN {}).",
+                           "The cause requires separate triage; an identically zero objective is one possibility.")
     msg <- res$message
     assign("create_linearcausalproblem", function(...) stop(msg, call. = FALSE), envir = globalenv())
     on.exit(if (RELAX) assign("create_linearcausalproblem", relaxed_clp, envir = globalenv())

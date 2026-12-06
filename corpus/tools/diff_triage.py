@@ -46,6 +46,15 @@ def load(p):
         return json.load(fh)
 
 
+def _stale(out_path, *inputs):
+    """True when a cached output is older than any input it was derived from."""
+    try:
+        m = os.path.getmtime(out_path)
+    except OSError:
+        return True
+    return any(os.path.exists(i) and os.path.getmtime(i) > m for i in inputs)
+
+
 def mono_variant(doc):
     """Each monotone edge T -> H (binary T, single parent) as the restriction H(T = 1) >= H(T = 0)."""
     doc = json.loads(json.dumps(doc))
@@ -69,6 +78,13 @@ def reference_run(run, sid, tag, args, src):
     os.makedirs(d, exist_ok=True)
     aid = "%s-%s" % (sid, tag)
     side = os.path.join(d, aid + ".1x.json")
+    if os.path.exists(side) and _stale(side, src):
+        # The source problem/variant changed since the cached reference run.
+        os.remove(side)
+        for suffix in (".expected.json", ".compare.json"):
+            stale = os.path.join(d, aid + suffix)
+            if os.path.exists(stale):
+                os.remove(stale)
     if not os.path.exists(side):
         try:
             subprocess.run(["Rscript", DRIVER, "--out-dir=" + d, "--id=" + aid, "--seed-id=" + sid, "--timeout=120"]
@@ -81,10 +97,13 @@ def reference_run(run, sid, tag, args, src):
     res = {"tag": tag, "args": args, "status": s["status"], "message": s.get("message")}
     if s["status"] == "ok":
         cj = os.path.join(d, aid + ".compare.json")
+        exp = os.path.join(d, aid + ".expected.json")
+        prob = os.path.join(run, "problems", sid + ".cobound")
+        if os.path.exists(cj) and _stale(cj, exp, prob):
+            os.remove(cj)
         if not os.path.exists(cj):
             try:
-                r = subprocess.run([CMP, os.path.join(run, "problems", sid + ".cobound"),
-                                    os.path.join(d, aid + ".expected.json"), "--no-lp"],
+                r = subprocess.run([CMP, prob, exp, "--no-lp"],
                                    capture_output=True, text=True, timeout=180)
                 json.loads(r.stdout)
             except (subprocess.TimeoutExpired, ValueError):
@@ -96,8 +115,14 @@ def reference_run(run, sid, tag, args, src):
         res.update({x: k.get(x) for x in ("lower_equal", "upper_equal", "n_points", "terms_equal",
                                           "constraints_equal", "d_oc1", "d_oc2")})
         res["model"] = c.get("model")
-        res["agrees"] = (k.get("n_points", 0) > 0 and k["lower_equal"] == k["n_points"]
-                         and k["upper_equal"] == k["n_points"])
+        # Numeric agreement alone is not evidence that two models are equivalent.
+        # Non-binary monotonicity can change the response-type set and P while leaving
+        # particular sampled bound values unchanged. Require the complete model too.
+        m = res.get("model") or {}
+        res["agrees"] = (k.get("n_points", 0) >= 20 and k["lower_equal"] == k["n_points"]
+                         and k["upper_equal"] == k["n_points"] and k.get("parity") is True
+                         and m.get("types_equal") is True and m.get("p_equal") is True
+                         and m.get("alpha_equal") is True)
     return res
 
 
@@ -155,12 +180,17 @@ def triage_one(run, row):
             with open(vp, "w") as fh:
                 json.dump(variant, fh, indent=1)
             mono_ref = reference_run(run, sid, "mono-relaxed", ["--relax-checks"], vp)
+            if mono_ref.get("status") == "empty_bounds" and cmpd.get("objective_is_zero") is True:
+                mono_ref["agrees"] = True
+                mono_ref["note"] = "rewritten monotonicity has empty 1.x bounds and an exactly zero 2.0 objective"
             if mono_ref.get("agrees"):
-                cause, ref = "monotone_nonbinary", mono_ref
+                rec["secondary_root_cause"] = "monotone_nonbinary"
+                # Preserve the initial rejection/path cause as primary, while disclosing
+                # the additional monotonicity bug and using the repaired reference.
+                cause, ref = cause or "monotone_nonbinary", mono_ref
     if ref and ref.get("status") == "empty_bounds" and cmpd.get("objective_is_zero") is True:
-        cause = "zero_objective"
-        ref = {"tag": "zero", "agrees": True,
-               "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"}
+        ref["agrees"] = True
+        ref["note"] = "exactly zero 2.0 objective; this reference has empty 1.x bounds"
     rec["root_cause"] = cause
     rec["reference"] = ref
     rec["verified"] = bool(ref and ref.get("agrees"))

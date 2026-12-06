@@ -29,7 +29,7 @@ use co_bounds::sample::{p_of, sample_distribution_rational, sample_from_weights,
 use co_bounds::{solve, CddBackend, SolveOptions, Solved};
 use co_gen::{GenOptions, Problem, SidesMode, SplitMix64};
 use proptest::prelude::*;
-use proptest::test_runner::{Config, TestCaseError, TestRunner};
+use proptest::test_runner::{Config, RngSeed, TestCaseError, TestRunner};
 
 fn cases() -> u32 {
     std::env::var("CO_PROP_CASES")
@@ -190,10 +190,17 @@ fn check_problem(p: &Problem, seed: u64, counts: &Counts) -> Result<(), TestCase
 fn run(name: &str, opts: GenOptions) {
     let n = cases();
     let counts = Counts::default();
+    // A fixed proptest seed (distinct per test) so a run is reproducible: the default
+    // `RngSeed::Random` drew a fresh stream on every invocation, which the report had
+    // to flag as unseeded. Failures still print the generated problem.
+    let fixed_seed = name.bytes().fold(0x9e37_79b9u64, |acc, b| {
+        acc.wrapping_mul(0x100_0000_01b3).wrapping_add(b as u64)
+    });
     let mut runner = TestRunner::new(Config {
         cases: n,
         failure_persistence: None,
         max_shrink_iters: 200,
+        rng_seed: RngSeed::Fixed(fixed_seed),
         ..Config::default()
     });
     let strategy = (co_gen::strategy::problems(opts.clone()), any::<u64>());
@@ -221,10 +228,13 @@ fn run(name: &str, opts: GenOptions) {
         panic!("{name}: {e}");
     }
     // proptest counts a case only when it passes; rejected problems pass trivially, so ask
-    // for enough solved problems by topping up with seeded ones
+    // for enough solved problems by topping up with seeded ones. Bounded so that a
+    // configuration where nothing solves fails the assertion below instead of looping
+    // forever.
     let mut seed = 0u64;
     let mut solved = s;
-    while solved < n as usize {
+    let max_top_up = (n as u64).saturating_mul(20).saturating_add(1000);
+    while solved < n as usize && seed < max_top_up {
         let p = co_gen::from_seed(0x5eed_0000 + seed, &opts);
         let before = counts.solved.load(Ordering::Relaxed);
         if let Err(e) = check_problem(&p, seed, &counts) {

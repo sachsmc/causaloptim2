@@ -40,7 +40,7 @@ The zero-objective classifications use the compiled objective's exact coefficien
 
 On the current generator, `cargo test --release -p co-bounds --test properties -- --nocapture --test-threads=1` passed with **2,000 solved problems for each side mode** (4,000 total), testing validity and exact primal-LP tightness at a dense and a sparse rational point for each problem (8,000 points). The run deliberately limits this suite to at most four variables, 16 observable cells and 64 response types for tractability; automatic-side expansion over the cap is rejected and replaced by another generated problem. It is not a coverage claim for all models up to the generator's default limit. Monotonicity occurred in 507 automatic and 459 explicit problems in the initial generated batches. The random proptest stream is not seeded by this invocation; proptest and seed-based top-ups report failures with their generated model.
 
-`cargo test -p co-bounds --test corpus -- --nocapture` passed 45/45 runnable cases after adding the seven E6 cases. A subsequent `cargo test --workspace --no-fail-fast` failed in the co-model report snapshot and co-query's hard-coded count; both were fixed and their individual test targets passed. The complete workspace suite has not yet been rerun after those fixes (two existing co-poly slow tests are ignored by default).
+`cargo test -p co-bounds --test corpus -- --nocapture` passed 45/45 runnable cases after adding the seven E6 cases. `cargo test --workspace --no-fail-fast` passed after fixing the co-model report snapshot and co-query's hard-coded count; two existing co-poly slow tests are ignored by default.
 
 ## Remaining work
 

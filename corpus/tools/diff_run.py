@@ -43,27 +43,50 @@ def stem(f):
     return os.path.basename(f)[: -len(".cobound")]
 
 
+def _stale(out_path, *inputs):
+    """True when a cached output is older than any input it was derived from."""
+    try:
+        m = os.path.getmtime(out_path)
+    except OSError:
+        return True
+    return any(os.path.exists(i) and os.path.getmtime(i) > m for i in inputs)
+
+
 def run_r(f, out1x, timeout):
     sid = stem(f)
     side = os.path.join(out1x, sid + ".1x.json")
-    if os.path.exists(side):
+    if os.path.exists(side) and not _stale(side, f):
         return sid, "cached"
+    if os.path.exists(side):
+        os.remove(side)  # the problem changed since the cached run; do not reuse it
+    exp = os.path.join(out1x, sid + ".expected.json")
+    if os.path.exists(exp) and _stale(exp, f):
+        os.remove(exp)
     t0 = time.time()
+    timed_out = False
+    result = None
     try:
-        subprocess.run(
+        result = subprocess.run(
             ["Rscript", DRIVER, "--out-dir=" + out1x, "--timeout=%d" % timeout, "--cli=" + CLI, f],
             stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+            text=True,
             timeout=timeout + 60,
             check=False,
         )
     except subprocess.TimeoutExpired:
-        pass
+        timed_out = True
     if not os.path.exists(side):
-        # killed from outside (rcdd's C code does not see R's time limit)
+        # A missing sidecar is a timeout only when the outer watchdog actually fired;
+        # an R startup or driver crash must not be counted as a timed-out 1.x solve.
+        if timed_out:
+            status, message = "timeout", "R process killed after %.0f s" % (time.time() - t0)
+        else:
+            assert result is not None
+            status, message = "driver_error", "driver exited %s without sidecar: %s" % (
+                result.returncode, result.stderr[-1000:])
         with open(side, "w") as fh:
-            json.dump({"id": sid, "file": f, "status": "timeout",
-                       "message": "R process killed after %.0f s" % (time.time() - t0)}, fh, indent=2)
+            json.dump({"id": sid, "file": f, "status": status, "message": message}, fh, indent=2)
     return sid, json.load(open(side))["status"]
 
 
@@ -71,7 +94,11 @@ def run_cmp(f, out1x, outc):
     sid = stem(f)
     dst = os.path.join(outc, sid + ".json")
     exp = os.path.join(out1x, sid + ".expected.json")
-    if os.path.exists(dst) or not os.path.exists(exp):
+    if os.path.exists(dst) and not _stale(dst, f, exp):
+        return sid
+    if os.path.exists(dst):
+        os.remove(dst)  # problem or reference data changed since the cached comparison
+    if not os.path.exists(exp):
         return sid
     d = None
     # the exact primal LPs (co-bounds' and 1.x's unmerged problem, at 20 points) dominate the time on the larger
@@ -107,7 +134,8 @@ def classify(side, cmpd):
             return "only_1x_solves"
         c = cmpd["compare"]
         n = c["n_points"]
-        if n != 20:
+        # n_points includes extras; require at least the 20 prescribed samples.
+        if n < 20:
             return "compare_crash"
         if c["lower_equal"] != n or c["upper_equal"] != n:
             return "value_diff"

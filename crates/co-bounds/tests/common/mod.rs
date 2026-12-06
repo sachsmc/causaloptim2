@@ -394,8 +394,11 @@ pub fn compare(s: &Solved, exp: &Value, out: &mut Outcome) {
         out.problems.push("listed equations differ".into());
     }
     // Cross-check of the constraint-row path (Farkas: images of the dual's extreme rays and
-    // lines, redundancy removed) against V→H of the columns of P.
-    {
+    // lines, redundancy removed) against V→H of the columns of P. Only meaningful when the
+    // solve used that path (constraint rows present); without rows the observable constraints
+    // are already the direct V→H result compared above, and re-canonicalising the dual's
+    // generators (hundreds of rays in tens of dimensions) dominates the comparison time.
+    if !s.compiled.problem().constraint_rows.is_empty() {
         let (farkas, fd) = observable_constraints_from_dual(
             d,
             &givens,

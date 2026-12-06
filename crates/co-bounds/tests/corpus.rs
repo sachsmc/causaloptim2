@@ -197,8 +197,14 @@ fn corpus_parity() {
             continue;
         };
         n_applicable += 1;
+        let primal_only =
+            c.expected["differential"]["reference"].as_str() == Some("stock_error_primal");
         let opts = SolveOptions {
             hidden: c.hidden.clone(),
+            // The two large stock-error problems have no usable 1.x bound reference;
+            // verify the computed bounds against the exact primal LP instead. This
+            // intentionally does not claim observable-constraint parity.
+            observable_constraints: !primal_only,
             ..SolveOptions::default()
         };
         let mut times = Vec::new();
@@ -295,6 +301,55 @@ fn corpus_parity() {
                                 .push(format!("observable constraints differ from {ex}"));
                         }
                         out.terms.push_str(&format!(" (= `{ex}`)"));
+                    }
+                    Err(e) => out.problems.push(format!("solve failed: {e}")),
+                }
+            }
+            ("expected_error", None) if primal_only => {
+                kind = "stock 1.x error: 2.0 bounds checked against exact primal LP";
+                match &res {
+                    Ok(s) => {
+                        let pts = c.expected["sample_points"].as_array().unwrap();
+                        if pts.len() != 20 {
+                            out.problems
+                                .push(format!("expected 20 points, got {}", pts.len()));
+                        }
+                        let mut n_equal = 0;
+                        for pt in pts {
+                            let m = point_map(&c.expected, pt);
+                            let p = common::p_in_row_order(s, &m);
+                            let get = |x: &str| m.get(x).cloned();
+                            let bounds = (s.result.lower.eval(&get), s.result.upper.eval(&get));
+                            if let (Some((lo, up)), (Ok(l), Ok(u))) =
+                                (common::lp_bounds(s, &p), bounds)
+                            {
+                                if l.value == lo && u.value == up {
+                                    n_equal += 1;
+                                }
+                            }
+                        }
+                        if n_equal != pts.len() {
+                            out.problems.push(format!(
+                                "primal bounds differ at {} points",
+                                pts.len() - n_equal
+                            ));
+                        }
+                        if let Some(q) = c.expected["differential"]["expected_expansion"].as_str() {
+                            if s.result.query_expanded.as_deref() != Some(q) {
+                                out.problems.push("path completion differs".into());
+                            }
+                            if s.compiled.full.objective.as_ref().is_none_or(|o| {
+                                o.alpha.iter().all(|a| a.0 == co_bounds::num::zero())
+                            }) {
+                                out.problems.push("path-completed objective is zero".into());
+                            }
+                        }
+                        out.terms = format!(
+                            "{} / {}",
+                            s.result.lower.terms.len(),
+                            s.result.upper.terms.len()
+                        );
+                        out.points = format!("{n_equal}/{} exact primal comparisons", pts.len());
                     }
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
                 }

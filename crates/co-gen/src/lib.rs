@@ -38,8 +38,11 @@ use serde_json::{json, Map, Value};
 pub const CRATE_NAME: &str = "co-gen";
 
 /// Version of the generator algorithm. A `(seed, options)` pair names the same problem for as
-/// long as this does not change.
-pub const GENERATOR_VERSION: u32 = 2;
+/// long as this does not change. Version 3 repairs problems whose sampled levels/sides made
+/// the caps infeasible (no edge fits, or the edgeless baseline already exceeded `max_q` /
+/// `max_all`) and makes template fallbacks stay inside the requested templates; version 2
+/// problems that already satisfied the caps are unchanged.
+pub const GENERATOR_VERSION: u32 = 3;
 
 // ------------------------------------------------------------------------------- sources
 
@@ -464,12 +467,12 @@ pub fn generate(src: &mut dyn Source, o: &GenOptions) -> Problem {
     let max_vars = o.max_vars.clamp(2, NAMES.len()).min(feasible_vars);
     let min_vars = o.min_vars.clamp(2, max_vars);
     let max_levels = o.max_levels.max(2);
-    let n = min_vars + src.below((max_vars - min_vars + 1) as u32) as usize;
+    let mut n = min_vars + src.below((max_vars - min_vars + 1) as u32) as usize;
 
     // names: a random selection, in a random order
     let mut pool: Vec<&str> = NAMES.to_vec();
     shuffle(src, &mut pool);
-    let names: Vec<String> = pool[..n].iter().map(|s| s.to_string()).collect();
+    let mut names: Vec<String> = pool[..n].iter().map(|s| s.to_string()).collect();
 
     // levels: mostly binary
     let mut levels: Vec<u32> = (0..n)
@@ -493,8 +496,64 @@ pub fn generate(src: &mut dyn Source, o: &GenOptions) -> Problem {
     }
 
     // sides: the left side is a prefix of the topological order
-    let k_left = src.below(n as u32) as usize;
-    let left: Vec<bool> = (0..n).map(|v| v < k_left).collect();
+    let mut k_left = src.below(n as u32) as usize;
+    let mut left: Vec<bool> = (0..n).map(|v| v < k_left).collect();
+
+    // Repair the sampled levels/sides when they make the caps infeasible. The edgeless
+    // baseline can already exceed max_q / max_all (e.g. max_q = 64 with a right-side level
+    // product of 72), and a sampled level pattern can make every single edge exceed a cap
+    // (e.g. two 4-level variables with max_q = 64: the only edge needs 256 response types),
+    // in which case the old code silently emitted an edgeless or over-cap problem. Downgrade
+    // levels, move the side border right, then drop variables, deterministically and without
+    // consuming more of `src`, until the baseline fits and some edge fits. This is a no-op
+    // for problems that already satisfied the caps. It cannot find a problem when the caps
+    // are infeasible even for two binary variables (e.g. max_q < 4); those keep the previous
+    // best-effort behaviour.
+    {
+        let edge_fits =
+            |levels: &[u32], parents: &[Vec<usize>], left: &[bool], i: usize, j: usize| {
+                let mut trial = parents.to_vec();
+                trial[j].push(i);
+                n_q_of(levels, &trial, left) <= o.max_q
+                    && (!o.compat_1x || n_functions(levels, &trial, |_| true) <= o.max_all)
+            };
+        loop {
+            let empty: Vec<Vec<usize>> = vec![Vec::new(); n];
+            let baseline_ok = n_q_of(&levels, &empty, &left) <= o.max_q
+                && levels.iter().map(|&l| l as u128).product::<u128>() <= o.max_p.max(4)
+                && (!o.compat_1x || n_functions(&levels, &empty, |_| true) <= o.max_all);
+            let any_edge = (1..n).any(|j| (0..j).any(|i| edge_fits(&levels, &empty, &left, i, j)));
+            if baseline_ok && any_edge {
+                break;
+            }
+            if let Some(i) = levels
+                .iter()
+                .enumerate()
+                .filter(|(_, &l)| l > 2)
+                .max_by_key(|(_, &l)| l)
+                .map(|(i, _)| i)
+            {
+                levels[i] -= 1;
+                continue;
+            }
+            if k_left + 1 < n {
+                k_left += 1;
+                left = (0..n).map(|v| v < k_left).collect();
+                continue;
+            }
+            if n > 2 {
+                n -= 1;
+                names.pop();
+                levels.pop();
+                if k_left >= n {
+                    k_left = n - 1;
+                }
+                left = (0..n).map(|v| v < k_left).collect();
+                continue;
+            }
+            break;
+        }
+    }
 
     // edges within a random |q| budget (log-uniform in 4 .. max_q)
     let budget = (1u128 << (2 + src.below(11))).min(o.max_q.max(1));
@@ -524,6 +583,173 @@ pub fn generate(src: &mut dyn Source, o: &GenOptions) -> Problem {
     }
     for ps in &mut parents {
         ps.sort_unstable();
+    }
+
+    // With a restricted template set, the sampled graph may admit none of the requested
+    // templates (e.g. `cde` alone on a graph whose outcomes have fewer than two ancestors,
+    // `nested` alone without a chain of length two, or `joint` alone with a single
+    // outcome), in which case `query` could only fall back outside the set. Add edges
+    // greedily until some requested template is constructible on the graph, downgrading
+    // levels / moving the side border / dropping variables as above when no improving
+    // edge fits the caps. This runs before monotonicity so restrictions name every
+    // parent. Sets containing `factual` are always constructible and need no repair.
+    if !o.templates.is_empty() && !o.templates.contains(&Template::Factual) {
+        fn ancestors_of(parents: &[Vec<usize>], v: usize) -> Vec<usize> {
+            let mut seen = vec![false; parents.len()];
+            let mut stack = parents[v].clone();
+            while let Some(u) = stack.pop() {
+                if !seen[u] {
+                    seen[u] = true;
+                    stack.extend(parents[u].iter().copied());
+                }
+            }
+            (0..parents.len()).filter(|&u| seen[u]).collect()
+        }
+        // (number of outcomes, max #ancestors of an outcome, whether a nested chain
+        // exists); a requested template is constructible iff one of these thresholds
+        // is met, so maximising the tuple drives the graph towards feasibility.
+        fn score(left: &[bool], parents: &[Vec<usize>]) -> (usize, usize, u8) {
+            let outcomes: Vec<usize> = (0..parents.len())
+                .filter(|&v| !left[v] && !parents[v].is_empty())
+                .collect();
+            let max_anc = outcomes
+                .iter()
+                .map(|&v| ancestors_of(parents, v).len())
+                .max()
+                .unwrap_or(0);
+            let chain = outcomes.iter().any(|&y| {
+                ancestors_of(parents, y)
+                    .iter()
+                    .any(|&m| !ancestors_of(parents, m).is_empty())
+            });
+            (outcomes.len(), max_anc, chain as u8)
+        }
+        fn constructible(left: &[bool], parents: &[Vec<usize>], templates: &[Template]) -> bool {
+            let (n_out, max_anc, chain) = score(left, parents);
+            templates.iter().any(|&t| match t {
+                Template::Ate | Template::Single | Template::Pns | Template::Sum => n_out >= 1,
+                Template::Cde => max_anc >= 2,
+                Template::Joint => n_out >= 2,
+                Template::Nested => chain == 1,
+                Template::Factual => true,
+            })
+        }
+        let mut vars_added = false;
+        let mut k_decreased = false;
+        while !constructible(&left, &parents, &o.templates) {
+            // Some templates need at least three variables whatever the edges (`cde` and
+            // `nested` need a chain, `joint` needs two outcomes, impossible with two
+            // variables), so add a binary variable first when the sampled count cannot
+            // support them and the requested maximum allows it. At most one such
+            // addition per repair, so it cannot cycle with dropping.
+            let needs_three_vars = n < 3
+                && o.templates
+                    .iter()
+                    .any(|t| matches!(t, Template::Cde | Template::Nested | Template::Joint));
+            if vars_added || !needs_three_vars || n >= max_vars {
+                // fall through to the edge search below
+            } else {
+                let mut added = false;
+                while n < NAMES.len() && n < max_vars && n < 3 {
+                    let mut trial_levels = levels.clone();
+                    trial_levels.push(2);
+                    let mut trial_left = left.clone();
+                    trial_left.push(false);
+                    let trial_empty: Vec<Vec<usize>> = vec![Vec::new(); n + 1];
+                    let np: u128 = trial_levels.iter().map(|&l| l as u128).product();
+                    if n_q_of(&trial_levels, &trial_empty, &trial_left) > o.max_q
+                        || np > o.max_p.max(4)
+                        || (o.compat_1x
+                            && n_functions(&trial_levels, &trial_empty, |_| true) > o.max_all)
+                    {
+                        break;
+                    }
+                    names.push(pool[n].to_string());
+                    levels.push(2);
+                    parents.push(Vec::new());
+                    left.push(false);
+                    n += 1;
+                    added = true;
+                }
+                vars_added = true;
+                if added && constructible(&left, &parents, &o.templates) {
+                    break;
+                }
+            }
+            let cur = score(&left, &parents);
+            // Among cap-fitting edges that improve the score, take the best score, then
+            // the smallest resulting caps usage, then the smallest (i, j).
+            type ScoredEdge = ((usize, usize, u8), u128, u128, usize, usize);
+            let mut best: Option<ScoredEdge> = None;
+            for j in 1..n {
+                for i in 0..j {
+                    if parents[j].contains(&i) {
+                        continue;
+                    }
+                    let mut trial = parents.clone();
+                    trial[j].push(i);
+                    let sc = score(&left, &trial);
+                    if sc <= cur {
+                        continue;
+                    }
+                    let nq = n_q_of(&levels, &trial, &left);
+                    let all = n_functions(&levels, &trial, |_| true);
+                    if nq > o.max_q || (o.compat_1x && all > o.max_all) {
+                        continue;
+                    }
+                    // `Reverse` on the score makes the largest score the smallest key.
+                    let key = (std::cmp::Reverse(sc), nq, all, i, j);
+                    if best.is_none_or(|b| key < (std::cmp::Reverse(b.0), b.1, b.2, b.3, b.4)) {
+                        best = Some((sc, nq, all, i, j));
+                    }
+                }
+            }
+            if let Some((_, _, _, i, j)) = best {
+                parents[j].push(i);
+                parents[j].sort_unstable();
+                continue;
+            }
+            if let Some(i) = levels
+                .iter()
+                .enumerate()
+                .filter(|(_, &l)| l > 2)
+                .max_by_key(|(_, &l)| l)
+                .map(|(i, _)| i)
+            {
+                levels[i] -= 1;
+                continue;
+            }
+            // `joint` needs two right-side outcomes: move one variable from the left
+            // side to the right side if there is only one right-side variable. Done
+            // once per repair so it cannot cycle with moving the border right below.
+            if !k_decreased
+                && o.templates.contains(&Template::Joint)
+                && (n - k_left) < 2
+                && k_left > 0
+            {
+                k_left -= 1;
+                k_decreased = true;
+                left = (0..n).map(|v| v < k_left).collect();
+                continue;
+            }
+            if k_left + 1 < n {
+                k_left += 1;
+                left = (0..n).map(|v| v < k_left).collect();
+                continue;
+            }
+            if n > 2 {
+                n -= 1;
+                names.pop();
+                levels.pop();
+                parents.pop();
+                if k_left >= n {
+                    k_left = n - 1;
+                }
+                left = (0..n).map(|v| v < k_left).collect();
+                continue;
+            }
+            break;
+        }
     }
 
     // latent sets inside each side
@@ -585,6 +811,7 @@ pub fn seed_metadata(seed: u64, p: &Problem, o: &GenOptions) -> Value {
         "seed": seed,
         "template": p.template.name(),
         "options": {
+            "min_vars": o.min_vars,
             "max_vars": o.max_vars,
             "max_levels": o.max_levels,
             "max_q": o.max_q.to_string(),
@@ -593,6 +820,7 @@ pub fn seed_metadata(seed: u64, p: &Problem, o: &GenOptions) -> Value {
             "sides": if o.sides == SidesMode::Explicit { "explicit" } else { "automatic" },
             "monotonicity": o.monotonicity,
             "compat_1x": o.compat_1x,
+            "templates": o.templates.iter().map(|t| t.name()).collect::<Vec<_>>(),
         },
         "command": gen_command(seed, o),
     })
@@ -708,6 +936,9 @@ fn query(src: &mut dyn Source, o: &GenOptions, p: &Problem) -> (String, Template
         o.templates.clone()
     };
     if outcomes.is_empty() {
+        // Only a factual query is constructible on this graph. `generate` adds an edge
+        // beforehand when the requested templates exclude `factual` and the caps allow
+        // one, so this is a last resort for infeasible caps (or the full template set).
         let y = pick(src, &right);
         return (factual(src, p, y, &right), Template::Factual);
     }
@@ -722,25 +953,93 @@ fn query(src: &mut dyn Source, o: &GenOptions, p: &Problem) -> (String, Template
         r -= c.weight();
     }
     let y = pick(src, &outcomes);
-    match t {
-        Template::Ate => (ate(src, p, y), t),
-        Template::Single => (single(src, p, y), t),
-        Template::Cde => match cde(src, p, y) {
-            Some(q) => (q, t),
-            None => (ate(src, p, y), Template::Ate),
-        },
-        Template::Pns => (pns(src, p, y), t),
-        Template::Joint => match joint(src, p, y, &outcomes) {
-            Some(q) => (q, t),
-            None => (pns(src, p, y), Template::Pns),
-        },
-        Template::Nested => match nested(src, p, y) {
-            Some(q) => (q, t),
-            None => (ate(src, p, y), Template::Ate),
-        },
-        Template::Sum => (sum(src, p, y), t),
-        Template::Factual => (factual(src, p, y, &right), t),
+    // Try the drawn template first. On failure the fallbacks are tried in an order that
+    // preserves the historical behaviour for the full set (cde -> ate, joint -> pns,
+    // nested -> ate) but restricted to the requested templates: the old code fell back
+    // to `ate` / `pns` / `factual` even when they were not in `o.templates`, so e.g.
+    // `--templates cde` produced mostly `ate` problems. As a second attempt a fallback
+    // template is also tried at the other outcomes (a cde / nested query may exist for a
+    // different outcome than the drawn one).
+    fn try_template(
+        src: &mut dyn Source,
+        p: &Problem,
+        y: usize,
+        t: Template,
+        outcomes: &[usize],
+        right: &[usize],
+    ) -> Option<String> {
+        match t {
+            Template::Ate => Some(ate(src, p, y)),
+            Template::Single => Some(single(src, p, y)),
+            Template::Cde => cde(src, p, y),
+            Template::Pns => Some(pns(src, p, y)),
+            Template::Joint => joint(src, p, y, outcomes),
+            Template::Nested => nested(src, p, y),
+            Template::Sum => Some(sum(src, p, y)),
+            Template::Factual => Some(factual(src, p, y, right)),
+        }
     }
+    if let Some(q) = try_template(src, p, y, t, &outcomes, &right) {
+        return (q, t);
+    }
+    // The historical fallbacks are cde -> ate, joint -> pns, nested -> ate; put the
+    // primary template's own fallback first so the full template set is unchanged.
+    let first_fallback = if t == Template::Joint {
+        Template::Pns
+    } else {
+        Template::Ate
+    };
+    let mut fallbacks: Vec<Template> = vec![first_fallback];
+    for &f in &[
+        Template::Ate,
+        Template::Pns,
+        Template::Single,
+        Template::Sum,
+        Template::Factual,
+        Template::Joint,
+        Template::Nested,
+        Template::Cde,
+    ] {
+        if f != first_fallback {
+            fallbacks.push(f);
+        }
+    }
+    let mut tried: Vec<Template> = vec![t];
+    for &f in &fallbacks {
+        if !templates.contains(&f) {
+            continue;
+        }
+        // The primary template was already tried at the drawn outcome; it is retried
+        // only at the other outcomes below.
+        let already = tried.contains(&f);
+        if already && f != t {
+            continue;
+        }
+        if !already {
+            tried.push(f);
+        }
+        if !already {
+            if let Some(q) = try_template(src, p, y, f, &outcomes, &right) {
+                return (q, f);
+            }
+        }
+        for &y2 in &outcomes {
+            if y2 == y {
+                continue;
+            }
+            if let Some(q) = try_template(src, p, y2, f, &outcomes, &right) {
+                return (q, f);
+            }
+        }
+        if already {
+            // The primary template was retried above; the remaining fallbacks are new.
+            continue;
+        }
+    }
+    // No requested template is constructible on this graph (e.g. `joint` alone with a
+    // single outcome); fall back to a factual query rather than emit no query.
+    let y_last = pick(src, &right);
+    (factual(src, p, y_last, &right), Template::Factual)
 }
 
 fn ate(src: &mut dyn Source, p: &Problem, y: usize) -> String {
@@ -993,6 +1292,90 @@ mod tests {
         for seed in 0..1000 {
             let p = from_seed(seed, &o);
             assert!(p.n_observables() <= 16, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn caps_are_respected_whenever_the_caps_are_feasible() {
+        // The edgeless baseline (product of the right-side levels) and the level pattern
+        // itself can make a cap infeasible: e.g. with max_q = 64 two 4-level variables
+        // need 256 response types for their only edge, and 41 of the first 2000 seeds
+        // under the property-test options used to produce edgeless problems. The
+        // generator must repair levels/sides/count until the caps hold with an edge.
+        let cases = [
+            GenOptions {
+                max_vars: 4,
+                max_q: 64,
+                max_p: 16,
+                ..GenOptions::default()
+            },
+            GenOptions {
+                max_q: 64,
+                ..GenOptions::default()
+            },
+            GenOptions {
+                max_q: 16,
+                ..GenOptions::default()
+            },
+            GenOptions {
+                max_all: 256,
+                ..GenOptions::default()
+            },
+            GenOptions {
+                max_all: 16,
+                ..GenOptions::default()
+            },
+            GenOptions {
+                max_p: 96,
+                ..GenOptions::default()
+            },
+            GenOptions {
+                max_p: 8,
+                ..GenOptions::default()
+            },
+        ];
+        for o in &cases {
+            for seed in 0..500u64 {
+                let p = from_seed(seed, o);
+                assert!(
+                    p.n_response_types() <= o.max_q,
+                    "seed {seed}: |q| {} > {}",
+                    p.n_response_types(),
+                    o.max_q
+                );
+                assert!(
+                    p.n_observables() <= o.max_p,
+                    "seed {seed}: |p| {} > {}",
+                    p.n_observables(),
+                    o.max_p
+                );
+                if o.compat_1x {
+                    assert!(
+                        n_functions(&p.levels, &p.parents, |_| true) <= o.max_all,
+                        "seed {seed}: all-functions over max_all"
+                    );
+                }
+                assert!(p.n_edges() >= 1, "seed {seed}: edgeless problem");
+                assert!((o.min_vars..=o.max_vars).contains(&p.n()), "seed {seed}");
+                assert!(p.model().is_ok(), "seed {seed}");
+            }
+        }
+    }
+
+    #[test]
+    fn restricted_templates_are_respected() {
+        // Fallbacks used to leave the requested set (cde -> ate, joint -> pns, and the
+        // no-outcome case -> factual), so e.g. `--templates cde` mostly produced ate.
+        for t in Template::ALL {
+            let o = GenOptions {
+                templates: vec![t],
+                ..GenOptions::default()
+            };
+            for seed in 0..500u64 {
+                let p = from_seed(seed, &o);
+                assert_eq!(p.template, t, "seed {seed}: {:?}", p.template);
+                assert!(p.model().is_ok(), "seed {seed}");
+            }
         }
     }
 
