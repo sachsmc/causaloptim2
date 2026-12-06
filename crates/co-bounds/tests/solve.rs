@@ -313,7 +313,7 @@ fn bound_result_round_trips_and_validates() {
     // newer minor version
     let e = bad(
         "\"schema_version\": \"1.0.0\"",
-        "\"schema_version\": \"1.1.0\"",
+        "\"schema_version\": \"1.2.0\"",
     );
     assert!(e.to_string().contains("upgrade"), "{e}");
     // key that is not the identifier form of its event

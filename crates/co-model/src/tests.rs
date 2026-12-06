@@ -94,7 +94,8 @@ fn schema_versions() {
     let base = |v: &str| json!({"schema_version": v, "variables": vars(&["X"]), "edges": []});
     load(base("1.0.0"));
     load(base("1.0.7"));
-    let e = load_err(base("1.1.0"));
+    load(base("1.1.0"));
+    let e = load_err(base("1.2.0"));
     assert_eq!(e.codes(), [codes::SCHEMA_VERSION]);
     assert!(e.diagnostics[0].message.contains("Upgrade causaloptim2"));
     assert_eq!(load_err(base("2.0.0")).codes(), [codes::SCHEMA_VERSION]);
@@ -221,17 +222,25 @@ fn sides_must_partition() {
 
 #[test]
 fn observation_regimes() {
-    let base = |obs: Value| json!({"schema_version": "1.0.0", "variables": vars(&["X", "S"]), "edges": edges(&[("X", "S")]), "observation": obs});
+    let base_v = |ver: &str, obs: Value| json!({"schema_version": ver, "variables": vars(&["X", "S"]), "edges": edges(&[("X", "S")]), "observation": obs});
+    let base = |obs: Value| base_v("1.1.0", obs);
     assert_eq!(
         load(base(json!({"regime": "joint"}))).observation(),
-        &Observation::Joint
+        &Observation::joint(2)
     );
-    let m = load(base(
+    assert!(load(base(json!({"regime": "joint"})))
+        .observation()
+        .is_joint());
+    let m = load(base_v(
+        "1.0.0",
         json!({"regime": "selection", "condition": {"S": 1}, "description": "ods"}),
     ));
-    assert!(
-        matches!(m.observation(), Observation::Selection { condition } if condition.get(&1) == Some(&1))
+    assert_eq!(m.observation().regime, Regime::Selection);
+    assert_eq!(
+        m.observation().selection_condition().unwrap().get(&1),
+        Some(&1)
     );
+    assert_eq!(m.observation().tables[0].variables.len(), 2);
     assert_eq!(
         load_err(base(json!({"regime": "selection", "condition": {"S": 2}}))).codes(),
         [codes::BAD_SELECTION_CONDITION]
@@ -248,9 +257,105 @@ fn observation_regimes() {
         load_err(base(json!({"regime": "joint", "condition": {"S": 1}}))).codes(),
         [codes::BAD_OBSERVATION]
     );
+    // marginal tables: condition variables join the table; duplicates are removed
+    let m = load(base(json!({"regime": "marginal", "tables": [
+        {"variables": ["X"], "condition": {"S": 0}},
+        {"variables": ["S"]},
+        {"variables": ["S"]}
+    ]})));
+    let o = m.observation();
+    assert_eq!(o.regime, Regime::Marginal);
+    assert_eq!(o.tables.len(), 2);
+    assert!(o
+        .tables
+        .iter()
+        .any(|t| t.variables.len() == 2 && t.condition.get(&1) == Some(&0)));
+    assert_eq!(
+        load_err(base(json!({"regime": "marginal", "tables": []}))).codes(),
+        [codes::BAD_OBSERVATION]
+    );
+    assert_eq!(
+        load_err(base(
+            json!({"regime": "marginal", "tables": [{"variables": ["X", "X"]}]})
+        ))
+        .codes(),
+        [codes::BAD_OBSERVATION]
+    );
+    assert_eq!(
+        load_err(base(json!({"regime": "marginal", "tables": [{"variables": ["X"], "missing_cells": [{"S": 0}]}]}))).codes(),
+        [codes::BAD_OBSERVATION_REFERENCE]
+    );
+    // missing cells
+    let m = load(base(
+        json!({"regime": "missing_cells", "cells": [{"X": 1, "S": 0}, {"X": 1, "S": 0}]}),
+    ));
+    assert_eq!(m.observation().tables[0].missing.len(), 1);
+    assert_eq!(m.observation_cell_count(), Some(3));
+    assert_eq!(
+        load_err(base(
+            json!({"regime": "missing_cells", "cells": [{"X": 2}]})
+        ))
+        .codes(),
+        [codes::BAD_OBSERVATION_REFERENCE]
+    );
+    // experimental arms, alone or with any observational regime
+    let m = load(base(
+        json!({"regime": "experimental", "arms": [{"do": {"X": 1}, "observe": ["S"]}]}),
+    ));
+    assert!(m.observation().tables.is_empty());
+    assert_eq!(m.observation().arms.len(), 1);
+    assert_eq!(m.observation_cell_count(), Some(2));
+    let m = load(base(
+        json!({"regime": "joint", "arms": [{"do": {"X": 0}, "observe": ["S"]}, {"do": {"X": 1}, "observe": ["S"]}]}),
+    ));
+    assert!(!m.observation().is_joint());
+    assert_eq!(m.observation_cell_count(), Some(8));
+    assert_eq!(
+        load_err(base(json!({"regime": "experimental"}))).codes(),
+        [codes::BAD_OBSERVATION]
+    );
+    assert_eq!(
+        load_err(base(
+            json!({"regime": "joint", "arms": [{"do": {"X": 1}, "observe": ["X"]}]})
+        ))
+        .codes(),
+        [codes::BAD_OBSERVATION]
+    );
+    assert_eq!(
+        load_err(base(
+            json!({"regime": "joint", "arms": [{"do": {"X": 1}, "observe": ["S"], "extra": 1}]})
+        ))
+        .codes(),
+        [codes::BAD_OBSERVATION]
+    );
+    // the 1.1 regimes and `arms` need format 1.1
+    assert_eq!(
+        load_err(base_v(
+            "1.0.0",
+            json!({"regime": "marginal", "tables": [{"variables": ["X"]}]})
+        ))
+        .codes(),
+        [codes::OBSERVATION_NEEDS_1_1]
+    );
+    assert_eq!(
+        load_err(base_v(
+            "1.0.0",
+            json!({"regime": "joint", "arms": [{"do": {"X": 1}, "observe": ["S"]}]})
+        ))
+        .codes(),
+        [codes::OBSERVATION_NEEDS_1_1]
+    );
+    assert_eq!(
+        load_err(base(json!({"regime": "fusion"}))).codes(),
+        [codes::UNSUPPORTED_REGIME]
+    );
+    assert_eq!(
+        load_err(base_v("1.2.0", json!({"regime": "joint"}))).codes(),
+        [codes::SCHEMA_VERSION]
+    );
     assert_eq!(
         load_err(base(json!({"regime": "marginal"}))).codes(),
-        [codes::UNSUPPORTED_REGIME]
+        [codes::BAD_OBSERVATION]
     );
 }
 

@@ -1,10 +1,12 @@
-# Observable naming (spec v1.0.0)
+# Observable naming (spec v1.1.0)
 
 Every bound term is an affine function of **observables**. An observable is a probability of observed variables
 `p(event | given)`: `event` is a non-empty assignment of levels to variables, `given` is a (possibly empty) disjoint
 assignment. In the joint regime the observables are the cells `p(W_R = w_R | W_L = w_L)` (Sachs et al. Prop. 2). Other
-observation regimes (card X1) produce other events and givens (for example `p[S=1,X=0,Y=1]` under selection), named by
-the same rules.
+observation regimes ([`observation-regimes.md`](observation-regimes.md), card X1) produce other events and givens (for
+example `p[S=1,X=0,Y=1]` under selection, `p[X=1|Z=0]` for a marginal table), named by the same rules. An
+experimental arm (schema 1.1) adds a third, disjoint assignment, the intervention `do`: `p(event | do(intervention))`,
+for example `p[Y=1|do(X=1)]` = P(Y(X = 1) = 1) (§7).
 
 There are two exact, interconvertible spellings and one structured form. Reference implementation and self-test:
 [`tools/naming.py`](tools/naming.py).
@@ -90,3 +92,26 @@ implements it for the Balke–Pearl example.
 | `p10_1` | `p[X=1,Y=0\|Z=1]` | `p_X_1_Y_0__Z_1` |
 | `p01_` (confounded X→Y, no left side) | `p[X=0,Y=1]` | `p_X_0_Y_1` |
 | `p001_` (ODS, rightvars X, Y, S) | `p[S=1,X=0,Y=0]` | `p_S_1_X_0_Y_0` |
+
+## 7. Interventional observables (schema 1.1)
+
+An experimental arm `do(V = v)` observing `O` (observation regimes, [`observation-regimes.md`](observation-regimes.md))
+gives the observables P(O(V = v) = o). Their structured form adds `do`:
+`{"event": {"Y": 1}, "given": {}, "do": {"X": 1}}`. Spellings:
+
+```
+display    ::= "p[" items ( "|" ( items ( ",do(" items ")" )? | "do(" items ")" ) )? "]"
+identifier ::= "p_" iitems ( "__" iitems )? ( "__do_" iitems )?
+```
+
+| structured | display | identifier |
+|---|---|---|
+| `{"event": {"Y": 1}, "given": {}, "do": {"X": 1}}` | `p[Y=1\|do(X=1)]` | `p_Y_1__do_X_1` |
+| `{"event": {"M": 0, "Y": 1}, "given": {}, "do": {"X": 0}}` | `p[M=0,Y=1\|do(X=0)]` | `p_M_0_Y_1__do_X_0` |
+
+Rules 1–5 apply to the `do` part too (ASCII order, each variable at most once across event, given and `do`). The
+identifier stays unambiguous even for a variable named `do`: after the separator `__`, the intervention marker `do_`
+is followed by a name (a letter), whereas a given item `do_<level>` is followed by a digit. Without a `do` part both
+forms are exactly those of schema 1.0, and engines write bound-result schema `1.1.0` only when some observable has a
+`do` part. `tools/naming.py` round-trips random observables with `do` parts, including variables named `do` and `doX`.
+causaloptim 1.x has no experimental arms, so no 1.x parameter name maps to these observables.

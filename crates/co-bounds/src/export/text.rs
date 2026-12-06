@@ -34,6 +34,10 @@ pub fn name_1x(b: &BoundResult, order: &[String]) -> Option<Vec<(String, String)
     let left = arrange(&sides.left);
     let mut out = Vec::new();
     for (s, o) in &b.observables.0 {
+        // The 1.x names `pXY_Z` cannot express an intervention (experimental arm).
+        if !o.intervention.is_empty() {
+            return None;
+        }
         let mut ev: Vec<&String> = o.event.keys().collect();
         let mut gv: Vec<&String> = o.given.keys().collect();
         let mut r: Vec<&String> = right.iter().collect();

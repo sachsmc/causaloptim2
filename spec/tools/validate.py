@@ -16,7 +16,10 @@ that JSON Schema cannot express are applied (spec/README.md §5):
   * edges and monotone edges between declared variables, no self-loops, acyclic;
     monotone edges are edges;
   * latent-set members declared; sides partition the variables;
-  * selection condition variables declared, levels in range;
+  * observation regime (schema 1.1): every variable named in a selection
+    condition, table, missing cell or experimental arm is declared and every
+    level is in range; a table's missing cells use only its variables; an arm
+    does not observe a variable it sets;
   * `query` parses as `query` and every constraint as `constraint`
     (spec/query-grammar.ebnf via tools/ebnf.py); every variable named in them
     is declared and every level is in range; parameters used are declared and
@@ -92,14 +95,45 @@ def to_fraction(s: str) -> Fraction:
 # canonical model JSON and hash (spec/README.md §4)
 # --------------------------------------------------------------------------
 
+def _jcs(x) -> str:
+    return json.dumps(x, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+
+
+def _sorted_unique(items: list) -> list:
+    out = {}
+    for x in items:
+        out.setdefault(_jcs(x), x)
+    return [out[k] for k in sorted(out, key=lambda s: s.encode("utf-8"))]
+
+
+def canonical_observation(obs: dict) -> dict:
+    """spec/README.md §4: descriptions dropped (top level, tables, arms); `variables` and
+    `observe` sorted; `tables`, `cells`, `missing_cells`, `arms` sorted by JCS and deduplicated.
+    Joint and selection objects (schema 1.0) are unchanged by this."""
+    obs = json.loads(json.dumps(obs))
+    obs.pop("description", None)
+    for key in ("tables", "arms"):
+        for it in obs.get(key, []) if isinstance(obs.get(key), list) else []:
+            if isinstance(it, dict):
+                it.pop("description", None)
+                for names in ("variables", "observe"):
+                    if isinstance(it.get(names), list) and all(isinstance(n, str) for n in it[names]):
+                        it[names] = sorted(set(it[names]), key=str.encode)
+                if isinstance(it.get("missing_cells"), list):
+                    it["missing_cells"] = _sorted_unique(it["missing_cells"])
+    for key in ("tables", "cells", "arms"):
+        if isinstance(obs.get(key), list):
+            obs[key] = _sorted_unique(obs[key])
+    return obs
+
+
 def canonical_model(doc: dict) -> dict:
     variables = sorted(({"name": v["name"], "levels": v["levels"]} for v in doc["variables"]),
                        key=lambda v: v["name"].encode("ascii"))
     edges = sorted({(e["from"], e["to"]) for e in doc.get("edges", [])})
     latent = sorted({tuple(sorted(ls["members"], key=str.encode)) for ls in doc.get("latent_sets", [])})
     mono = sorted({(e["from"], e["to"]) for e in doc.get("monotone_edges", [])})
-    obs = dict(doc.get("observation", {"regime": "joint"}))
-    obs.pop("description", None)
+    obs = canonical_observation(doc.get("observation", {"regime": "joint"}))
     constraints = sorted({ebnf.canonicalize("constraint", c) for c in doc.get("constraints", [])})
     params = sorted(({"name": p["name"], "lower": p["lower"], "upper": p["upper"]}
                      for p in doc.get("parameters", [])), key=lambda p: p["name"].encode("ascii"))
@@ -179,6 +213,45 @@ def string_refs(tree, src):
     return pairs, params
 
 
+def check_assignment(a: dict, levels: dict, where: str, within=None) -> list[str]:
+    errs = []
+    for var, lv in a.items():
+        if var not in levels:
+            errs.append(f"{where}: variable {var} undeclared")
+        elif lv >= levels[var]:
+            errs.append(f"{where}: {var} = {lv} out of range")
+        elif within is not None and var not in within:
+            errs.append(f"{where}: {var} is not a variable of the table")
+    return errs
+
+
+def check_observation(obs: dict, levels: dict) -> list[str]:
+    """Normative checks of the observation regime (schema 1.1; engine diagnostics M060-M063)."""
+    errs = []
+    if "condition" in obs:
+        errs += check_assignment(obs["condition"], levels, "observation condition")
+    for i, c in enumerate(obs.get("cells", [])):
+        errs += check_assignment(c, levels, f"observation cells[{i}]")
+    for i, t in enumerate(obs.get("tables", [])):
+        where = f"observation tables[{i}]"
+        for v in t["variables"]:
+            if v not in levels:
+                errs.append(f"{where}: variable {v} undeclared")
+        errs += check_assignment(t.get("condition", {}), levels, f"{where} condition")
+        tvars = set(t["variables"]) | set(t.get("condition", {}))
+        for j, c in enumerate(t.get("missing_cells", [])):
+            errs += check_assignment(c, levels, f"{where} missing_cells[{j}]", within=tvars)
+    for i, a in enumerate(obs.get("arms", [])):
+        where = f"observation arms[{i}]"
+        errs += check_assignment(a["do"], levels, f"{where} do")
+        for v in a["observe"]:
+            if v not in levels:
+                errs.append(f"{where}: observed variable {v} undeclared")
+            elif v in a["do"]:
+                errs.append(f"{where}: {v} is both set and observed")
+    return errs
+
+
 def check_cobound(doc: dict) -> list[str]:
     errs = []
     names = [v["name"] for v in doc["variables"]]
@@ -227,11 +300,7 @@ def check_cobound(doc: dict) -> list[str]:
         if left & right or (left | right) != set(names):
             errs.append("sides.left and sides.right must partition the variables")
     obs = doc.get("observation", {"regime": "joint"})
-    for var, lv in obs.get("condition", {}).items():
-        if var not in levels:
-            errs.append(f"observation condition variable {var} undeclared")
-        elif lv >= levels[var]:
-            errs.append(f"observation condition {var} = {lv} out of range")
+    errs.extend(check_observation(obs, levels))
     pnames = [p["name"] for p in doc.get("parameters", [])]
     if len(set(pnames)) != len(pnames):
         errs.append("duplicate parameter names")
@@ -271,16 +340,20 @@ def check_cobound(doc: dict) -> list[str]:
 def check_bound(doc: dict, path: Path) -> list[str]:
     errs = []
     obs = doc["observables"]
+    minor = int(doc["schema_version"].split(".")[1])
     for sym, o in obs.items():
+        do = o.get("do", {})
+        if do and minor < 1:
+            errs.append(f"observable {sym}: `do` needs bound-result schema 1.1")
         try:
-            want = naming.identifier(o["event"], o["given"])
+            want = naming.identifier(o["event"], o["given"], do)
         except ValueError as e:
             errs.append(f"observable {sym}: {e}")
             continue
         if sym != want:
             errs.append(f"observable key {sym} should be {want}")
-        if "display" in o and o["display"] != naming.display(o["event"], o["given"]):
-            errs.append(f"observable {sym}: display {o['display']} should be {naming.display(o['event'], o['given'])}")
+        if "display" in o and o["display"] != naming.display(o["event"], o["given"], do):
+            errs.append(f"observable {sym}: display {o['display']} should be {naming.display(o['event'], o['given'], do)}")
 
     def forms():
         for side in ("lower", "upper"):
@@ -305,7 +378,7 @@ def check_bound(doc: dict, path: Path) -> list[str]:
             errs.append(f"provenance.model_hash {doc['provenance']['model_hash']} != hash of {companion.name} ({h})")
         levels = {v["name"]: v["levels"] for v in model["variables"]}
         for sym, o in obs.items():
-            for var, lv in list(o["event"].items()) + list(o["given"].items()):
+            for var, lv in list(o["event"].items()) + list(o["given"].items()) + list(o.get("do", {}).items()):
                 if var not in levels or lv >= levels[var]:
                     errs.append(f"observable {sym}: {var} = {lv} not in the model")
     return errs

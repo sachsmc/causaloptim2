@@ -67,7 +67,7 @@ is an error. Monotone edges and sides are set with the functions below, not in t
 | inspect | `variables(m)`, `edges(m)`, `latent_sets(m)`, `monotone_edges(m)` | `m.variables`, `m.edges`, `m.latent_sets`, `m.monotone_edges` | Data frames / lists of dicts |
 | edit | `add_edge(m, from, to)`, `remove_edge()`, `add_latent(m, members)`, `remove_latent()`, `set_levels(m, levels, labels = NULL)` | same names as `Model` methods | |
 | monotone edges | `set_monotone(m, edges)` with edges as `"Z -> X"` strings | `m.set_monotone(edges)` | `query-language.md` §6.2 |
-| observation regime | `set_observation(m, regime = "joint", ...)` | `m.set_observation(regime="joint", **fields)` | e.g. `regime = "selection", condition = list(S = 1)` (card X1) |
+| observation regime | `set_observation(m, regime = "joint", ...)` | `m.set_observation(regime="joint", **fields)` | e.g. `regime = "selection", condition = list(S = 1)`; `regime = "marginal", tables = list(list(variables = c("X", "Z")), list(variables = c("Y", "Z")))`; `arms = list(list(do = list(X = 1), observe = "Y"))` (card X1; fields as in `observation-regimes.md`) |
 | side override | `set_sides(m, left, right)`; `set_sides(m, NULL)` restores automatic | `m.set_sides(left, right)` | |
 | metadata | `set_metadata(m, title = , description = , citation = )` | `m.set_metadata(...)` | |
 | checks | `check_model(m)` | `m.check()` | Diagnostics table: DAG, Conditions 1–4 for the chosen partition, latent sets that span sides, suggested fixes |

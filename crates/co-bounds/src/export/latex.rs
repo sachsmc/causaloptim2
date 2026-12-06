@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use std::fmt::Write as _;
 
 use super::{
-    header_lines, join_atoms, observable, term_atoms, Atom, ExportOptions, Layout, Notation,
+    given_part, header_lines, join_atoms, observable, term_atoms, Atom, ExportOptions, Layout,
+    Notation,
 };
 use crate::ast::{Bound, BoundKind, BoundResult, Observable};
 
@@ -30,15 +31,24 @@ impl MathNames {
         };
         let mut it = b.observables.0.iter().map(|(_, o)| keys(o));
         let first = it.next();
-        let uniform = match first {
-            Some(f) if it.all(|k| k == f) => Some(f),
-            _ => None,
-        };
-        let concat = b
+        // Interventional observables (experimental arms) are always written with explicit
+        // subscripts: the compact legend has no place for `do(...)`.
+        let interventional = b
             .observables
             .0
             .iter()
-            .all(|(_, o)| o.event.values().chain(o.given.values()).all(|&l| l < 10));
+            .any(|(_, o)| !o.intervention.is_empty());
+        let uniform = match first {
+            Some(f) if !interventional && it.all(|k| k == f) => Some(f),
+            _ => None,
+        };
+        let concat = b.observables.0.iter().all(|(_, o)| {
+            o.event
+                .values()
+                .chain(o.given.values())
+                .chain(o.intervention.values())
+                .all(|&l| l < 10)
+        });
         MathNames {
             uniform,
             concat,
@@ -95,19 +105,12 @@ fn latex_observable(o: &Observable, names: &MathNames, prob: &str) -> String {
             .collect::<Vec<_>>()
             .join(", ")
     };
+    let wrap_do = |s: String| format!("\\mathrm{{do}}({s})");
     match names.notation {
-        Notation::Full => {
-            if o.given.is_empty() {
-                format!("{}({})", prob_symbol(prob), items(&o.event))
-            } else {
-                format!(
-                    "{}({} \\mid {})",
-                    prob_symbol(prob),
-                    items(&o.event),
-                    items(&o.given)
-                )
-            }
-        }
+        Notation::Full => match given_part(o, &items, &wrap_do, ", ") {
+            None => format!("{}({})", prob_symbol(prob), items(&o.event)),
+            Some(g) => format!("{}({} \\mid {g})", prob_symbol(prob), items(&o.event)),
+        },
         Notation::Subscript => {
             if names.uniform.is_some() {
                 let digits = |m: &BTreeMap<String, u32>| {
@@ -126,10 +129,9 @@ fn latex_observable(o: &Observable, names: &MathNames, prob: &str) -> String {
                         .collect::<Vec<_>>()
                         .join(",")
                 };
-                if o.given.is_empty() {
-                    format!("p_{{{}}}", it(&o.event))
-                } else {
-                    format!("p_{{{} \\mid {}}}", it(&o.event), it(&o.given))
+                match given_part(o, &it, &wrap_do, ",") {
+                    None => format!("p_{{{}}}", it(&o.event)),
+                    Some(g) => format!("p_{{{} \\mid {g}}}", it(&o.event)),
                 }
             }
         }
