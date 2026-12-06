@@ -122,7 +122,7 @@ All evaluation functions accept exactly one of `probs`, `counts` or `data`, and 
 
 | Purpose | R | Python | Returns |
 |---|---|---|---|
-| compile | `compile_model(m, hyperarc = FALSE, merge_columns = TRUE)` | `co.compile_model(m, hyperarc=False, merge_columns=True)` (also `m.compile()`) | `co_problem` / `Problem` |
+| compile | `compile_model(m, hyperarc = FALSE, merge_columns = TRUE)` | `co.compile_model(m, hyperarc=False, merge_columns=True)` (also `m.compile()`) | `co_problem` / `Problem`. Note: in the core engine the hyperarc encoding is solve-time only (`SolveOptions::hyperarc_max_work`, `Compiled::hyperarc_encoding(limit)`), because the encoding is side-specific; the facade-level `hyperarc` compile option maps to `hyperarc_encoding` for `sizes` |
 | response types | `response_types(problem)` | `problem.response_types()` | One row per (merged) R-side response type: code, response function of each R-side variable as a table, familiar label where one exists (`complier`, `never-taker`, …), and the 1.x `q` name |
 | P matrix | `p_matrix(problem, type = "P", exact = FALSE)` | `problem.p_matrix(type="P", exact=False)` | `type ∈ {"P", "Pstar", "Lambda"}` (Prop. 2: `p = Pq`, `ΛP = P*`). Rows are named by observable, columns by response type |
 | objective | `objective(problem, exact = FALSE)` | `problem.objective(exact=False)` | α (and constant `c_0`) with response-type names; one column per query term plus the total |

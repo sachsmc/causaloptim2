@@ -56,8 +56,9 @@ pub struct Certificates {
     pub validity: Vec<TermValidity>,
     /// Sharpness witnesses.
     pub sharpness: Vec<TermWitness>,
-    /// Terms attained nowhere on the model (dominated terms; possible with constraint rows,
-    /// whose terms are not pruned). Computed exactly but not certified.
+    /// Terms attained nowhere on the model (dominated terms). With pruning on (the
+    /// default) such terms are removed from the bound, so this list is empty; it only
+    /// reports dominated terms of an unpruned bound. Computed exactly but not certified.
     pub unattained: Vec<(Side, usize)>,
 }
 

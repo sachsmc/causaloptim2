@@ -121,12 +121,27 @@ fn compare(a: &Solved, b: &Solved, p: &BTreeMap<String, Q>) -> Result<(), String
     }
     Ok(())
 }
+#[allow(clippy::type_complexity)]
 fn run_case(
     id: &str,
     m: &Model,
     exp: &Value,
     seed: &mut u64,
-) -> Result<(usize, usize, usize, usize, usize, usize), String> {
+) -> Result<
+    (
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+        usize,
+    ),
+    String,
+> {
     let solve_with = |prune, hyperarc_max_work| {
         solve(
             m,
@@ -196,6 +211,10 @@ fn run_case(
             sample_count += 1;
         }
     }
+    let h = hyper_pruned
+        .hyperarc
+        .as_ref()
+        .ok_or("hyperarc encoding missing")?;
     Ok((
         plain.result.lower.terms.len(),
         pruned.result.lower.terms.len(),
@@ -203,6 +222,10 @@ fn run_case(
         pruned.result.upper.terms.len(),
         sample_count,
         random_count,
+        lp.n_cols(),
+        h.n_hyperarcs,
+        h.lower.n_cols(),
+        h.upper.n_cols(),
     ))
 }
 #[test]
@@ -215,7 +238,7 @@ fn corpus_reductions() {
         .filter(|p| p.to_string_lossy().ends_with(".expected.json"))
         .collect();
     paths.sort();
-    let mut report = String::from("# Pruning and hyperarc acceptance\n\nCommand: `CO_REDUCTIONS_REPORT=1 cargo test -p co-bounds --release --test reductions_acceptance -- --nocapture`\n\nAll comparisons use exact rationals. Each random point is an integer-weighted mixture of eight exact LP vertices of the response simplex intersected with all compiled constraints; 32 points per solved case. Hyperarc uses a 10,000,000 work limit. Columns show unpruned → pruned term counts. Sample checks compare reductions against the current unpruned solve, not golden reference values.\n\n| Case | Lower | Upper | Samples | Random | Status |\n|---|---:|---:|---:|---:|---|\n");
+    let mut report = String::from("# Pruning and hyperarc acceptance\n\nCommand: `CO_REDUCTIONS_REPORT=1 cargo test -p co-bounds --release --test reductions_acceptance -- --nocapture`\n\nAll comparisons use exact rationals. Each random point is an integer-weighted mixture of eight exact LP vertices of the response simplex intersected with all compiled constraints; 32 points per solved case. Hyperarc uses a 10,000,000 work limit. Columns show unpruned → pruned term counts and LP variables |R| (response types) → |H| (distinct hyperarcs), with side-specific fiber counts (lower/upper). Sample checks compare reductions against the current unpruned solve, not golden reference values.\n\n| Case | Lower | Upper | \\|R\\| | \\|H\\| (fibers L/U) | Samples | Random | Status |\n|---|---:|---:|---:|---:|---:|---:|---|\n");
     let mut failures = Vec::new();
     let mut seed = 0x9e3779b97f4a7c15u64;
     let mut total_samples = 0;
@@ -230,7 +253,7 @@ fn corpus_reductions() {
             .map(|p| dir.join(p))
             .or_else(|| fixture.exists().then_some(fixture));
         let Some(modelpath) = modelpath else {
-            writeln!(report, "| {id} | — | — | 0 | 0 | no model | ").unwrap();
+            writeln!(report, "| {id} | — | — | — | — | 0 | 0 | no model | ").unwrap();
             continue;
         };
         let model = Model::from_path(modelpath).unwrap();
@@ -238,27 +261,27 @@ fn corpus_reductions() {
         if id == "iv_contaminated" || id == "iv_treated_nonlinear" {
             writeln!(
                 report,
-                "| {id} | — | — | 0 | 0 | expected unsupported query | "
+                "| {id} | — | — | — | — | 0 | 0 | expected unsupported query | "
             )
             .unwrap();
             continue;
         }
         println!("checking {id}");
         match run_case(id, &model, &exp, &mut seed) {
-            Ok((l, lp, u, up, s, r)) => {
+            Ok((l, lp2, u, up, s, r, nr, nh, fl, fu)) => {
                 succeeded += 1;
                 total_samples += s;
                 total_random += r;
                 writeln!(
                     report,
-                    "| {id} | {l} → {lp} | {u} → {up} | {s} | {r} | pass | "
+                    "| {id} | {l} → {lp2} | {u} → {up} | {nr} | {nh} ({fl}/{fu}) | {s} | {r} | pass | "
                 )
                 .unwrap();
             }
             Err(e) => {
                 writeln!(
                     report,
-                    "| {id} | — | — | — | — | FAIL: {} |",
+                    "| {id} | — | — | — | — | — | — | FAIL: {} |",
                     e.replace('\n', " ")
                 )
                 .unwrap();
@@ -273,18 +296,18 @@ fn corpus_reductions() {
       "query":"ATE(X -> Y)", "constraints":["p{X(Z = 1) = 1} >= p{X(Z = 0) = 1} + 1/5", "p{Y(X = 1) = 1; Y(X = 0) = 0} == 2*p{Y(X = 1) = 0; Y(X = 0) = 1}"]
     }"#).unwrap();
     match run_case("constrained_iv", &constrained, &Value::Null, &mut seed) {
-        Ok((l, lp, u, up, s, r)) => {
+        Ok((l, lp2, u, up, s, r, nr, nh, fl, fu)) => {
             total_random += r;
             writeln!(
                 report,
-                "| constrained_iv (additional) | {l} → {lp} | {u} → {up} | {s} | {r} | pass | "
+                "| constrained_iv (additional) | {l} → {lp2} | {u} → {up} | {nr} | {nh} ({fl}/{fu}) | {s} | {r} | pass | "
             )
             .unwrap();
         }
         Err(e) => {
             writeln!(
                 report,
-                "| constrained_iv (additional) | — | — | — | — | FAIL: {} |",
+                "| constrained_iv (additional) | — | — | — | — | — | — | FAIL: {} |",
                 e.replace('\n', " ")
             )
             .unwrap();

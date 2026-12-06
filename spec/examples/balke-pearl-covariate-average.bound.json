@@ -638,7 +638,7 @@
       },
       "hyperarc": false,
       "merge_columns": true,
-      "prune": false,
+      "prune": true,
       "redundancy": "duplicates",
       "relax_sides": true
     },
