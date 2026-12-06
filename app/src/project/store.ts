@@ -65,7 +65,9 @@ export interface ProjectState {
 }
 
 export const useProject = create<ProjectState>((set, get) => {
-  const load = (doc: Cobound, target: FileTarget | null, dirty: boolean) =>
+  let projectGeneration = 0;
+  const load = (doc: Cobound, target: FileTarget | null, dirty: boolean) => {
+    projectGeneration++;
     set((s) => ({
       doc,
       target,
@@ -75,13 +77,15 @@ export const useProject = create<ProjectState>((set, get) => {
       openErrorName: null,
       notice: null,
     }));
+  };
 
   const edit = (change: (doc: Cobound) => Cobound) =>
     set((s) => (s.doc ? { doc: change(s.doc), dirty: true, revision: s.revision + 1 } : s));
 
   async function doSave(asNew: boolean) {
-    const { doc, target } = get();
+    const { doc, target, revision } = get();
     if (!doc) return;
+    const generation = projectGeneration;
     const text = serializeCobound({
       ...doc,
       metadata: { ...doc.metadata, modified: new Date().toISOString() },
@@ -90,9 +94,13 @@ export const useProject = create<ProjectState>((set, get) => {
     try {
       const saved = await files().save(text, suggested, asNew ? undefined : (target ?? undefined));
       if (!saved) return;
-      set({
-        target: { name: saved.name, path: saved.path, handle: saved.handle },
-        dirty: false,
+      set((current) => ({
+        ...(generation === projectGeneration
+          ? {
+              target: { name: saved.name, path: saved.path, handle: saved.handle },
+              dirty: current.revision !== revision,
+            }
+          : {}),
         recent: addRecent({
           name: saved.name,
           title: doc.metadata?.title,
@@ -100,7 +108,7 @@ export const useProject = create<ProjectState>((set, get) => {
           text: saved.path ? undefined : text,
         }),
         notice: `Saved ${saved.name}`,
-      });
+      }));
     } catch (e) {
       set({ notice: `Could not save: ${e instanceof Error ? e.message : String(e)}` });
     }
