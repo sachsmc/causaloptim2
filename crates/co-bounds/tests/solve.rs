@@ -310,7 +310,7 @@ fn bound_result_round_trips_and_validates() {
     // unknown bound kind
     let e = bad("\"kind\": \"max\"", "\"kind\": \"support_function\"");
     assert!(e.to_string().contains("support_function"), "{e}");
-    // newer minor version
+    // newer minor version (this reader implements 1.1: kind "average", card V1)
     let e = bad(
         "\"schema_version\": \"1.0.0\"",
         "\"schema_version\": \"1.2.0\"",

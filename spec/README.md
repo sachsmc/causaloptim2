@@ -46,9 +46,9 @@ Rscript spec/tools/causaloptim1x_result.R iv_med_implicit   # 1.1.0 evidence for
 
 ## 3. Versioning
 
-Both formats carry `schema_version` (semver, currently `1.1.0`; 1.1 added the observation regimes of card X1 to
-`.cobound` and the optional `do` of an observable to the bound result, and writers emit `1.0.0` results when no
-observable has `do`).
+Both formats carry `schema_version` (semver, currently `1.1.0`). Version 1.1 added observation regimes to
+`.cobound`, optional `do` observables to bound results, and covariate-averaged bound kind `average`. Writers emit
+`1.0.0` bound results when neither `do` observables nor averaged bounds are present.
 
 * **Minor** versions only add optional fields, new `observation` regimes or new bound `kind`s. A reader implementing
   `1.m` accepts files `1.m'.x` with `m' ≤ m`, and rejects newer minor versions with an "upgrade" diagnostic.

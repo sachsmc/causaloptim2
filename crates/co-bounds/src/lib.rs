@@ -5,7 +5,9 @@
 //!   canonical bound terms → observable constraints ([`observable`]) → [`BoundResult`], with
 //!   every intermediate in [`Solved`].
 //! * [`ast`]: the bound result of `spec/bound-result.schema.json` (serde both ways, normative
-//!   checks, canonical normalization, exact and `f64` evaluation).
+//!   checks, canonical normalization, exact and `f64` evaluation). [`BoundResult`] holds affine
+//!   bounds (schema 1.0); [`AnyBoundResult`] may also hold covariate-averaged bounds (bound
+//!   kind `average`, schema 1.1, built by co-cov).
 //! * [`normalize`]: canonical terms modulo the identities of the observable domain.
 //! * [`eval`]: evaluation on data (probabilities, counts or individual rows) with active terms
 //!   and the testable implications.
@@ -43,8 +45,9 @@ pub mod solve;
 pub mod text;
 
 pub use ast::{
-    Bound, BoundKind, BoundResult, BoundValue, Observable, ObservableConstraint, ObservableDict,
-    Rat, ReadError, Relation, Sharpness, SharpnessLabel, Term,
+    AnyBoundResult, Average, Bound, BoundExpr, BoundKind, BoundResult, BoundValue, ExprValue,
+    Observable, ObservableConstraint, ObservableDict, Rat, ReadError, Relation, Sharpness,
+    SharpnessLabel, Stratum, StratumValue, Term, ValueDetail,
 };
 #[cfg(feature = "lrs")]
 pub use backend::LrsBackend;
