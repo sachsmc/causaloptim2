@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{p = 1}\")"
+---
+query: "p{p = 1}"
+---- rendered
+error[Q005]: `p` is a reserved word and cannot be used as a variable name
+  | p{p = 1}
+  |   ^
+  = help: reserved words are p, ATE, CDE, NDE, NIE, PNS, via; rename the variable
+---- json
+[
+  {
+    "code": "Q005",
+    "severity": "error",
+    "message": "`p` is a reserved word and cannot be used as a variable name",
+    "span": {
+      "start": 2,
+      "end": 3
+    },
+    "suggestion": {
+      "message": "reserved words are p, ATE, CDE, NDE, NIE, PNS, via; rename the variable"
+    }
+  }
+]

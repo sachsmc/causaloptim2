@@ -255,7 +255,7 @@ proptest! {
         let types = types.unwrap();
         let n_left: f64 = lvars.iter().map(|&v| funcs[v].len() as f64).product();
         prop_assume!(n_left * (types.n_types.min(64) as f64) <= 2e6);
-        let (p, zeros) = build_p(&dag, &funcs, &types, &lvars, &Observation::Joint);
+        let (p, zeros) = build_p(&dag, &funcs, &types, &lvars, &Observation::joint(dag.n()));
         prop_assert!(zeros.iter().all(|z| !p.rows.contains(z)));
         let n_l: usize = lvars.iter().map(|&v| dag.levels[v] as usize).product();
         for col in &p.columns {

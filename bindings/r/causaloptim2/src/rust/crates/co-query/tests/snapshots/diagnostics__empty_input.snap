@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"\")"
+---
+query: ""
+---- rendered
+error[Q004]: empty input: expected a probability `p{...}`, a number, a shorthand, a parameter or `(`
+  | 
+  | ^
+---- json
+[
+  {
+    "code": "Q004",
+    "severity": "error",
+    "message": "empty input: expected a probability `p{...}`, a number, a shorthand, a parameter or `(`",
+    "span": {
+      "start": 0,
+      "end": 0
+    }
+  }
+]

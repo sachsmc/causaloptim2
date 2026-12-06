@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"1/0*p{Y = 1}\")"
+---
+query: "1/0*p{Y = 1}"
+---- rendered
+error[Q103]: zero denominator in the rational number `1/0`
+  | 1/0*p{Y = 1}
+  | ^^^
+---- json
+[
+  {
+    "code": "Q103",
+    "severity": "error",
+    "message": "zero denominator in the rational number `1/0`",
+    "span": {
+      "start": 0,
+      "end": 3
+    }
+  }
+]

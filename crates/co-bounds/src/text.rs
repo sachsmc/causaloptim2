@@ -23,10 +23,13 @@ fn bound_text(
     bound: &Bound,
     name: &dyn Fn(&str) -> String,
     indent: &str,
+    uppercase: bool,
 ) {
-    let kw = match bound.kind {
-        BoundKind::Max => "MAX",
-        BoundKind::Min => "MIN",
+    let kw = match (bound.kind, uppercase) {
+        (BoundKind::Max, true) => "MAX",
+        (BoundKind::Min, true) => "MIN",
+        (BoundKind::Max, false) => "max",
+        (BoundKind::Min, false) => "min",
     };
     let _ = writeln!(out, "{title}{kw} {{");
     let n = bound.terms.len();
@@ -48,9 +51,10 @@ fn expr_text(
     e: &BoundExpr,
     name: &dyn Fn(&str) -> String,
     indent: &str,
+    uppercase: bool,
 ) {
     match e {
-        BoundExpr::Affine(b) => bound_text(out, title, b, name, indent),
+        BoundExpr::Affine(b) => bound_text(out, title, b, name, indent, uppercase),
         BoundExpr::Average(a) => {
             let _ = writeln!(out, "{title}AVERAGE over {} {{", a.covariate);
             let inner = format!("{indent}  ");
@@ -60,21 +64,31 @@ fn expr_text(
                     if i == 0 { "" } else { "+ " },
                     name(&s.weight)
                 );
-                expr_text(out, &head, &s.bound, name, &inner);
+                expr_text(out, &head, &s.bound, name, &inner, uppercase);
             }
             let _ = writeln!(out, "{indent}}}");
         }
     }
 }
 
-/// The bound result as readable text (display-form observables).
+/// The bound result as readable text (display-form observables, `MAX {`/`MIN {`).
 pub fn render(b: &BoundResult) -> String {
-    render_any(&b.to_any())
+    render_with(b, true)
+}
+
+/// [`render`] with the choice of `MAX`/`MIN` (`uppercase`) or `max`/`min`.
+pub fn render_with(b: &BoundResult, uppercase: bool) -> String {
+    render_any_with(&b.to_any(), uppercase)
 }
 
 /// [`render`] for a result of any kind: averaged bounds print as
 /// `AVERAGE over S { p[S=0] * MAX {…} + p[S=1] * MAX {…} }`.
 pub fn render_any(b: &AnyBoundResult) -> String {
+    render_any_with(b, true)
+}
+
+/// [`render_any`] with the choice of `MAX`/`MIN` or `max`/`min` in every stratum.
+pub fn render_any_with(b: &AnyBoundResult, uppercase: bool) -> String {
     let name = display_name(&b.observables);
     let mut out = String::new();
     let _ = writeln!(out, "Query:    {}", b.query);
@@ -87,9 +101,9 @@ pub fn render_any(b: &AnyBoundResult) -> String {
         let _ = writeln!(out, "Constraint: {c}");
     }
     let _ = writeln!(out);
-    expr_text(&mut out, "Lower bound = ", &b.lower, &name, "");
+    expr_text(&mut out, "Lower bound = ", &b.lower, &name, "", uppercase);
     let _ = writeln!(out);
-    expr_text(&mut out, "Upper bound = ", &b.upper, &name, "");
+    expr_text(&mut out, "Upper bound = ", &b.upper, &name, "", uppercase);
     let _ = writeln!(out);
     let _ = writeln!(
         out,

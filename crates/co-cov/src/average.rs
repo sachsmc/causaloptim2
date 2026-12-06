@@ -23,7 +23,10 @@ pub fn condition_observable(
     covariate: &str,
     level: u32,
 ) -> Result<Observable, CovError> {
-    if o.event.contains_key(covariate) || o.given.contains_key(covariate) {
+    if o.event.contains_key(covariate)
+        || o.given.contains_key(covariate)
+        || o.intervention.contains_key(covariate)
+    {
         return Err(CovError::input(format!(
             "observable {} already involves the covariate {covariate}",
             o.symbol()
@@ -34,6 +37,7 @@ pub fn condition_observable(
     let mut c = Observable {
         event: o.event.clone(),
         given,
+        intervention: o.intervention.clone(),
         display: None,
     };
     c.display = Some(c.display_form());
@@ -151,6 +155,7 @@ pub fn weight_observable(covariate: &str, level: u32) -> Observable {
     let mut o = Observable {
         event: [(covariate.to_string(), level)].into_iter().collect(),
         given: BTreeMap::new(),
+        intervention: BTreeMap::new(),
         display: None,
     };
     o.display = Some(o.display_form());

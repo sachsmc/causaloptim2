@@ -15,12 +15,14 @@ use crate::num::{self, Q};
 /// The schema version this crate writes for affine (`max`/`min`) bound results.
 pub const SCHEMA_VERSION: &str = "1.0.0";
 
-/// The schema version of bound results that contain an `average` node (card V1). Minor
-/// version 1 adds the bound kind `average`; readers of `1.1` accept `1.0` documents.
-pub const SCHEMA_VERSION_AVERAGE: &str = "1.1.0";
-
-/// The newest minor version of the bound-result schema this crate reads (`1.<minor>`).
+/// Schema 1.1 adds average bounds and interventional observables.
+pub const SCHEMA_VERSION_1_1: &str = "1.1.0";
+/// Schema version for results containing an average bound.
+pub const SCHEMA_VERSION_AVERAGE: &str = SCHEMA_VERSION_1_1;
+/// The newest bound-result minor version this reader implements.
 pub const SCHEMA_MINOR: u32 = 1;
+/// Alias for the newest supported minor version.
+pub const SUPPORTED_MINOR: u32 = SCHEMA_MINOR;
 
 /// An exact rational that serialises as a canonical reduced string and only deserialises from
 /// one (bound-result schema `rational`).
@@ -646,13 +648,18 @@ pub struct Observable {
     pub event: BTreeMap<String, u32>,
     /// Conditioning set: variable → level.
     pub given: BTreeMap<String, u32>,
-    /// Display form, e.g. `p[X=1,Y=0|Z=1]`.
+    /// Intervention of an experimental arm (schema 1.1): variable → level; empty for
+    /// observational data.
+    #[serde(rename = "do", default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub intervention: BTreeMap<String, u32>,
+    /// Display form, e.g. `p[X=1,Y=0|Z=1]` or `p[Y=1|do(X=1)]`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub display: Option<String>,
 }
 
 impl Observable {
-    /// The identifier form `p_X_1_Y_0__Z_1` of the event and given (`spec/observable-naming.md`).
+    /// The identifier form `p_X_1_Y_0__Z_1` (or `p_Y_1__do_X_1`) of the event, given and
+    /// intervention (`spec/observable-naming.md`).
     pub fn symbol(&self) -> String {
         let items = |m: &BTreeMap<String, u32>| {
             m.iter()
@@ -664,6 +671,10 @@ impl Observable {
         if !self.given.is_empty() {
             s.push_str("__");
             s.push_str(&items(&self.given));
+        }
+        if !self.intervention.is_empty() {
+            s.push_str("__do_");
+            s.push_str(&items(&self.intervention));
         }
         s
     }
@@ -677,9 +688,17 @@ impl Observable {
                 .join(",")
         };
         let mut s = format!("p[{}", items(&self.event));
-        if !self.given.is_empty() {
+        if !self.given.is_empty() || !self.intervention.is_empty() {
             s.push('|');
             s.push_str(&items(&self.given));
+            if !self.intervention.is_empty() {
+                if !self.given.is_empty() {
+                    s.push(',');
+                }
+                s.push_str("do(");
+                s.push_str(&items(&self.intervention));
+                s.push(')');
+            }
         }
         s.push(']');
         s
@@ -1015,6 +1034,18 @@ impl<B: BoundNode + Serialize> BoundResult<B> {
             &self.schema_version,
             self.lower.node_has_average() || self.upper.node_has_average(),
         );
+        if self.schema_version.split('.').nth(1) == Some("0")
+            && self
+                .observables
+                .0
+                .iter()
+                .any(|(_, o)| !o.intervention.is_empty())
+        {
+            out.push(format!(
+                "schema_version {} has no interventional observables (`do` needs 1.1)",
+                self.schema_version
+            ));
+        }
         out.extend(
             self.lower
                 .node_problems("lower", BoundKind::Max, &self.observables),
@@ -1023,13 +1054,25 @@ impl<B: BoundNode + Serialize> BoundResult<B> {
             self.upper
                 .node_problems("upper", BoundKind::Min, &self.observables),
         );
+
         for (s, o) in &self.observables.0 {
             if o.event.is_empty() {
                 out.push(format!("observable {s}: empty event"));
             }
-            for n in o.event.keys().chain(o.given.keys()) {
+            let mut seen = std::collections::BTreeSet::new();
+            for n in o
+                .event
+                .keys()
+                .chain(o.given.keys())
+                .chain(o.intervention.keys())
+            {
                 if !valid_name(n) {
                     out.push(format!("observable {s}: invalid variable name {n:?}"));
+                }
+                if !seen.insert(n) {
+                    out.push(format!(
+                        "observable {s}: variable {n} appears in more than one of event, given and do"
+                    ));
                 }
             }
             if *s != o.symbol() {

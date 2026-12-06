@@ -34,8 +34,10 @@ gives the reason and, where one exists, what to do instead. Items are grouped by
 ## Limits of the extensions
 
 9. **Observation maps (Tier A2).** From the formalization: $K$ acts on $p(w_R \mid w_L)$; tables pooled across left-side strata are
-   covered only with a known left-side marginal, and tightness then does not reproduce that marginal; selection $S = 1$ is not covered
-   by the theorems; experimental queries must satisfy `OnlyR` (@sec-extensions).
+   covered only with a known left-side marginal, and tightness then does not reproduce that marginal (the engine never pools: it
+   enlarges the right side or reports `L209`); selection $S = 1$ is not covered by the theorems when only $P(\cdot \mid S = 1)$ is
+   known (the engine implements the 1.x assumption that the selected cells are known population probabilities, a missing-cells map);
+   experimental queries must satisfy `OnlyR` (@sec-extensions).
 10. **Sensitivity parameters (Tier A3)** are sharp *for each fixed value*. The bounds are a sensitivity analysis, not an estimate of the
     parameter.
 11. **Covariates.**

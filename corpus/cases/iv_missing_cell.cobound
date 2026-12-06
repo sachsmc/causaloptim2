@@ -1,0 +1,33 @@
+{
+  "schema_version": "1.1.0",
+  "metadata": {
+    "title": "Balke-Pearl IV with the cell (X = 1, Y = 0, Z = 1) unobserved",
+    "description": "Corpus case 'iv_missing_cell' (card X1, observation regime 'missing_cells'), written by corpus/tools/extract_x1.R. Reference data: the causaloptim 1.1.0 engine on the observation map (see the expected.json `reference`).",
+    "citation": "card X1",
+    "corpus": {
+      "case": "iv_missing_cell",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {"name": "Z", "levels": 2},
+    {"name": "X", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "X", "to": "Y"},
+    {"from": "Z", "to": "X"}
+  ],
+  "latent_sets": [
+    {"members": ["X", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["Z"], "right": ["X", "Y"]},
+  "observation": {
+    "regime": "missing_cells",
+    "cells": [
+      {"X": 1, "Y": 0, "Z": 1}
+    ],
+    "description": "One missing cell is no loss of information (the cells of a stratum sum to one), so the bounds equal the Balke-Pearl bounds on the model; the terms are written without the missing cell."
+  },
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

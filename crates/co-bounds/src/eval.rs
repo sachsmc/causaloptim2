@@ -203,6 +203,13 @@ pub fn observables_from_counts(
     let col = |name: &str| variables.iter().position(|v| v == name);
     let mut out = BTreeMap::new();
     for (s, o) in &dict.0 {
+        if !o.intervention.is_empty() {
+            return Err(format!(
+                "{s} is an experimental-arm observable ({}); observational counts cannot estimate it: supply the observables as probabilities",
+                o.display_form()
+            ));
+        }
+
         let mut cond: Vec<(usize, u32)> = Vec::new();
         for (n, &l) in &o.given {
             cond.push((

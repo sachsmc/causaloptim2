@@ -1,0 +1,80 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Yy(X = 2) = 1} - p{Y(Y = 1) = 3}\")"
+---
+query: "p{Yy(X = 2) = 1} - p{Y(Y = 1) = 3}"
+---- rendered
+error[Q101]: unknown variable `Yy`
+  | p{Yy(X = 2) = 1} - p{Y(Y = 1) = 3}
+  |   ^^
+  = help: did you mean `Y`?
+error[Q102]: level 2 is out of range for `X`, which has levels 0 to 1
+  | p{Yy(X = 2) = 1} - p{Y(Y = 1) = 3}
+  |          ^
+  = help: `X` has 2 levels
+error[Q104]: the argument `Y = 1` names the outcome `Y` of its own term
+  | p{Yy(X = 2) = 1} - p{Y(Y = 1) = 3}
+  |                        ^^^^^
+  = help: a variable cannot be intervened on in its own counterfactual
+error[Q102]: level 3 is out of range for `Y`, which has levels 0 to 1
+  | p{Yy(X = 2) = 1} - p{Y(Y = 1) = 3}
+  |                                 ^
+  = help: `Y` has 2 levels
+---- json
+[
+  {
+    "code": "Q101",
+    "severity": "error",
+    "message": "unknown variable `Yy`",
+    "span": {
+      "start": 2,
+      "end": 4
+    },
+    "suggestion": {
+      "message": "did you mean `Y`?",
+      "edit": {
+        "span": {
+          "start": 2,
+          "end": 4
+        },
+        "text": "Y"
+      }
+    }
+  },
+  {
+    "code": "Q102",
+    "severity": "error",
+    "message": "level 2 is out of range for `X`, which has levels 0 to 1",
+    "span": {
+      "start": 9,
+      "end": 10
+    },
+    "suggestion": {
+      "message": "`X` has 2 levels"
+    }
+  },
+  {
+    "code": "Q104",
+    "severity": "error",
+    "message": "the argument `Y = 1` names the outcome `Y` of its own term",
+    "span": {
+      "start": 23,
+      "end": 28
+    },
+    "suggestion": {
+      "message": "a variable cannot be intervened on in its own counterfactual"
+    }
+  },
+  {
+    "code": "Q102",
+    "severity": "error",
+    "message": "level 3 is out of range for `Y`, which has levels 0 to 1",
+    "span": {
+      "start": 32,
+      "end": 33
+    },
+    "suggestion": {
+      "message": "`Y` has 2 levels"
+    }
+  }
+]

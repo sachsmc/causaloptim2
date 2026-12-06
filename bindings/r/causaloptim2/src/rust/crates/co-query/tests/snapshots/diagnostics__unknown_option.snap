@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"ATE(X -> Y; trea = 1)\")"
+---
+query: "ATE(X -> Y; trea = 1)"
+---- rendered
+error[Q003]: unknown shorthand option `trea`
+  | ATE(X -> Y; trea = 1)
+  |             ^^^^
+  = help: did you mean `treat`?
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "unknown shorthand option `trea`",
+    "span": {
+      "start": 12,
+      "end": 16
+    },
+    "suggestion": {
+      "message": "did you mean `treat`?",
+      "edit": {
+        "span": {
+          "start": 12,
+          "end": 16
+        },
+        "text": "treat"
+      }
+    }
+  }
+]

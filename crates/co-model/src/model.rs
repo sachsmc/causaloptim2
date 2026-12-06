@@ -6,14 +6,15 @@ use serde_json::Value;
 
 use crate::diag::{codes, join_names, Diagnostic, FixAction, LoadError, Severity};
 use crate::file::{CoboundFile, Role};
+use crate::observation::{check_observation, Observation};
 
 /// Index of a variable in declaration order.
 pub type VarId = usize;
 /// A set of variables.
 pub type VarSet = BTreeSet<VarId>;
 
-/// The newest `.cobound` minor version this reader implements (schema 1.0.x).
-pub const SUPPORTED_MINOR: u64 = 0;
+/// The newest `.cobound` minor version this reader implements (schema 1.1.x).
+pub const SUPPORTED_MINOR: u64 = 1;
 
 /// Reserved words of the query grammar that cannot be names.
 pub const RESERVED_WORDS: [&str; 7] = ["p", "ATE", "CDE", "NDE", "NIE", "PNS", "via"];
@@ -47,19 +48,6 @@ pub struct SidesOverride {
     pub left: VarSet,
     /// Outcome side.
     pub right: VarSet,
-}
-
-/// Observation regime.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub enum Observation {
-    /// The full joint distribution of all observed variables.
-    Joint,
-    /// Only units with the given levels of the selection variables are observed
-    /// (provisional, card X1).
-    Selection {
-        /// Variable -> observed level.
-        condition: BTreeMap<VarId, u32>,
-    },
 }
 
 /// A sensitivity parameter (exact rational bounds as `(numerator, denominator)`).
@@ -519,7 +507,8 @@ impl Model {
         }
 
         // Observation regime.
-        let observation = check_observation(&doc, &index, &variables, &mut diags);
+        let minor = schema_minor(&doc.schema_version);
+        let observation = check_observation(&doc, &index, &variables, minor, &mut diags);
 
         // Parameters.
         let parameters = check_parameters(&doc, &index, &mut diags);
@@ -791,91 +780,12 @@ fn check_schema_version(version: &str, diags: &mut Vec<Diagnostic>) {
     diags.push(Diagnostic::error(codes::SCHEMA_VERSION, msg).at("/schema_version"));
 }
 
-fn check_observation(
-    doc: &CoboundFile,
-    index: &HashMap<String, VarId>,
-    variables: &[Variable],
-    diags: &mut Vec<Diagnostic>,
-) -> Observation {
-    let Some(obs) = &doc.observation else {
-        return Observation::Joint;
-    };
-    match obs.regime.as_str() {
-        "joint" => {
-            if let Some(k) = obs.fields.keys().next() {
-                diags.push(
-                    Diagnostic::error(
-                        codes::BAD_OBSERVATION,
-                        format!("The joint observation regime has no field '{k}'."),
-                    )
-                    .at(format!("/observation/{k}")),
-                );
-            }
-            Observation::Joint
-        }
-        "selection" => {
-            for k in obs.fields.keys().filter(|k| k.as_str() != "condition") {
-                diags.push(
-                    Diagnostic::error(
-                        codes::BAD_OBSERVATION,
-                        format!("The selection observation regime has no field '{k}'."),
-                    )
-                    .at(format!("/observation/{k}")),
-                );
-            }
-            let mut condition = BTreeMap::new();
-            match obs.fields.get("condition") {
-                Some(Value::Object(map)) if !map.is_empty() => {
-                    for (var, lv) in map {
-                        let path = format!("/observation/condition/{var}");
-                        let Some(&v) = index.get(var) else {
-                            diags.push(
-                                Diagnostic::error(
-                                    codes::BAD_SELECTION_CONDITION,
-                                    format!("Selection condition names undeclared variable '{var}'."),
-                                )
-                                .at(path),
-                            );
-                            continue;
-                        };
-                        match lv.as_u64() {
-                            Some(l) if l < u64::from(variables[v].levels) => {
-                                condition.insert(v, l as u32);
-                            }
-                            _ => diags.push(
-                                Diagnostic::error(
-                                    codes::BAD_SELECTION_CONDITION,
-                                    format!(
-                                        "Selection condition {var} = {lv} is not a level of {var} (0 to {}).",
-                                        variables[v].levels - 1
-                                    ),
-                                )
-                                .at(path)
-                                .with_nodes([var.clone()]),
-                            ),
-                        }
-                    }
-                }
-                _ => diags.push(
-                    Diagnostic::error(
-                        codes::BAD_OBSERVATION,
-                        "The selection regime needs a non-empty `condition` object such as {\"S\": 1}.",
-                    )
-                    .at("/observation"),
-                ),
-            }
-            Observation::Selection { condition }
-        }
-        other => {
-            diags.push(
-                Diagnostic::error(
-                    codes::UNSUPPORTED_REGIME,
-                    format!("Observation regime '{other}' is not implemented (supported: joint, selection)."),
-                )
-                .at("/observation/regime"),
-            );
-            Observation::Joint
-        }
+/// The minor version of a well-formed `1.m.p` schema version.
+fn schema_minor(version: &str) -> Option<u64> {
+    let parts: Vec<&str> = version.split('.').collect();
+    match parts.as_slice() {
+        ["1", m, _] => m.parse().ok(),
+        _ => None,
     }
 }
 

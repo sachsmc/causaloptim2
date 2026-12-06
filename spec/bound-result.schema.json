@@ -9,7 +9,7 @@
   "properties": {
     "$schema": {"type": "string"},
     "schema_version": {
-      "description": "Semantic version of the bound-result format; this schema is 1.1.0 (1.1 adds the bound kind 'average'; affine-only results are still written as 1.0.0). Same compatibility policy as .cobound (spec/README.md §3).",
+      "description": "Semantic version of the bound-result format; schema 1.1.0 adds the bound kind 'average' and optional observable `do` for experimental arms. Results requiring neither feature use 1.0.0. Same compatibility policy as .cobound (spec/README.md §3).",
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
@@ -106,9 +106,9 @@
     "name": {"type": "string", "pattern": "^[A-Za-z][A-Za-z0-9]*$"},
     "level": {"type": "integer", "minimum": 0},
     "symbol": {
-      "description": "Observable identifier form p_<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*(__<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*)?",
+      "description": "Observable identifier form p_<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*(__<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*)?(__do_<NAME>_<LEVEL>(_<NAME>_<LEVEL>)*)? (the `__do_` part, schema 1.1, for experimental-arm observables).",
       "type": "string",
-      "pattern": "^p_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*(__[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*)?$"
+      "pattern": "^p_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*(__[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*)?(__do_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*)(_[A-Za-z][A-Za-z0-9]*_(0|[1-9][0-9]*))*)?$"
     },
     "rational": {
       "description": "Exact rational as a canonical reduced string: 'p/q' with q >= 2 and gcd(p, q) = 1, or an integer without '/1'. Zero is '0'. Reducedness is checked by validate.py.",
@@ -194,6 +194,13 @@
         },
         "given": {
           "type": "object",
+          "propertyNames": {"$ref": "#/$defs/name"},
+          "additionalProperties": {"$ref": "#/$defs/level"}
+        },
+        "do": {
+          "description": "(1.1) Intervention of an experimental-arm observable p{O(V = v) = o} (observation regimes, card X1; spec/observation-regimes.md): variable -> level. Omitted for observational data. A writer emits schema_version 1.1.0 only when some observable has `do`.",
+          "type": "object",
+          "minProperties": 1,
           "propertyNames": {"$ref": "#/$defs/name"},
           "additionalProperties": {"$ref": "#/$defs/level"}
         },

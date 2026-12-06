@@ -1,0 +1,164 @@
+//! Builds the vendored cddlib (exact `GMPRATIONAL` arithmetic) and the C shim with `cc`.
+//!
+//! Everything compiled here lives in this crate (`vendor/`, `csrc/`); the build never touches
+//! the network. The arithmetic comes from one of two Cargo features:
+//!
+//! * `gmp` (default): full GMP.
+//!   - `GMP_PREFIX` unset: link the system GMP (`-lgmp`). Its header must be on the C
+//!     compiler's default include path (Debian/Ubuntu: `libgmp-dev`).
+//!   - `GMP_PREFIX=<prefix>`: use `<prefix>/include/gmp.h` and link `<prefix>/lib/libgmp.a`
+//!     statically (redistributable app/wheel builds, wasm builds).
+//! * `mini-gmp`: compile the vendored mini-gmp/mini-mpq from GMP 6.3.0. Exact and
+//!   dependency-free, but about 8x slower than GMP (spec/decisions/wasm.md). It takes
+//!   precedence when both features are enabled.
+//!
+//! For `wasm32-unknown-unknown` the C code is compiled as `wasm32-wasip1` objects against the
+//! wasi-sdk sysroot given in `WASI_SYSROOT` (see spec/decisions/wasm.md); the Rust crate that
+//! produces the final module (co-wasm) must supply `malloc`/`free` and the WASI stubs.
+use std::env;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+/// The cddlib sources compiled twice: as is (exact, `dd_*`) and as the generated
+/// floating-point twin (`ddf_*`), exactly as `lib-src/Makefile.gmp.am` builds `libcddgmp`.
+const CDD_C: [&str; 6] = [
+    "cddcore.c",
+    "cddlp.c",
+    "cddmp.c",
+    "cddio.c",
+    "cddlib.c",
+    "cddproj.c",
+];
+const CDD_H: [&str; 3] = ["cdd.h", "cddmp.h", "cddtypes.h"];
+
+fn main() {
+    let out = PathBuf::from(env::var("OUT_DIR").unwrap());
+    let target = env::var("TARGET").unwrap();
+    let crate_dir = PathBuf::from(env::var("CARGO_MANIFEST_DIR").unwrap());
+    let mini = env::var("CARGO_FEATURE_MINI_GMP").is_ok();
+    let gmp = env::var("CARGO_FEATURE_GMP").is_ok();
+    if !mini && !gmp {
+        panic!("co-poly: enable one arithmetic feature: `gmp` (default) or `mini-gmp`");
+    }
+    for v in ["GMP_PREFIX", "WASI_SYSROOT"] {
+        println!("cargo:rerun-if-env-changed={v}");
+    }
+    println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-changed=csrc");
+    println!("cargo:rerun-if-changed=vendor");
+
+    let cdd = crate_dir.join("vendor/cddlib/lib-src");
+    let gen = out.join("cddgen");
+    fs::create_dir_all(&gen).unwrap();
+
+    let mut b = cc::Build::new();
+    // Vendored third-party C: do not drown the build log in its warnings.
+    b.warnings(false).opt_level(3);
+    if !target.starts_with("wasm32") && env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows")
+    {
+        // cddlib calls into GMP for every arithmetic operation; with a shared libgmp, calling
+        // through the GOT instead of the PLT is measurably faster (~2.5% on the IV-ternary
+        // H->V benchmark). Ignored where the compiler does not support it.
+        b.flag_if_supported("-fno-plt");
+    }
+
+    if target == "wasm32-unknown-unknown" {
+        let sysroot = PathBuf::from(env::var("WASI_SYSROOT").expect(
+            "co-poly: WASI_SYSROOT (wasi-sdk sysroot) is required for wasm32-unknown-unknown",
+        ));
+        // No libc on this target: compile the C as wasm32-wasip1 objects (same C ABI; the
+        // later --target wins over cc's) and link wasi-sdk's libc.a into the module.
+        b.flag("--target=wasm32-wasip1");
+        b.flag(format!("--sysroot={}", sysroot.display()));
+        println!(
+            "cargo:rustc-link-search=native={}",
+            sysroot.join("lib/wasm32-wasip1").display()
+        );
+        println!("cargo:rustc-link-lib=static=c");
+        if !mini {
+            // Full GMP's invalid.c/errno.c call raise(SIGFPE): wasi-libc's signal emulation.
+            println!("cargo:rustc-link-lib=static=wasi-emulated-signal");
+            println!("cargo:rustc-link-lib=static=wasi-emulated-getpid");
+        }
+    }
+
+    for f in CDD_H.iter().chain(CDD_C.iter()) {
+        let src = fs::read_to_string(cdd.join(f)).unwrap();
+        let twin = f.replace(".h", "_f.h").replace(".c", "_f.c");
+        fs::write(gen.join(&twin), sed_gmp(&src, f)).unwrap();
+        if f.ends_with(".c") {
+            b.file(cdd.join(f));
+            b.file(gen.join(&twin));
+        }
+    }
+    b.file(cdd.join("setoper.c"));
+    b.file(crate_dir.join("csrc/shim_cdd.c"));
+    b.include(&gen).include(&cdd).define("GMPRATIONAL", None);
+
+    let gmp_prefix = env::var("GMP_PREFIX").ok().filter(|s| !s.is_empty());
+    if mini {
+        let mg = crate_dir.join("vendor/mini-gmp");
+        // csrc/mini/gmp.h is a stand-in that includes mini-gmp.h and mini-mpq.h, so the
+        // unmodified cddlib sources compile against mini-gmp.
+        b.include(crate_dir.join("csrc/mini")).include(&mg);
+        b.file(mg.join("mini-gmp.c")).file(mg.join("mini-mpq.c"));
+    } else if let Some(p) = &gmp_prefix {
+        b.include(Path::new(p).join("include"));
+    }
+    b.compile("copolycdd");
+
+    if !mini {
+        match &gmp_prefix {
+            Some(p) => {
+                println!(
+                    "cargo:rustc-link-search=native={}",
+                    Path::new(p).join("lib").display()
+                );
+                println!("cargo:rustc-link-lib=static=gmp");
+            }
+            None => println!("cargo:rustc-link-lib=gmp"),
+        }
+    }
+}
+
+/// Port of the `SED_GMP` rule in cddlib's `lib-src/Makefile.gmp.am`, which generates the
+/// floating-point twin (`*_f.c`, `*_f.h`) of each source file.
+///
+/// sed applies its expressions in order to each line; expressions with the `g` flag replace
+/// every match, the others only the first match on the line. Both are reproduced here, so the
+/// output is byte-identical to the Makefile's (the header comment names the bare file).
+fn sed_gmp(src: &str, from: &str) -> String {
+    // (pattern, replacement, global)
+    let reps: [(&str, &str, bool); 13] = [
+        ("dd_", "ddf_", true),
+        ("cddf_", "cdd_", true),
+        ("mytype", "myfloat", true),
+        ("#include \"cdd.h\"", "#include \"cdd_f.h\"", false),
+        (
+            "#include \"cddtypes.h\"",
+            "#include \"cddtypes_f.h\"",
+            false,
+        ),
+        ("#include \"cddmp.h\"", "#include \"cddmp_f.h\"", false),
+        ("__CDD_H", "__CDD_HF", false),
+        ("__CDD_HFF", "__CDD_HF", false),
+        ("__CDDMP_H", "_CDDMP_HF", false),
+        ("__CDDTYPES_H", "_CDDTYPES_HF", false),
+        ("GMPRATIONAL", "ddf_GMPRATIONAL", true),
+        ("ARITHMETIC", "ddf_ARITHMETIC", true),
+        ("CDOUBLE", "ddf_CDOUBLE", true),
+    ];
+    let mut out = format!("/* generated automatically from {from} */\n");
+    for line in src.split_inclusive('\n') {
+        let mut s = line.to_string();
+        for (pat, rep, global) in reps {
+            s = if global {
+                s.replace(pat, rep)
+            } else {
+                s.replacen(pat, rep, 1)
+            };
+        }
+        out.push_str(&s);
+    }
+    out
+}

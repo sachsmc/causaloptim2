@@ -32,6 +32,14 @@ pub mod codes {
     pub const RIGHT_SIDE_ENLARGED: &str = "L207";
     /// `L208`: the model has no query (the objective is empty).
     pub const NO_QUERY: &str = "L208";
+    /// `L209`: an observed table omits a conditioning-side variable that is not a deterministic
+    /// function of the other conditioning-side variables, so its cells pool several strata
+    /// (with data-dependent weights `p{W_L}`, not a linear map of `p(W_R | W_L)`), and the
+    /// sides are fixed.
+    pub const TABLE_POOLS_STRATA: &str = "L209";
+    /// `L210` (info): an observed table has no outcome-side variable; it only describes the
+    /// conditioning side, carries no information about the bounds and is ignored.
+    pub const TABLE_WITHOUT_OUTCOMES: &str = "L210";
 }
 
 /// One diagnostic.

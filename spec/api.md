@@ -67,7 +67,7 @@ is an error. Monotone edges and sides are set with the functions below, not in t
 | inspect | `variables(m)`, `edges(m)`, `latent_sets(m)`, `monotone_edges(m)` | `m.variables`, `m.edges`, `m.latent_sets`, `m.monotone_edges` | Data frames / lists of dicts |
 | edit | `add_edge(m, from, to)`, `remove_edge()`, `add_latent(m, members)`, `remove_latent()`, `set_levels(m, levels, labels = NULL)` | same names as `Model` methods | |
 | monotone edges | `set_monotone(m, edges)` with edges as `"Z -> X"` strings | `m.set_monotone(edges)` | `query-language.md` §6.2 |
-| observation regime | `set_observation(m, regime = "joint", ...)` | `m.set_observation(regime="joint", **fields)` | e.g. `regime = "selection", condition = list(S = 1)` (card X1) |
+| observation regime | `set_observation(m, regime = "joint", ...)` | `m.set_observation(regime="joint", **fields)` | e.g. `regime = "selection", condition = list(S = 1)`; `regime = "marginal", tables = list(list(variables = c("X", "Z")), list(variables = c("Y", "Z")))`; `arms = list(list(do = list(X = 1), observe = "Y"))` (card X1; fields as in `observation-regimes.md`) |
 | side override | `set_sides(m, left, right)`; `set_sides(m, NULL)` restores automatic | `m.set_sides(left, right)` | |
 | metadata | `set_metadata(m, title = , description = , citation = )` | `m.set_metadata(...)` | |
 | checks | `check_model(m)` | `m.check()` | Diagnostics table: DAG, Conditions 1–4 for the chosen partition, latent sets that span sides, suggested fixes |
@@ -149,9 +149,17 @@ re-check from the bound result and its model, no LP), `mint_at` (exact primal LP
 
 | Purpose | R | Python | Formats |
 |---|---|---|---|
-| bounds as text or code | `export(b, format, file = NULL, ...)` | `co.export(b, format, file=None, **opts)` | `"latex"` (options `prob = "P"` or `"Pr"`, `env = "cases"` or `"align"`), `"mathml"`, `"markdown"`, `"text"`, `"json"` (bound-result), `"r"`, `"python"`, `"js"`, `"stan"`, `"julia"` (generated functions named by `name =`, observables as arguments in identifier form) |
+| bounds as text or code | `export(b, format, file = NULL, ...)` | `co.export(b, format, file=None, **opts)` | `"latex"` (options `prob = "P"` or `"Pr"`, `env = "cases"` or `"align"`, `notation = "full"` (`P(X = 1 \| Z = 0)`) or `"subscript"` (`p_{1\|0}` plus a legend), `standalone`, `uppercase`), `"mathml"` (`prob`, `notation`, `standalone`, `uppercase`), `"markdown"` (`math = TRUE` for LaTeX blocks), `"text"` (`style = "report"` or `"1x"`, the causaloptim 1.x `MAX {...}` strings with 1.x parameter names, whose digit order is `order =` the 1.x graph variable order), `"json"` (bound-result), `"r"`, `"python"`, `"js"`, `"stan"`, `"julia"` (generated functions `NAME_lower`, `NAME_upper`, `NAME_check`, `NAME` named by `name =` (default `"bounds"`), observables as arguments in identifier form, the dictionary and model hash in comments). Rust: `co_bounds::export::{export, ExportOptions, Format}`; CLI: `causaloptim2 export <bounds.json> --format ...` |
 | LaTeX shortcut | `latex(b, prob = "P")` | `co.latex(b, prob="P")` | Same as `export(b, "latex")` |
 | LP files | `export_lp(problem, format, file = NULL, side = "lower", at = NULL)` | `co.export_lp(problem, format, file=None, side="lower", at=None)` | `"cdd_ine"` (dual H-rep, as fed to cddlib), `"lrs"`, `"mps"`, `"lp"` (CPLEX LP; numeric at `at = probs`), `"json"` |
+
+Rust `co_bounds::export::export_any` accepts schema 1.0 affine and schema 1.1 averaged
+results; `export` remains the affine API. Averaged exports retain the weighted sums of
+stratum-specific maxima/minima. Generated functions treat a zero-weight stratum as zero;
+when its conditional cells are unavailable, supply `NA` (R) or `NaN` (other languages)
+in those columns. Implications involving unavailable cells are skipped. The generated
+wrappers still require the observable columns; standard probability constraints are not
+checked. The legacy `1x` text style cannot represent averaged bounds and is rejected.
 
 ## 9. Simulation helpers
 

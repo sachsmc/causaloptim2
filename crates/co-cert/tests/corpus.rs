@@ -96,21 +96,21 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
         .filter(|p| p.to_string_lossy().ends_with(".expected.json"))
         .collect();
     paths.sort();
-    assert_eq!(paths.len(), 38, "corpus case count");
+    // 38 cases from 1.x plus the 4 observation-regime cases of card X1
+    assert_eq!(paths.len(), 42, "corpus case count");
     let (mut n_cases, mut n_terms, mut n_points, mut n_rejected, mut n_outside) = (0, 0, 0, 0, 0);
     let mut failures = Vec::new();
     for path in &paths {
         let exp = read(path);
         let id = exp["case"].as_str().unwrap().to_string();
+        // cases without a corpus `.cobound` (latent variables) run from the co-bounds fixtures,
+        // which leave those variables out of the observed table (`marginal` regime, card X1)
         let model = match exp["model"]["cobound"].as_str() {
             Some(f) => Model::from_path(dir.join(f)).unwrap(),
             None => Model::from_path(fixtures.join(format!("{id}.cobound")))
                 .unwrap_or_else(|e| panic!("{id}: no model: {e}")),
         };
-        let opts = SolveOptions {
-            hidden: co_bounds::hidden::from_extensions(&model),
-            ..SolveOptions::default()
-        };
+        let opts = SolveOptions::default();
         let mut s = match solve(&model, &opts, &CddBackend) {
             Ok(s) => s,
             Err(e) => {
@@ -258,7 +258,9 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
         "certificates: {n_cases} cases, {n_terms} terms certified, {n_points} sample points with verified witnesses (both sides), {n_outside} points outside the model rejected; {n_rejected} cases rejected as expected"
     );
     assert!(failures.is_empty(), "{}", failures.join("\n"));
-    assert_eq!(n_cases, 36);
+    // 36 solvable 1.x cases plus the 4 observation-regime cases of card X1; the points outside
+    // the model are the infeasible extra point of iv_ate and that of iv_experimental_arm
+    assert_eq!(n_cases, 40);
     assert_eq!(n_rejected, 2);
-    assert_eq!(n_outside, 1);
+    assert_eq!(n_outside, 2);
 }

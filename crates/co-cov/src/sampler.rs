@@ -154,12 +154,19 @@ impl ScmSampler {
         if model.query().is_none() {
             return Err(CovError::input("the model has no query"));
         }
-        if !matches!(model.observation(), co_model::Observation::Joint) {
+        if !model.observation().is_joint() {
             return Err(CovError::input(
                 "the audit sampler supports the joint observation regime only",
             ));
         }
-        if !co_bounds::hidden::from_extensions(model).is_empty() {
+        if model
+            .document()
+            .extensions
+            .as_ref()
+            .and_then(|x| x.get("x-hidden"))
+            .and_then(serde_json::Value::as_array)
+            .is_some_and(|a| a.iter().any(serde_json::Value::is_string))
+        {
             return Err(CovError::input(
                 "the audit sampler does not support hidden variables (extensions.x-hidden)",
             ));
