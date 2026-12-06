@@ -37,9 +37,10 @@ taken from \code{...}.}
 \item{exact}{Return \code{gmp::bigq} values for the point bounds.}
 }
 \value{
-A list with \code{point} (the bounds at the observed data), \code{ci} (named \code{lower} and
-\code{upper}: the confidence limits for the lower and the upper bound), \code{level}, \code{method},
-\code{n_boot} and \code{replicates} (a data frame with the replicate bounds).
+A list with \code{point} (the bounds at the observed data), \code{ci} (a list with \code{lower} and
+\code{upper}, each a named vector \code{c(lo, hi)}: the confidence interval for the lower bound and
+for the upper bound), \code{level}, \code{method}, \code{n_boot} and \code{replicates} (a data frame with the
+replicate bounds).
 }
 \description{
 Resamples the data and evaluates the bounds at every replicate, giving a confidence interval

@@ -65,6 +65,7 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   }
   .co_need_igraph()
   info <- .co_1x_graph_info(g)
+  .co_1x_check_query_vars(effectt, constraints, info)
   renames <- .co_1x_renames(info$observed)
   query_2x <- .co_1x_rename(effectt, renames)
   constraints_2x <- vapply(as.character(constraints %||% character(0)),
@@ -187,8 +188,41 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   list(
     variables = variables, edges = edges, latent_sets = latent_sets,
     monotone_edges = mono, sides = sides, observed = observed, parents = parents,
+    latent_names = nm[is_lat],
     levels = stats::setNames(as.integer(lv[obs_idx]), observed)
   )
+}
+
+#' Reject a 1.x query that refers to a latent variable
+#'
+#' 1.x allows queries over the response functions of latent variables (its "latent" vertex flag,
+#' e.g. the true outcome in a measurement-error model). causaloptim2's queries are probabilities
+#' of observed variables, so such a model cannot be converted.
+#' @keywords internal
+.co_1x_check_query_vars <- function(effectt, constraints, info) {
+  lat <- setdiff(info$latent_names %||% character(0), info$observed)
+  if (!length(lat)) {
+    return(invisible(NULL))
+  }
+  txt <- c(effectt, as.character(constraints %||% character(0)))
+  for (nm in lat) {
+    pat <- paste0("(?<![A-Za-z0-9_])", .co_escape(nm), "(?![A-Za-z0-9_])")
+    if (any(vapply(txt, function(s) grepl(pat, s, perl = TRUE), logical(1)))) {
+      .co_abort(list(list(
+        code = "X102", severity = "error",
+        message = sprintf(
+          paste0(
+            "the 1.x query refers to `%s`, which is latent in the 1.x graph. causaloptim2 queries are ",
+            "probabilities of observed variables only, so the 1.x bounds over the response function of a ",
+            "latent variable cannot be converted. Re-specify the model with `%s` observed if that is what ",
+            "you mean, or keep using causaloptim 1.x for this analysis."
+          ),
+          nm, nm
+        )
+      )))
+    }
+  }
+  invisible(NULL)
 }
 
 # ------------------------------------------------------------------ names
@@ -246,7 +280,7 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   if (any(levels_v > 9L)) {
     return(NULL)
   }
-  obs <- s$observables
+  obs <- as.character(unlist(s$observables, use.names = FALSE))
   out <- vapply(obs, function(id) {
     parts <- strsplit(as.character(id), "__", fixed = TRUE)[[1]]
     parse_part <- function(txt) {
@@ -254,6 +288,10 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
         return(stats::setNames(integer(0), character(0)))
       }
       bits <- strsplit(txt, "_", fixed = TRUE)[[1]]
+      # identifier form: a leading "p" prefix, then variable/level pairs
+      if (length(bits) && identical(bits[1], "p")) {
+        bits <- bits[-1]
+      }
       if (length(bits) %% 2L != 0L) {
         return(NULL)
       }
@@ -265,9 +303,11 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     if (is.null(ev) || is.null(gi) || any(grepl("^do_", names(c(ev, gi))))) {
       return(NA_character_)
     }
+    # 1.x parameter names: "p" + levels of the outcome-side variables + "_" + levels of the
+    # conditioning-side variables (the trailing underscore is kept when there are none).
     paste0(
-      "p", paste(ev[right[right %in% names(ev)]], collapse = ""),
-      if (length(gi)) paste0("_", paste(gi[left[left %in% names(gi)]], collapse = "")) else ""
+      "p", paste(ev[right[right %in% names(ev)]], collapse = ""), "_",
+      paste(gi[left[left %in% names(gi)]], collapse = "")
     )
   }, character(1))
   if (any(is.na(out))) {
@@ -348,7 +388,7 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
             paste0(
               "the 1.x query cannot be converted: its path completion is triggered for %s, ",
               "which has an observed parent, so 1.1.0's coefficients come from an event that ",
-              "depends on the left side (spec/query-language.md §5.7, case D4). Write the ",
+              "depends on the left side (spec/query-language.md section 5.7, case D4). Write the ",
               "explicit nested query you mean instead."
             ), sQuote(b)
           )
@@ -359,7 +399,7 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   args <- term$args %||% list()
   for (p in names(paths)) {
     nodes <- strsplit(p, " -> ", fixed = TRUE)[[1]]
-    if (length(nodes) < 3L) next
+    if (length(nodes) < 2L) next
     args <- .co_insert_path(args, nodes, paths[[p]])
   }
   term$args <- args
@@ -434,6 +474,10 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
 .co_insert_path <- function(args, nodes, level) {
   k <- length(nodes)
   # nodes[k] is the outcome; the argument added to it is nodes[k-1] (nested) or nodes[1] (set)
+  if (k == 2L) {
+    # a direct edge root -> outcome: the outcome gets the forced level of the root
+    return(.co_merge_one(args, list(type = "set", var = list(name = nodes[1]), level = list(value = level))))
+  }
   if (k == 3L) {
     inner <- list(list(type = "set", var = list(name = nodes[1]), level = list(value = level)))
     return(.co_merge_nested(args, nodes[2], inner))

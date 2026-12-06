@@ -6,6 +6,12 @@
 \usage{
 co_api(request)
 }
+\arguments{
+\item{request}{A JSON string with an \code{op} member and that operation's fields.}
+}
+\value{
+The JSON response envelope as a string.
+}
 \description{
 The single R entry point: a JSON request in, a JSON envelope out.
 }

@@ -31,7 +31,10 @@ test_that("read_cobound + solve on iv_ate: 8+8 Balke-Pearl terms, print and form
   expect_equal(ev$upper, rat("304/991"))
   expect_true(ev$valid)
   expect_equal(length(ev$violations[[1]]), 0L)
-  expect_equal(ev$lower_term, 1L)
+  # the reported active term must itself attain the bound at p
+  co <- lower_terms(b)$coefficients[[ev$lower_term]]
+  pnum <- vapply(probs, rat, numeric(1))
+  expect_equal(sum(co * pnum[names(co)]), ev$lower)
 })
 
 test_that("confounded_x3_1v0 gives Manski bounds (1 term per side)", {

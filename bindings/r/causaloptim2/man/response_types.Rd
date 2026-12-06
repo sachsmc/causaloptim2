@@ -10,10 +10,13 @@ response_types(problem)
 \item{problem}{A \code{co_problem} from \code{\link[=compile_model]{compile_model()}}.}
 }
 \value{
-A list with \code{variables} (one entry per right-side variable: its parents and remaining
-response functions) and \code{types} (one row per response type: \code{name}, \code{name_1x}, its function
-index per variable, and the merged column it belongs to).
+A data frame with one row per response type. The \code{functions} attribute is a list with
+one entry per right-side variable: its name, its parents and the table of its response
+functions.
 }
 \description{
-Response types of a compiled problem
+One row per (merged) right-side response type: its code name, the familiar label where one
+exists (\verb{X:complier Y:never-taker}), its 1.x \code{q} name, the merged column it belongs to, and
+one column per right-side variable giving the index of its response function. The response
+function tables themselves (one per variable) are attached as the \code{functions} attribute.
 }

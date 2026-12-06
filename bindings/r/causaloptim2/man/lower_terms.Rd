@@ -13,8 +13,6 @@ upper_terms(b, exact = FALSE)
 \item{b}{A \code{co_bounds}.}
 
 \item{exact}{Return \code{gmp::bigq} coefficients instead of doubles.}
-
-\item{side}{\code{"lower"} or \code{"upper"}.}
 }
 \value{
 A data frame with one row per term: \code{term}, \code{constant}, and \code{coefficients} (a list

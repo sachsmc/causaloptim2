@@ -22,3 +22,14 @@ Solves the primal LP at \code{probs} (proposal §3.3 step 4): the exact lower an
 an attaining response-type distribution, with no vertex enumeration. This is the fast path
 for applying bounds to data.
 }
+\section{Exactness}{
+
+The engine is exact, and a double \code{p} is read as its shortest decimal rational, so a \code{p} that
+is only \emph{approximately} a distribution of the model (every \code{p} computed in floating point,
+including \code{sample_distribution()}) is generally a hair outside it and the LP is infeasible.
+Pass exact rationals for such \code{p}: character values such as
+\code{observable_probs(b, counts = d, exact = TRUE)} or a row of
+\code{\link[=sample_distribution_rational]{sample_distribution_rational()}}. \code{\link[=evaluate]{evaluate()}} has no such requirement, because it only
+evaluates the bound terms at \code{p}.
+}
+

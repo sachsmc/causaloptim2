@@ -6,6 +6,12 @@
 \usage{
 co_bounds_text(bounds_json)
 }
+\arguments{
+\item{bounds_json}{A bound-result JSON string.}
+}
+\value{
+The engine's text rendering.
+}
 \description{
 The engine's bound result rendered as text (used by \code{print}/\code{format}).
 }

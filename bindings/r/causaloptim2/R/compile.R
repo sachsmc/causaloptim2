@@ -15,9 +15,10 @@
 compile_model <- function(m, hyperarc = FALSE, merge_columns = TRUE) {
   .co_check_model(m)
   if (isTRUE(hyperarc)) {
-    stop("the hyperarc encoding is not available in this build (card P3); use hyperarc = FALSE",
-      call. = FALSE
-    )
+    .co_abort(list(list(
+      code = "B301", severity = "error",
+      message = "the hyperarc encoding is not available in this build (card P3); use hyperarc = FALSE"
+    )))
   }
   res <- .co_call("compile",
     model = m$json,
@@ -146,14 +147,33 @@ model_size <- function(m) {
 
 #' Response types of a compiled problem
 #'
+#' One row per (merged) right-side response type: its code name, the familiar label where one
+#' exists (`X:complier Y:never-taker`), its 1.x `q` name, the merged column it belongs to, and
+#' one column per right-side variable giving the index of its response function. The response
+#' function tables themselves (one per variable) are attached as the `functions` attribute.
+#'
 #' @param problem A `co_problem` from [compile_model()].
-#' @return A list with `variables` (one entry per right-side variable: its parents and remaining
-#'   response functions) and `types` (one row per response type: `name`, `name_1x`, its function
-#'   index per variable, and the merged column it belongs to).
+#' @return A data frame with one row per response type. The `functions` attribute is a list with
+#'   one entry per right-side variable: its name, its parents and the table of its response
+#'   functions.
 #' @export
 response_types <- function(problem) {
   .co_check_problem(problem)
-  problem$compile$response_types
+  rt <- problem$compile$response_types
+  types <- rt$types %||% list()
+  vars <- vapply(rt$variables %||% list(), function(v) as.character(v$variable), character(1))
+  out <- data.frame(
+    name = vapply(types, function(t) as.character(t$name), character(1)),
+    label = vapply(types, function(t) as.character(t$name), character(1)),
+    name_1x = vapply(types, function(t) as.character(t$name_1x %||% NA_character_), character(1)),
+    merged_column = vapply(types, function(t) as.integer(t$merged_column) + 1L, integer(1)),
+    stringsAsFactors = FALSE
+  )
+  for (i in seq_along(vars)) {
+    out[[vars[i]]] <- vapply(types, function(t) as.integer(unlist(t$functions)[i]) + 1L, integer(1))
+  }
+  attr(out, "functions") <- rt$variables
+  out
 }
 
 #' The `P` matrix of a compiled problem
@@ -166,8 +186,8 @@ response_types <- function(problem) {
 #' @param type `"P"`, `"Pstar"` or `"Lambda"`.
 #' @param exact Return `gmp::bigq`/character rationals instead of doubles (`"Pstar"` and
 #'   `"Lambda"` are symbolic and always character).
-#' @return A matrix (numeric for `"P"`, character for `"Pstar"`, a named character vector for
-#'   `"Lambda"`).
+#' @return A matrix: numeric for `"P"`, character for `"Pstar"`, and the diagonal matrix `Λ`
+#'   (left-side marginals on the diagonal, named by observable) for `"Lambda"`.
 #' @export
 p_matrix <- function(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE) {
   .co_check_problem(problem)
@@ -195,12 +215,11 @@ p_matrix <- function(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE) {
   blocks <- lam$row_block
   marg <- as.character(unlist(lam$left_marginals))
   if (type == "Lambda") {
-    out <- rep("1", nr)
+    out <- matrix("0", nr, nr, dimnames = list(rows, rows))
     for (i in seq_len(nr)) {
       b <- blocks[[i]]
-      if (!is.null(b)) out[i] <- marg[b + 1L]
+      if (!is.null(b)) out[i, i] <- marg[b + 1L]
     }
-    names(out) <- rows
     return(out)
   }
   out <- matrix("0", nr, nc, dimnames = list(rows, cols))
@@ -281,10 +300,8 @@ lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
     return(out)
   }
   var_names <- as.character(unlist(out$variable_names))
-  out$A_eq <- matrix(as.character(unlist(out$A_eq)), nrow = length(out$A_eq), byrow = TRUE,
-                     dimnames = list(NULL, var_names))
-  out$A_ineq <- matrix(as.character(unlist(out$A_ineq)), nrow = length(out$A_ineq), byrow = TRUE,
-                       dimnames = list(NULL, var_names))
+  out$A_eq <- .co_char_matrix(out$A_eq, var_names)
+  out$A_ineq <- .co_char_matrix(out$A_ineq, var_names)
   out$b_eq <- as.character(unlist(out$b_eq))
   out$b_eq_kind <- as.character(unlist(out$b_eq_kind))
   out$b_ineq <- as.character(unlist(out$b_ineq))
@@ -293,6 +310,16 @@ lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
   out$row_names <- as.character(unlist(out$row_names))
   out$observables <- as.character(unlist(out$observables))
   out
+}
+
+#' @keywords internal
+.co_char_matrix <- function(rows, var_names) {
+  nr <- length(rows)
+  if (nr == 0L) {
+    return(matrix(character(0), 0L, length(var_names), dimnames = list(NULL, var_names)))
+  }
+  matrix(as.character(unlist(rows)), nrow = nr, byrow = TRUE,
+         dimnames = list(NULL, var_names))
 }
 
 #' Dual vertices of a compiled problem

@@ -32,13 +32,19 @@ solve.co_model <- function(m, backend = "auto", prune = TRUE, hyperarc = FALSE,
   .co_check_model(m)
   backend <- match.arg(backend, c("auto", "cddlib", "lrslib", "native"))
   if (!backend %in% c("auto", "cddlib")) {
-    stop(sprintf(
-      "backend %s is not available in this build (only \"cddlib\"; lrslib is card P2)",
-      sQuote(backend)
-    ), call. = FALSE)
+    .co_abort(list(list(
+      code = "B301", severity = "error",
+      message = sprintf(
+        "backend %s is not available in this build (only \"cddlib\"; lrslib is card P2)",
+        sQuote(backend)
+      )
+    )))
   }
   if (isTRUE(hyperarc)) {
-    stop("the hyperarc encoding is not available in this build (card P3)", call. = FALSE)
+    .co_abort(list(list(
+      code = "B301", severity = "error",
+      message = "the hyperarc encoding is not available in this build (card P3); use hyperarc = FALSE"
+    )))
   }
   res <- .co_call("solve",
     model = m$json,
@@ -95,10 +101,18 @@ solve_many <- function(models, ..., parallel = TRUE) {
 #'   1.x names for a `from_causaloptim()` model).
 #' @param exact Return `gmp::bigq` values instead of doubles.
 #' @return A list with `lower`, `upper` (the values) and `q` (the attaining distributions).
+#' @section Exactness:
+#' The engine is exact, and a double `p` is read as its shortest decimal rational, so a `p` that
+#' is only *approximately* a distribution of the model (every `p` computed in floating point,
+#' including `sample_distribution()`) is generally a hair outside it and the LP is infeasible.
+#' Pass exact rationals for such `p`: character values such as
+#' `observable_probs(b, counts = d, exact = TRUE)` or a row of
+#' [sample_distribution_rational()]. [evaluate()] has no such requirement, because it only
+#' evaluates the bound terms at `p`.
 #' @export
 solve_at <- function(m, probs, exact = FALSE) {
   .co_check_model(m)
-  res <- .co_call("solve_at", model = m$json, at = .co_probs_json(probs))
+  res <- .co_call_at("solve_at", m, probs)
   out <- list(
     lower = .co_num(list(res$lower$value), exact)[[1]],
     upper = .co_num(list(res$upper$value), exact)[[1]],
@@ -108,6 +122,38 @@ solve_at <- function(m, probs, exact = FALSE) {
     )
   )
   out
+}
+
+#' Call an engine operation at a distribution, hinting at exactness when it fails
+#' @keywords internal
+.co_call_at <- function(op, m, probs, extra = list()) {
+  args <- c(list(op = op, model = m$json, at = .co_probs_json(probs)), extra)
+  tryCatch(
+    do.call(.co_call, args),
+    co_error = function(e) {
+      df <- e$diagnostics
+      if (is.null(df) || !nrow(df)) {
+        stop(e)
+      }
+      if (any(df$code %in% c("C401", "B305"))) {
+        df$fix[df$code %in% c("C401", "B305")] <- .co_exact_p_hint(probs)
+      }
+      .co_abort(df)
+    }
+  )
+}
+
+#' The exactness hint for a distribution given as doubles
+#' @keywords internal
+.co_exact_p_hint <- function(probs) {
+  if (is.character(probs)) {
+    return(NA_character_)
+  }
+  paste0(
+    "the engine is exact, and a double `p` is read as its shortest decimal rational, so it is ",
+    "generally a hair outside the model. Pass exact rationals: character values such as ",
+    "`observable_probs(b, counts = d, exact = TRUE)` or a row of `sample_distribution_rational()`."
+  )
 }
 
 #' @keywords internal
@@ -123,7 +169,6 @@ solve_at <- function(m, probs, exact = FALSE) {
 #' Bound terms
 #'
 #' @param b A `co_bounds`.
-#' @param side `"lower"` or `"upper"`.
 #' @param exact Return `gmp::bigq` coefficients instead of doubles.
 #' @return A data frame with one row per term: `term`, `constant`, and `coefficients` (a list
 #'   column of named numeric vectors).

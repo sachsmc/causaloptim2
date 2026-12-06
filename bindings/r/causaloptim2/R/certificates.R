@@ -58,10 +58,19 @@ certificates <- function(x, side = c("lower", "upper"), witnesses = TRUE, exact 
 #' @export
 print.co_certificates <- function(x, ...) {
   cat("<co_certificates>\n")
-  cat("  validity:", nrow(x$validity), "terms; sharpness:", nrow(x$sharpness), "witnesses",
-    if (nrow(x$unattained)) paste0("; ", nrow(x$unattained), " terms attained nowhere") else "",
-    "\n", sep = ""
-  )
+  if (!is.null(x$witnesses)) {
+    cat("  witnesses:", nrow(x$witnesses), "at the given distribution\n", sep = "")
+  } else {
+    una <- if (!is.null(x$unattained) && nrow(x$unattained) > 0) {
+      paste0("; ", nrow(x$unattained), " terms attained nowhere")
+    } else {
+      ""
+    }
+    cat("  validity:", nrow(x$validity), "terms; sharpness:", nrow(x$sharpness), "witnesses",
+      una, "\n",
+      sep = ""
+    )
+  }
   invisible(x)
 }
 
@@ -82,12 +91,7 @@ certify_at <- function(x, probs, side = c("lower", "upper"), exact = TRUE) {
   side <- match.arg(side, c("lower", "upper"), several.ok = TRUE)
   m <- .co_model_of(x)
   b <- if (inherits(x, "co_bounds")) x else NULL
-  res <- .co_call("certificates",
-    model = m$json,
-    at = .co_probs_json(probs),
-    side = as.list(side),
-    options = list(merge_columns = TRUE)
-  )
+  res <- .co_call_at("certificates", m, probs, extra = list(side = as.list(side), options = list(merge_columns = TRUE)))
   w <- res$witnesses %||% list()
   out <- list(
     witnesses = data.frame(
@@ -99,6 +103,7 @@ certify_at <- function(x, probs, side = c("lower", "upper"), exact = TRUE) {
     )
   )
   attr(out, "bounds") <- b
+  attr(out, "model") <- m
   attr(out, "probs") <- probs
   structure(out, class = "co_certificates")
 }
@@ -132,24 +137,43 @@ verify_certificate <- function(cert, probs = NULL) {
   }
   if (inherits(cert, "co_certificates")) {
     b <- attr(cert, "bounds")
+    m <- attr(cert, "model") %||% (if (!is.null(b)) b$model else NULL)
     p <- probs %||% attr(cert, "probs")
-    if (is.null(b) || is.null(p)) {
-      stop("verifying a `certify_at()` result needs the bound result and the distribution", call. = FALSE)
+    if (is.null(m) || is.null(p)) {
+      stop("verifying a `certify_at()` result needs the model and the distribution", call. = FALSE)
     }
-    at <- solve_at(b$model, p, exact = TRUE)
+    at <- solve_at(m, p)
+    pr <- compile_model(m)
+    P <- p_matrix(pr)
+    pv <- .co_rat_to_double(unlist(p[rownames(P)]))
+    ob <- objective(pr)
+    av <- as.numeric(ob$alpha[colnames(P)])
+    av[is.na(av)] <- 0
     w <- cert$witnesses
     bad <- list()
     for (i in seq_len(nrow(w))) {
       side <- w$side[i]
-      val <- if (identical(side, "lower")) at$lower else at$upper
-      q <- w$q[[i]]
+      # the engine omits zero entries, so fill the missing columns with zero
+      q <- stats::setNames(rep(0, ncol(P)), colnames(P))
+      qi <- w$q[[i]]
+      if (length(qi)) {
+        hit <- names(qi) %in% colnames(P)
+        q[names(qi)[hit]] <- .co_rat_to_double(as.character(qi))[hit]
+      }
+      val <- as.numeric(if (identical(side, "lower")) at$lower else at$upper)
       problems <- character(0)
-      if (any(q < 0)) problems <- c(problems, "q has a negative entry")
-      if (abs(sum(q) - 1) > 1e-12) problems <- c(problems, "q does not sum to 1")
-      if (abs(sum(w$at[[i]]) - 1) > 1e-12) problems <- c(problems, "p does not sum to 1")
+      if (any(is.na(q))) problems <- c(problems, "q is missing a column")
+      if (any(q < 0, na.rm = TRUE)) problems <- c(problems, "q has a negative entry")
+      if (abs(sum(q, na.rm = TRUE) - 1) > 1e-9) problems <- c(problems, "q does not sum to 1")
+      if (max(abs(as.vector(P %*% q) - pv)) > 1e-9) problems <- c(problems, "P q is not p")
+      if (abs(sum(av * q) + as.numeric(ob$constant) - val) > 1e-9) {
+        problems <- c(problems, "alpha'q is not the bound at p")
+      }
       if (length(problems)) {
         bad[[length(bad) + 1L]] <- data.frame(
-          code = "C401", message = paste0(side, " term ", w$term[i], ": ", paste(problems, collapse = "; "))
+          code = "C401",
+          message = paste0(side, " term ", w$term[i], ": ", paste(problems, collapse = "; ")),
+          stringsAsFactors = FALSE
         )
       }
     }

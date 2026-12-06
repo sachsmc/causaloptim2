@@ -631,7 +631,6 @@ fn mps(lp: &co_cert::BoundsLp, side: Side, p: &[Q]) -> String {
         let c = match r.rel {
             co_lp::RowRel::Eq => "E",
             co_lp::RowRel::Le => "L",
-            _ => "G",
         };
         s.push_str(&format!(" {c}  CON{k:07}\n"));
     }

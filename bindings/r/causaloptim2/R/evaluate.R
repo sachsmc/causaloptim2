@@ -155,6 +155,16 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
   list(variables = I(vars), rows = rows)
 }
 
+#' Names of the model's variables
+#' @keywords internal
+.co_model_vars <- function(b) {
+  m <- b$model
+  if (is.null(m)) {
+    return(character(0))
+  }
+  vapply(m$document$variables, function(v) as.character(v$name), character(1))
+}
+
 #' @keywords internal
 .co_labels_for <- function(b, variable) {
   m <- b$model

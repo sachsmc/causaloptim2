@@ -15,15 +15,22 @@ Description: Compute sharp symbolic bounds on causal effects with exact
   polyhedra of a .cobound model and enumerates their vertices exactly
   with the vendored cddlib (co-poly), yielding lower and upper bounds as
   exact max/min of affine functions of the observable distribution.
-  Bounds can be evaluated on data with exact arithmetic, and the S3
-  co_bounds print method renders them as text. The package is
+  Bounds can be evaluated on data with exact arithmetic, bootstrapped,
+  exported as LaTeX, code or LP files, and certified; causaloptim 1.x
+  models are converted with from_causaloptim(). The package is
   GPL-2.0-or-later (decision D2) because it bundles cddlib.
 License: GPL (>= 2)
 Copyright: See file inst/COPYRIGHTS
 URL: https://github.com/sachsmc/causaloptim2
 Depends: R (>= 4.2)
 Imports: jsonlite
-Suggests: testthat
+Suggests:
+    gmp,
+    igraph,
+    knitr,
+    rmarkdown,
+    testthat
+VignetteBuilder: knitr
 SystemRequirements: Cargo (Rust's package manager), rustc >= 1.90, GMP
   (https://gmplib.org/), xz
 Encoding: UTF-8

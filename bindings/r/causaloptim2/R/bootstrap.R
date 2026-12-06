@@ -15,9 +15,10 @@
 #' @param seed Optional seed for reproducibility.
 #' @param counts A table of cell counts (see [evaluate()]); alternative to `data`.
 #' @param exact Return `gmp::bigq` values for the point bounds.
-#' @return A list with `point` (the bounds at the observed data), `ci` (named `lower` and
-#'   `upper`: the confidence limits for the lower and the upper bound), `level`, `method`,
-#'   `n_boot` and `replicates` (a data frame with the replicate bounds).
+#' @return A list with `point` (the bounds at the observed data), `ci` (a list with `lower` and
+#'   `upper`, each a named vector `c(lo, hi)`: the confidence interval for the lower bound and
+#'   for the upper bound), `level`, `method`, `n_boot` and `replicates` (a data frame with the
+#'   replicate bounds).
 #' @seealso [evaluate()]
 #' @export
 bootstrap <- function(b, data = NULL, n_boot = 1000, level = 0.95,
@@ -47,10 +48,13 @@ bootstrap <- function(b, data = NULL, n_boot = 1000, level = 0.95,
   a <- (1 - level) / 2
   qs <- stats::quantile(lo, probs = c(a, 1 - a), names = FALSE, na.rm = TRUE)
   qu <- stats::quantile(up, probs = c(a, 1 - a), names = FALSE, na.rm = TRUE)
-  if (method == "percentile") {
-    ci <- c(lower = qs[1], upper = qu[2])
+  ci <- if (method == "percentile") {
+    list(lower = c(lo = qs[1], hi = qs[2]), upper = c(lo = qu[1], hi = qu[2]))
   } else {
-    ci <- c(lower = 2 * point$lower[[1]] - qs[2], upper = 2 * point$upper[[1]] - qu[1])
+    list(
+      lower = c(lo = 2 * point$lower[[1]] - qs[2], hi = 2 * point$lower[[1]] - qs[1]),
+      upper = c(lo = 2 * point$upper[[1]] - qu[2], hi = 2 * point$upper[[1]] - qu[1])
+    )
   }
   structure(
     list(
@@ -66,8 +70,14 @@ print.co_bootstrap <- function(x, ...) {
   cat(sprintf(
     "%d%% %s bootstrap CI (%d replicates)\n", round(100 * x$level), x$method, x$n_boot
   ))
-  cat(sprintf("  lower bound: %s  CI [%s, %s]\n", fmt(x$point[["lower"]]), fmt(x$ci[["lower"]]), fmt(x$point[["lower"]])))
-  cat(sprintf("  upper bound: %s  CI [%s, %s]\n", fmt(x$point[["upper"]]), fmt(x$point[["upper"]]), fmt(x$ci[["upper"]])))
+  cat(sprintf(
+    "  lower bound: %s  CI [%s, %s]\n", fmt(x$point[["lower"]]),
+    fmt(x$ci$lower[["lo"]]), fmt(x$ci$lower[["hi"]])
+  ))
+  cat(sprintf(
+    "  upper bound: %s  CI [%s, %s]\n", fmt(x$point[["upper"]]),
+    fmt(x$ci$upper[["lo"]]), fmt(x$ci$upper[["hi"]])
+  ))
   invisible(x)
 }
 
@@ -79,7 +89,13 @@ fmt <- function(x) format(x, digits = 6)
   if (!is.data.frame(data)) {
     stop("`data` must be a data frame", call. = FALSE)
   }
-  vars <- setdiff(names(data), strata)
+  # keep every model variable in the table: the observables may be conditional on the stratum
+  # variable, and resampling within a stratum keeps each stratum's size and level fixed.
+  model_vars <- .co_model_vars(b)
+  vars <- if (length(model_vars)) intersect(names(data), model_vars) else names(data)
+  if (!is.null(strata) && !strata %in% names(data)) {
+    stop(sprintf("the data have no column %s", sQuote(strata)), call. = FALSE)
+  }
   tab <- .co_cell_counts(data, vars, strata)
   if (!is.null(strata)) {
     groups <- split(tab, tab$..stratum)
