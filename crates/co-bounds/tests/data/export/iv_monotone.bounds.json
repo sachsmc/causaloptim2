@@ -1,0 +1,201 @@
+{
+  "schema_version": "1.0.0",
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "query_expanded": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "constraints": [
+    "X(Z = 1) >= X(Z = 0)"
+  ],
+  "lower": {
+    "kind": "max",
+    "terms": [
+      {
+        "constant": "0",
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        }
+      }
+    ]
+  },
+  "upper": {
+    "kind": "min",
+    "terms": [
+      {
+        "constant": "1",
+        "coefficients": {
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        }
+      }
+    ]
+  },
+  "observables": {
+    "p_X_0_Y_0__Z_0": {
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "Z": 0
+      },
+      "display": "p[X=0,Y=0|Z=0]"
+    },
+    "p_X_1_Y_0__Z_0": {
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "Z": 0
+      },
+      "display": "p[X=1,Y=0|Z=0]"
+    },
+    "p_X_0_Y_1__Z_0": {
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "Z": 0
+      },
+      "display": "p[X=0,Y=1|Z=0]"
+    },
+    "p_X_1_Y_1__Z_0": {
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "Z": 0
+      },
+      "display": "p[X=1,Y=1|Z=0]"
+    },
+    "p_X_0_Y_0__Z_1": {
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "Z": 1
+      },
+      "display": "p[X=0,Y=0|Z=1]"
+    },
+    "p_X_1_Y_0__Z_1": {
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "Z": 1
+      },
+      "display": "p[X=1,Y=0|Z=1]"
+    },
+    "p_X_0_Y_1__Z_1": {
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "Z": 1
+      },
+      "display": "p[X=0,Y=1|Z=1]"
+    },
+    "p_X_1_Y_1__Z_1": {
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "Z": 1
+      },
+      "display": "p[X=1,Y=1|Z=1]"
+    }
+  },
+  "observable_constraints": [
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_1_Y_0__Z_0": "-1",
+        "p_X_1_Y_0__Z_1": "1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_1__Z_0": "1",
+        "p_X_0_Y_1__Z_1": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_0__Z_0": "1",
+        "p_X_0_Y_0__Z_1": "-1"
+      }
+    },
+    {
+      "relation": ">=",
+      "constant": "0",
+      "coefficients": {
+        "p_X_0_Y_0__Z_0": "1",
+        "p_X_0_Y_0__Z_1": "-1",
+        "p_X_0_Y_1__Z_0": "1",
+        "p_X_0_Y_1__Z_1": "-1",
+        "p_X_1_Y_0__Z_0": "1",
+        "p_X_1_Y_0__Z_1": "-1"
+      }
+    }
+  ],
+  "sharpness": {
+    "label": "sharp",
+    "reasons": [
+      {
+        "code": "conditions_hold",
+        "message": "Left side {Z}, right side {X, Y}. Conditions 1-4 hold for the drawn model: no edge from the right side to the left side, no latent set spans both sides, and the per-side merge of the latent sets adds no confounding.",
+        "theorem": "CausalOptim.Bound.proposition4_tight"
+      },
+      {
+        "code": "only_r_holds",
+        "message": "Every probability in the query depends only on the right-side response functions (Conditions 5-6 hold syntactically; checked exactly by enumeration).",
+        "theorem": "CausalOptim.Query.AtomicQuery.proposition3"
+      }
+    ]
+  },
+  "model_used": {
+    "sides": {
+      "left": [
+        "Z"
+      ],
+      "right": [
+        "X",
+        "Y"
+      ]
+    },
+    "latent_sets_used": [
+      [
+        "X",
+        "Y"
+      ]
+    ],
+    "latent_sets_added": [],
+    "n_response_types": 12,
+    "n_observables": 8
+  },
+  "provenance": {
+    "engine": "causaloptim2",
+    "engine_version": "0.1.0",
+    "model_hash": "sha256:1fb6a66ad83599aa3f91f1897c03986d280ddf27bec171a1fac60b0ed6dbd982",
+    "backend": "cddlib",
+    "options": {
+      "hyperarc": false,
+      "merge_columns": true,
+      "prune": false,
+      "relax_sides": true
+    }
+  }
+}
