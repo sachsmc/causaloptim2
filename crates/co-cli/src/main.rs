@@ -1,7 +1,7 @@
 //! `causaloptim2`: command line interface.
 //!
 //! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
-//!   auto|cdd|lrs] [--redundancy none|duplicates|full]`: symbolic bounds
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune]`: symbolic bounds
 //!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
 //!   exact validity and sharpness certificates (co-cert).
 //! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
@@ -118,6 +118,15 @@ enum Command {
         /// Do not merge identical columns of the LP.
         #[arg(long)]
         no_merge: bool,
+        /// Reduce the LP using hyperarc fibers (up to 10 million type/configuration pairs).
+        #[arg(long)]
+        hyperarc: bool,
+        /// Enable exact dominance pruning of bound terms.
+        #[arg(long, conflicts_with = "no_prune")]
+        prune: bool,
+        /// Disable dominance pruning of bound terms.
+        #[arg(long, conflicts_with = "prune")]
+        no_prune: bool,
         /// Skip the observable constraints (V->H of the columns of P).
         #[arg(long)]
         no_observable_constraints: bool,
@@ -384,12 +393,16 @@ fn cmd_solve(
     format: Format,
     out: Option<&Path>,
     no_merge: bool,
+    hyperarc: bool,
+    prune: bool,
+    no_prune: bool,
     no_obs: bool,
     certificates: bool,
     backend: BackendArg,
     redundancy: RedundancyArg,
 ) -> Result<(), Failure> {
     let model = load_model(file, format)?;
+    let defaults = SolveOptions::default();
     let opts = SolveOptions {
         compile: CompileOptions {
             merge_columns: !no_merge,
@@ -398,6 +411,14 @@ fn cmd_solve(
         observable_constraints: !no_obs,
         created: None,
         redundancy: redundancy.redundancy(),
+        hyperarc_max_work: hyperarc.then_some(10_000_000),
+        prune: if prune {
+            true
+        } else if no_prune {
+            false
+        } else {
+            defaults.prune
+        },
     };
     let backend = backend.backend();
     let mut s =
@@ -843,6 +864,9 @@ fn run(cli: Cli) -> Result<(), Failure> {
             format,
             out,
             no_merge,
+            hyperarc,
+            prune,
+            no_prune,
             no_observable_constraints,
             certificates,
             backend,
@@ -852,6 +876,9 @@ fn run(cli: Cli) -> Result<(), Failure> {
             format,
             out.as_deref(),
             no_merge,
+            hyperarc,
+            prune,
+            no_prune,
             no_observable_constraints,
             certificates,
             backend,

@@ -42,15 +42,20 @@ pub struct CertContext {
     pub side: Side,
     /// The dual vertices (backend order), `[y₀, y_P, y_B]` each.
     pub vertices: Vec<Vec<Q>>,
-    /// For each vertex, the index of its term in the bound result.
-    pub term_of_vertex: Vec<usize>,
+    /// For each vertex, its result-bound term index, or None if pruned.
+    pub term_of_vertex: Vec<Option<usize>>,
 }
 
 /// Build the certificate context of one side of a solved model (1.x
 /// `prepare_certificates`). The vertices are those enumerated by the solve; no further
 /// enumeration is done. Unlike 1.x, constraint rows (inequalities included) are supported.
 pub fn prepare_certificates(solved: &Solved, side: Side) -> Result<CertContext, CertError> {
-    let lp = BoundsLp::from_problem(solved.compiled.problem())?;
+    let problem = match (&solved.hyperarc, side) {
+        (Some(h), Side::Lower) => &h.lower,
+        (Some(h), Side::Upper) => &h.upper,
+        (None, _) => solved.compiled.problem(),
+    };
+    let lp = BoundsLp::from_problem(problem)?;
     let ds = match side {
         Side::Lower => &solved.lower,
         Side::Upper => &solved.upper,
@@ -64,7 +69,9 @@ pub fn prepare_certificates(solved: &Solved, side: Side) -> Result<CertContext, 
         lp,
         side,
         vertices: ds.generators.points.clone(),
-        term_of_vertex: ds.term_of_vertex.clone(),
+        term_of_vertex: (0..ds.generators.points.len())
+            .map(|i| ds.result_term_of_vertex(i))
+            .collect(),
     })
 }
 
@@ -143,8 +150,8 @@ pub struct CellCertificate {
     pub side: Side,
     /// Index of the vertex in [`CertContext::vertices`].
     pub vertex: usize,
-    /// Index of the vertex's term in the bound result.
-    pub term: usize,
+    /// Index of the vertex's term in the bound result, or None if pruned.
+    pub term: Option<usize>,
     /// The validity witness (the dual vertex).
     pub y: Vec<Q>,
     /// Columns tight at `y` (1.x `tight_basis_candidates`).
@@ -317,7 +324,7 @@ pub fn cell_certificate_at_p(
                 q[j] = v;
             }
             let n_t = tight.len() as u128;
-            Ok(CellCertificate {
+            let cert = CellCertificate {
                 side: ctx.side,
                 vertex: i,
                 term: ctx.term_of_vertex[i],
@@ -327,7 +334,13 @@ pub fn cell_certificate_at_p(
                 witnesses: vec![Witness::Point { q }],
                 witnesses_complete: true,
                 witness_candidate_count: n_t,
-            })
+            };
+            if !verify(lp, &cert, p).all() {
+                return Err(CertError::Backend(
+                    "point witness failed exact verification".into(),
+                ));
+            }
+            Ok(cert)
         }
         LpOutcome::Infeasible => Err(CertError::NoWitness(
             "no nonnegative tight-column witness exists at this p".into(),

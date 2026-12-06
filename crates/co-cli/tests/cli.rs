@@ -733,6 +733,38 @@ fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
 }
 
 #[test]
+fn solve_hyperarc_and_pruning_flags_match_library_options() {
+    let model = co_model::Model::from_json_str(&std::fs::read_to_string(corpus("iv_ate")).unwrap())
+        .unwrap();
+    for (args, hyperarc, prune) in [
+        (vec![], false, co_bounds::SolveOptions::default().prune),
+        (vec!["--prune"], false, true),
+        (vec!["--no-prune"], false, false),
+        (vec!["--hyperarc", "--prune"], true, true),
+        (vec!["--hyperarc", "--no-prune"], true, false),
+    ] {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {} {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let actual: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let opts = co_bounds::SolveOptions {
+            hyperarc_max_work: hyperarc.then_some(10_000_000),
+            prune,
+            ..Default::default()
+        };
+        let expected = co_bounds::solve(&model, &opts, &co_bounds::AutoBackend::default()).unwrap();
+        let expected: Value = serde_json::from_str(&expected.result.to_json_pretty()).unwrap();
+        assert_eq!(actual, expected, "{args:?}");
+    }
+    let out = solve_with("iv_ate", &["--prune", "--no-prune"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
 fn solve_backend_and_redundancy_flags_give_the_same_bounds() {
     // card P2: --backend (auto | cdd | lrs) and --redundancy (none | duplicates | full) never
     // change the bounds; the provenance records the choice
