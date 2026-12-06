@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 1) = 1} p{Y(X = 0) = 1}\")"
+---
+query: "p{Y(X = 1) = 1} p{Y(X = 0) = 1}"
+---- rendered
+error[Q003]: expected `+`, `-` or the end of the query, found `p`
+  | p{Y(X = 1) = 1} p{Y(X = 0) = 1}
+  |                 ^
+  = help: join terms with `+` or `-`
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "expected `+`, `-` or the end of the query, found `p`",
+    "span": {
+      "start": 16,
+      "end": 17
+    },
+    "suggestion": {
+      "message": "join terms with `+` or `-`",
+      "edit": {
+        "span": {
+          "start": 16,
+          "end": 16
+        },
+        "text": "+ "
+      }
+    }
+  }
+]

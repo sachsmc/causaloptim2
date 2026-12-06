@@ -1,0 +1,32 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"constraint\", \"p{Y = 1} < delta\")"
+---
+constraint: "p{Y = 1} < delta"
+---- rendered
+error[Q110]: strict relation `<` in a probability constraint
+  | p{Y = 1} < delta
+  |          ^
+  = help: use `<=`: the feasible set of a linear program must be closed
+---- json
+[
+  {
+    "code": "Q110",
+    "severity": "error",
+    "message": "strict relation `<` in a probability constraint",
+    "span": {
+      "start": 9,
+      "end": 10
+    },
+    "suggestion": {
+      "message": "use `<=`: the feasible set of a linear program must be closed",
+      "edit": {
+        "span": {
+          "start": 9,
+          "end": 10
+        },
+        "text": "<="
+      }
+    }
+  }
+]

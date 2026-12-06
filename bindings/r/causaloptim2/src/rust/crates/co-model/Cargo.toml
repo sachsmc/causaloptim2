@@ -1,0 +1,16 @@
+[package]
+name = "co-model"
+description = "causaloptim2: DAG model with latent confounding and condition checking"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+authors = ["Michael C Sachs"]
+repository = "https://github.com/sachsmc/causaloptim2"
+license = "MIT"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+proptest = "1"

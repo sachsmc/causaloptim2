@@ -1,0 +1,49 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"NDE(X -> Y via Y; level0 = 1, ref = 0, ref = 1)\")"
+---
+query: "NDE(X -> Y via Y; level0 = 1, ref = 0, ref = 1)"
+---- rendered
+error[Q111]: NDE: the mediator `Y` is also the outcome
+  | NDE(X -> Y via Y; level0 = 1, ref = 0, ref = 1)
+  |                ^
+error[Q111]: the option `level0` is not allowed in NDE
+  | NDE(X -> Y via Y; level0 = 1, ref = 0, ref = 1)
+  |                   ^^^^^^^^^^
+  = help: NDE accepts treat, control, level, ref
+error[Q111]: NDE: the option `ref` is given twice
+  | NDE(X -> Y via Y; level0 = 1, ref = 0, ref = 1)
+  |                                        ^^^^^^^
+---- json
+[
+  {
+    "code": "Q111",
+    "severity": "error",
+    "message": "NDE: the mediator `Y` is also the outcome",
+    "span": {
+      "start": 15,
+      "end": 16
+    }
+  },
+  {
+    "code": "Q111",
+    "severity": "error",
+    "message": "the option `level0` is not allowed in NDE",
+    "span": {
+      "start": 18,
+      "end": 28
+    },
+    "suggestion": {
+      "message": "NDE accepts treat, control, level, ref"
+    }
+  },
+  {
+    "code": "Q111",
+    "severity": "error",
+    "message": "NDE: the option `ref` is given twice",
+    "span": {
+      "start": 39,
+      "end": 46
+    }
+  }
+]

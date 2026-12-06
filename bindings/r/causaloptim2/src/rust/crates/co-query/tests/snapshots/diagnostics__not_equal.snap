@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"constraint\", \"X(Z = 1) != X(Z = 0)\")"
+---
+constraint: "X(Z = 1) != X(Z = 0)"
+---- rendered
+error[Q001]: unexpected character `!`
+  | X(Z = 1) != X(Z = 0)
+  |          ^
+  = help: `!=` (not equal) is not supported; use `>=`, `<=`, `==`, `>` or `<`
+---- json
+[
+  {
+    "code": "Q001",
+    "severity": "error",
+    "message": "unexpected character `!`",
+    "span": {
+      "start": 9,
+      "end": 10
+    },
+    "suggestion": {
+      "message": "`!=` (not equal) is not supported; use `>=`, `<=`, `==`, `>` or `<`"
+    }
+  }
+]

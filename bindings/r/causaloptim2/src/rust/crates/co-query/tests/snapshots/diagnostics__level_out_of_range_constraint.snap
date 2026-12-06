@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"constraint\", \"X(Z = 1) == 2\")"
+---
+constraint: "X(Z = 1) == 2"
+---- rendered
+error[Q102]: level 2 is out of range for `X`, which has levels 0 to 1
+  | X(Z = 1) == 2
+  |             ^
+  = help: `X` has 2 levels
+---- json
+[
+  {
+    "code": "Q102",
+    "severity": "error",
+    "message": "level 2 is out of range for `X`, which has levels 0 to 1",
+    "span": {
+      "start": 12,
+      "end": 13
+    },
+    "suggestion": {
+      "message": "`X` has 2 levels"
+    }
+  }
+]

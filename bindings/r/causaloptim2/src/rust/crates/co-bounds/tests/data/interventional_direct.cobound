@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.1.0",
+  "metadata": {
+    "title": "Interventional direct effect with latent copies Am = A, Ay = A",
+    "description": "Corpus case 'interventional_direct' (tests/testthat/test-check-linearity.R:39). Am and Ay are latent copies of A (1.x keeps only the identity response function of each). corpus/cases has no .cobound because .cobound v1 declares observed variables only. Here Am and Ay are declared, restricted to the identity, and left out of the observed table (marginal observation regime, card X1): only A, M and Y are observed. 1.1.0 mis-completes this implicit query silently (deviation D4, spec/query-language.md §5.7: M is left at its natural value), so the harness compares it with 1.x on the explicit nesting (interventional_direct_explicit.*) and checks only the lower bound against the corpus data of the implicit query."
+  },
+  "variables": [
+    {"name": "A", "levels": 2},
+    {"name": "Am", "levels": 2},
+    {"name": "Ay", "levels": 2},
+    {"name": "M", "levels": 2},
+    {"name": "Y", "levels": 2}
+  ],
+  "edges": [
+    {"from": "A", "to": "Am"},
+    {"from": "A", "to": "Ay"},
+    {"from": "Am", "to": "M"},
+    {"from": "Ay", "to": "Y"},
+    {"from": "M", "to": "Y"}
+  ],
+  "latent_sets": [
+    {"members": ["A", "Am", "Ay"], "name": "Ul"},
+    {"members": ["M", "Y"], "name": "Ur"}
+  ],
+  "sides": {"left": ["A", "Am", "Ay"], "right": ["M", "Y"]},
+  "observation": {"regime": "marginal", "tables": [{"variables": ["A", "M", "Y"]}]},
+  "constraints": ["Am(A = 0) = 0", "Am(A = 1) = 1", "Ay(A = 0) = 0", "Ay(A = 1) = 1"],
+  "query": "p{Y(Ay = 1, Am = 1) = 1} - p{Y(Ay = 0, Am = 1) = 1}"
+}

@@ -1,0 +1,35 @@
+Query:    p{Y(X = 1) = 1} - p{Y(X = 0) = 1}
+
+Lower bound = max {
+  -p[X=0,Y=0|Z=0] + p[X=0,Y=0|Z=1] - 2*p[X=0,Y=1|Z=0] - 2*p[X=1,Y=0|Z=0] + p[X=1,Y=0|Z=1],
+  -p[X=0,Y=0|Z=0] + p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=0],
+  -p[X=0,Y=0|Z=0] + p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=0] - p[X=1,Y=0|Z=1],
+  p[X=0,Y=0|Z=0] - p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=0] - p[X=1,Y=0|Z=1],
+  p[X=0,Y=0|Z=0] - p[X=0,Y=0|Z=1] - 2*p[X=0,Y=1|Z=1] + p[X=1,Y=0|Z=0] - 2*p[X=1,Y=0|Z=1],
+  p[X=0,Y=0|Z=0] - p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=1],
+  -p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=0],
+  -p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=1]
+}
+
+Upper bound = min {
+  2 - p[X=0,Y=0|Z=0] - 2*p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=0] - p[X=1,Y=0|Z=1],
+  1 + p[X=0,Y=0|Z=0] - p[X=0,Y=1|Z=1] + p[X=1,Y=0|Z=0] - 2*p[X=1,Y=0|Z=1],
+  2 - p[X=0,Y=0|Z=1] - 2*p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=0] - p[X=1,Y=0|Z=1],
+  1 + p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=0] - 2*p[X=1,Y=0|Z=0] + p[X=1,Y=0|Z=1],
+  1 - p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=0],
+  1 - p[X=0,Y=1|Z=0] - p[X=1,Y=0|Z=1],
+  1 - p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=0],
+  1 - p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=1]
+}
+
+Terms: 8 lower, 8 upper. Observables: 8.
+Observable constraints (testable implications):
+  p[X=0,Y=0|Z=1] + p[X=0,Y=1|Z=1] - p[X=1,Y=0|Z=0] + p[X=1,Y=0|Z=1] >= 0
+  p[X=0,Y=0|Z=0] + p[X=0,Y=1|Z=0] + p[X=1,Y=0|Z=0] - p[X=1,Y=0|Z=1] >= 0
+  1 - p[X=0,Y=0|Z=0] - p[X=0,Y=1|Z=1] >= 0
+  1 - p[X=0,Y=0|Z=1] - p[X=0,Y=1|Z=0] >= 0
+Sharpness: sharp (conditions_hold, only_r_holds)
+Sides: left {Z}, right {X, Y}
+Size: 16 response types (after merging), 8 observables
+Model hash: sha256:594cab0cda49b19c319ef1588ca32b7c52047d5f9c2ddc65b68177b4a244f193
+Engine: causaloptim2 0.1.0 (cddlib)

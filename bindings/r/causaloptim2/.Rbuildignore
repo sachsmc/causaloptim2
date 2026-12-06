@@ -1,0 +1,13 @@
+^src/\.cargo$
+^src/rust/vendor$
+^src/rust/target$
+^src/Makevars$
+^src/Makevars\.win$
+^src/rust/crates/.*/tests$
+^src/rust/crates/.*/examples$
+^src/rust/crates/.*/tools$
+^src/rust/crates/.*/benches$
+^src/rust/crates/co-poly/BENCH\.md$
+^cran-comments\.md$
+^causaloptim2_.*\.tar\.gz$
+^.*\.Rcheck$
