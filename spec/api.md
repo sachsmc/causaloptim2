@@ -173,6 +173,16 @@ re-check from the bound result and its model, no LP), `mint_at` (exact primal LP
 | three bounds side by side | `covariate_bounds(m, covariate, role = c("ancillary", "placed"), data = NULL)` | `co.covariate_bounds(m, covariate, role="ancillary", data=None)` | `cm` (marginal), `ca` (averaged), `co` (optimal, only if the S-augmented model is admissible in 2.0; otherwise reported as unavailable), each with its guarantee label |
 | audits | `audit_covariate(m, covariate, probs = NULL, n_sample = 100)` | `co.audit_covariate(...)` | Prop. 2 sharpness audit (`ca` vs `co`, exact gap, counterexample distribution) and the validity audit |
 
+Rust core (card V1, crate `co-cov`, MIT): `co_cov::condition_bounds(&BoundResult, covariate, level)`,
+`co_cov::average_bounds(&BoundResult, covariate, levels) -> AnyBoundResult` (bound kind `average`, bound-result schema
+1.1; evaluate with `co_bounds::eval::evaluate_any`, render with `co_bounds::text::render_any`),
+`co_cov::covariate_bounds(&CovariateRequest, &CovariateOptions, &dyn PolyBackend) -> CovariateAnalysis` (cm, ca, co,
+the graphical hint, the comparison at data, and both audits in one call; `audit_covariate` is its `audit` member),
+`co_cov::api::covariates` (engine JSON, §12). CLI: `causaloptim2 covariates`. A covariate is `placed` when the model
+contains it and `ancillary` otherwise. co is computed only when the S-augmented model is admissible without side
+relaxation (Conditions 1–2 with OnlyR); otherwise `co.status = "unavailable"` with the engine's diagnostics. The
+validity hint is labelled "hint, not a guarantee". Results on the paper's settings: `spec/reports/covariates.md`.
+
 ## 11. IO and 1.x conversion
 
 | Purpose | R | Python | Notes |
@@ -215,6 +225,7 @@ terminates the worker (WASM) or calls `engine_cancel(job_id)` (Tauri; each reque
 | `export` | `bounds` or `model` (for LP formats); `format` (`latex`, `mathml`, `markdown`, `text`, `json`, `r`, `python`, `js`, `stan`, `julia`, `cdd_ine`, `lrs`, `mps`, `lp`); `options` | `{"text", "mime", "filename"}` |
 | `explain_data` | `model`, `steps` (subset of `response_types`, `p_matrix`, `alpha`, `lp`, `dual_vertices`, `term_map`), `limits` (max rows/cols) | `{"response_types": {"columns", "rows", "labels"}, "p_matrix": {"row_names", "col_names", "entries" (sparse [i, j, value])}, "alpha": {...}, "lp": {...}, "dual_vertices": {...}, "term_map": [{"vertex", "bound", "term"}], "citations": [{"step", "proposition", "theorem"}]}`. Entries as rational strings |
 | `certificates` | `model` or `bounds`, optional `at` (probabilities), `side` | the `certificates` object of the bound-result schema |
+| `covariates` | `model` (the S-augmented model, covariate placed, or the base model for role ancillary), optional `base` (the base model for a placed covariate; default: `model` with S deleted), `covariate`, `levels` (role ancillary), optional `data` (`{"counts": …}` or `{"rows": …}` over the observed variables including S), `samples`, `seed`, `exact` | `co_cov::CovariateAnalysis::to_json`: `{"covariate", "levels", "role", "cm" (bound result), "ca" (bound result with `average` nodes, schema 1.1), "co": {"status": "available" \| "unavailable" \| "not_applicable", "result" \| "reason"}, "hint" ({"label", "holds", "checks"}), "at_data", "audit", "verdicts": {"ordering", "validity", "sharpness"}, "notes"}`. Card V1; Rust `co_cov::api::covariates(request, backend)`. Codes `V501` input, `V502` engine |
 | `check` *(also exposed)* | `model` | `{"diagnostics": [...]}` only: graph and condition checks for the graph editor (A2), without the query |
 | `parse` *(also exposed)* | `text`, `start` (`"query"` or `"constraint"`), optional `model` for name resolution | `{"canonical", "ast", "diagnostics"}` for the query editor (A3) |
 | `version` *(also exposed)* | — | `{"engine_version", "schema_versions": {"cobound", "bound_result"}, "backends": [...], "api_version": "1"}` |

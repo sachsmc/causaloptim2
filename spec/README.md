@@ -45,7 +45,8 @@ Rscript spec/tools/causaloptim1x_result.R iv_med_implicit   # 1.1.0 evidence for
 
 ## 3. Versioning
 
-Both formats carry `schema_version` (semver, currently `1.0.0`).
+Both formats carry `schema_version` (semver, currently `1.0.0`; bound results with covariate-averaged bounds, bound
+kind `average` added by card V1, are written as `1.1.0`, and affine results stay `1.0.0`).
 
 * **Minor** versions only add optional fields, new `observation` regimes or new bound `kind`s. A reader implementing
   `1.m` accepts files `1.m'.x` with `m' ≤ m`, and rejects newer minor versions with an "upgrade" diagnostic.

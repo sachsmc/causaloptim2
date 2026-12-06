@@ -139,11 +139,11 @@ fn prob(j: &Joint, event: &[(&str, u32)], given: &[(&str, u32)]) -> Q {
     mass(&both) / mass(given)
 }
 
+/// An event or conditioning set: `(variable, level)` pairs.
+type Event = Vec<(&'static str, u32)>;
+
 /// A term of the paper: constant plus `coef · P(event | given)`.
-type PaperTerm = (
-    i64,
-    Vec<(i64, Vec<(&'static str, u32)>, Vec<(&'static str, u32)>)>,
-);
+type PaperTerm = (i64, Vec<(i64, Event, Event)>);
 
 fn paper_value(t: &PaperTerm, j: &Joint) -> Q {
     let mut v = num::int(t.0);
@@ -183,7 +183,7 @@ fn match_terms(
 }
 
 /// `p_{yx·zs} = P(Y = y, X = x | Z = z, S = s)` (paper §5.3.1).
-fn pc(y: u32, x: u32, z: u32, s: u32) -> (Vec<(&'static str, u32)>, Vec<(&'static str, u32)>) {
+fn pc(y: u32, x: u32, z: u32, s: u32) -> (Event, Event) {
     (vec![("Y", y), ("X", x)], vec![("Z", z), ("S", s)])
 }
 

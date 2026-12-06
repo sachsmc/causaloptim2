@@ -218,3 +218,30 @@ fn averaged_result_evaluates_on_counts_with_an_empty_stratum() {
         BoundExpr::Affine(_) => panic!("expected an average"),
     }
 }
+
+/// `spec/examples/balke-pearl-covariate-average.bound.json`: the Balke-Pearl bound averaged
+/// over a binary covariate S, the reference document of bound kind `average` for exporters
+/// (B1) and the engine (B2). Regenerate with `CO_COV_UPDATE_REPORT=1`.
+#[test]
+fn spec_example_is_up_to_date() {
+    let root = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../..");
+    let m = Model::from_json_str(
+        &std::fs::read_to_string(root.join("spec/examples/balke-pearl.cobound")).unwrap(),
+    )
+    .unwrap();
+    let b = solve(&m, &SolveOptions::default(), &CddBackend)
+        .unwrap()
+        .result;
+    let doc = average_bounds(&b, "S", 2).unwrap().to_json_pretty();
+    let path = root.join("spec/examples/balke-pearl-covariate-average.bound.json");
+    if std::env::var_os("CO_COV_UPDATE_REPORT").is_some() {
+        std::fs::write(&path, &doc).unwrap();
+    }
+    assert_eq!(
+        std::fs::read_to_string(&path).unwrap_or_default(),
+        doc,
+        "{} is out of date; run CO_COV_UPDATE_REPORT=1 cargo test -p co-cov --test average",
+        path.display()
+    );
+    AnyBoundResult::from_json_any(&doc).unwrap();
+}

@@ -258,6 +258,57 @@ impl CovariateAnalysis {
                 "  symbolic ca = numeric averaging at {} of {} draws",
                 a.average_matches, a.used
             );
+            let joint_text = |j: &crate::joint::Joint| {
+                let total = j.total();
+                j.cells
+                    .iter()
+                    .filter(|(_, p)| !num_traits::Zero::is_zero(*p))
+                    .map(|(k, p)| {
+                        format!(
+                            "{}={}",
+                            k.iter().map(u32::to_string).collect::<String>(),
+                            num::to_string(&(p / &total))
+                        )
+                    })
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            };
+            if let Some(cx) = &a.validity.counterexample {
+                let _ = writeln!(
+                    out,
+                    "  validity counterexample (draw {}): {}{} = {} but the true value is {}",
+                    cx.draw,
+                    cx.bound,
+                    cx.level.map_or(String::new(), |l| format!(" at {s} = {l}")),
+                    num::to_string(&cx.value),
+                    num::to_string(&cx.truth)
+                );
+                let _ = writeln!(
+                    out,
+                    "    P({}) = {{{}}}",
+                    cx.joint.variables.join(", "),
+                    joint_text(&cx.joint)
+                );
+            }
+            if let Some(cx) = a.sharpness.as_ref().and_then(|s| s.counterexample.as_ref()) {
+                let _ = writeln!(
+                    out,
+                    "  sharpness counterexample (draw {}): ca = [{}, {}], co = [{}, {}], gap {} (lower), {} (upper)",
+                    cx.draw,
+                    num::to_string(&cx.ca.lower),
+                    num::to_string(&cx.ca.upper),
+                    num::to_string(&cx.co.lower),
+                    num::to_string(&cx.co.upper),
+                    num::to_string(&cx.gap_lower),
+                    num::to_string(&cx.gap_upper)
+                );
+                let _ = writeln!(
+                    out,
+                    "    P({}) = {{{}}}",
+                    cx.joint.variables.join(", "),
+                    joint_text(&cx.joint)
+                );
+            }
         }
         let _ = writeln!(out, "\n== verdicts ==");
         let _ = writeln!(out, "  ordering:  {}", self.ordering());
