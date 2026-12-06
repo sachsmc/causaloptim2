@@ -3,8 +3,11 @@ Title: Exact Causal Bounds via Vertex Enumeration
 Version: 0.1.0
 Authors@R: c(
   person("Michael C", "Sachs", email = "sachsmc@gmail.com", role = c("aut", "cre")),
-  person("Komei", "Fukuda", role = "ctb",
-    comment = "author of cddlib, bundled via co-poly"),
+  person("Komei", "Fukuda", role = "cph",
+    comment = "copyright holder of cddlib, bundled via co-poly"),
+  person("Free Software Foundation, Inc.", role = "cph",
+    comment = "copyright holder of mini-gmp and the GNU General Public License,
+      bundled via co-poly"),
   person("extendr developers", role = "ctb",
     comment = "extendr-api crate, vendored"))
 Description: Compute sharp symbolic bounds on causal effects with exact
@@ -15,7 +18,8 @@ Description: Compute sharp symbolic bounds on causal effects with exact
   Bounds can be evaluated on data with exact arithmetic, and the S3
   co_bounds print method renders them as text. The package is
   GPL-2.0-or-later (decision D2) because it bundles cddlib.
-License: GPL-2 | file LICENSE
+License: GPL (>= 2)
+Copyright: See file inst/COPYRIGHTS
 URL: https://github.com/sachsmc/causaloptim2
 Depends: R (>= 4.2)
 Imports: jsonlite

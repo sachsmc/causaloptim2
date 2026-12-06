@@ -15,9 +15,9 @@ use extendr_api::prelude::*;
 #[extendr]
 fn solve_cobound_rs(path_or_json: String) -> Result<String, String> {
     let model = if std::path::Path::new(&path_or_json).exists() {
-        Model::from_path(&path_or_json).map_err(|e| format!("{e:?}"))?
+        Model::from_path(&path_or_json).map_err(|e| format!("{e}"))?
     } else {
-        Model::from_json_str(&path_or_json).map_err(|e| format!("{e:?}"))?
+        Model::from_json_str(&path_or_json).map_err(|e| format!("{e}"))?
     };
     let solved =
         solve(&model, &SolveOptions::default(), &CddBackend).map_err(|e| e.to_string())?;

@@ -5,7 +5,7 @@
 * Linux (Ubuntu 22.04), R 4.5.3, rustc 1.90.0, cargo 1.90.0, system GMP 6.2.1
   (libgmp-dev). `R CMD build` followed by `R CMD check --as-cran` passes with
   **0 errors, 0 warnings, 1 NOTE** (verified 2026-12-06, see below). testthat:
-  26 tests, 0 failures.
+  27 tests, 0 failures.
 
 ## NOTE (expected, pre-publication)
 
@@ -14,7 +14,7 @@ the URL `https://github.com/sachsmc/causaloptim2` returns 404 because the
 repository is private/not yet published. It will resolve once the repository
 is made public. "New submission" is expected for a first CRAN submission.
 
-Tarball: `causaloptim2_0.1.0.tar.gz`, 6,244,403 bytes (~5.95 MiB), of which
+Tarball: `causaloptim2_0.1.0.tar.gz`, 6,244,478 bytes (~5.95 MiB), of which
 `src/rust/vendor.tar.xz` is ~5.9 MB (78 vendored crates, xz-compressed).
 The larger CRAN size guidance only gives a NOTE above 5 MB; the vendored
 crates are required by the CRAN Rust policy.
@@ -52,8 +52,10 @@ crates change, first refresh them with `python3 tools/sync_crates.py`
 ## License
 
 GPL-2.0-or-later (decision D2): the package bundles `co-poly`, which vendors
-cddlib (GPL-2.0-or-later). `LICENSE` holds the full GPL-2 text (referenced
-from DESCRIPTION as `License: GPL-2 | file LICENSE`, the only form that
-passes `R CMD check` without a NOTE); the package's copyright note in
-`LICENSE` states GPL-2.0-or-later per D2. `LICENSE.note` lists every vendored
-Rust crate.
+cddlib (GPL-2.0-or-later). DESCRIPTION declares `License: GPL (>= 2)` and
+`Copyright: See file inst/COPYRIGHTS`; `inst/COPYRIGHTS` holds the bundling
+and copyright note (the full GPL-2 text is in `crates/co-poly/COPYING` of
+the repository). Copyright holders of the shipped C sources are declared
+with the `cph` role in `Authors@R` (Komei Fukuda for cddlib; Free Software
+Foundation, Inc. for mini-gmp / the GPL). `LICENSE.note` (package root)
+lists every vendored Rust crate.

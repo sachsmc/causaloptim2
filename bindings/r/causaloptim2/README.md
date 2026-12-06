@@ -12,12 +12,17 @@ print(b)
 ## lower = MAX { ... }
 ## upper = MIN { ... }
 
-evaluate_bounds(b, c(p_X_0_Y_0__Z_0 = 171/991, p_X_0_Y_0__Z_1 = 134/991,
-  p_X_1_Y_0__Z_0 = 311/991, p_X_1_Y_0__Z_1 = 103/991,
-  p_X_0_Y_1__Z_0 = 302/991, p_X_0_Y_1__Z_1 = 357/991,
-  p_X_1_Y_1__Z_0 = 207/991, p_X_1_Y_1__Z_1 = 397/991))
+evaluate_bounds(b, c(p_X_0_Y_0__Z_0 = "171/991", p_X_0_Y_0__Z_1 = "134/991",
+  p_X_1_Y_0__Z_0 = "311/991", p_X_1_Y_0__Z_1 = "103/991",
+  p_X_0_Y_1__Z_0 = "302/991", p_X_0_Y_1__Z_1 = "357/991",
+  p_X_1_Y_1__Z_0 = "207/991", p_X_1_Y_1__Z_1 = "397/991"))
 ## $lower  [1] "-423/991"
 ## $upper  [1] "304/991"
 ```
+
+Pass probabilities as character rationals ("p/q") for exactness. Doubles
+are read as their shortest decimal representation instead, so `171/991`
+as a double is first rounded to binary and then read back as that
+decimal — not as the exact fraction; use the character form above.
 
 License: GPL-2.0-or-later (decision D2; bundles cddlib).

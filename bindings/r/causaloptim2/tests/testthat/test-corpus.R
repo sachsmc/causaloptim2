@@ -77,3 +77,7 @@ test_that("solve_cobound accepts a JSON string as well as a path", {
   expect_true(inherits(b, "co_bounds"))
   expect_equal(length(b$lower$terms), 8)
 })
+
+test_that("invalid input fails with a readable message, not a Debug dump", {
+  expect_error(solve_cobound("{\"x\":1}"), "invalid .cobound model")
+})

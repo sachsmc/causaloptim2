@@ -22,7 +22,8 @@ Useful links:
 
 Other contributors:
 \itemize{
-  \item Komei Fukuda (author of cddlib, bundled via co-poly) [contributor]
+  \item Komei Fukuda (copyright holder of cddlib, bundled via co-poly) [copyright holder]
+  \item Free Software Foundation, Inc. (copyright holder of mini-gmp and the GNU General Public License, bundled via co-poly) [copyright holder]
   \item extendr developers (extendr-api crate, vendored) [contributor]
 }
 
