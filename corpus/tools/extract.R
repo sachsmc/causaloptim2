@@ -594,6 +594,34 @@ read_baseline <- function() {
 fmt_ms <- function(s) if (is.null(s)) "" else sprintf("%.0f", 1000 * s)
 
 write_docs <- function(results, found, baseline) {
+  # The observation-regime cases of card X1 are written by corpus/tools/extract_x1.R; extract.R
+  # neither rewrites nor counts them, but documents them so that a rerun keeps this section.
+  X1_README <- c(
+    "",
+    "## Observation-regime cases (card X1)",
+    "",
+    "Four further cases test observation regimes for which 1.x has no input syntax (`spec/observation-regimes.md`). They are written by",
+    "`Rscript corpus/tools/extract_x1.R` (deterministic; a second run is byte-identical), not by `extract.R`, and are not in the table above:",
+    "",
+    "| id | regime | terms L / U |",
+    "|---|---|---|",
+    "| `iv_bivariate` | `marginal`: Ramsahai's bivariate IV tables {P(X, Z), P(Y, Z)} | 10 / 10 |",
+    "| `iv_experimental_arm` | `joint` plus the arm do(X = 1) observing Y | 4 / 4 |",
+    "| `iv_missing_cell` | `missing_cells`: (X = 1, Y = 0, Z = 1) | 8 / 8 |",
+    "| `iv_missing_x1_z1` | `missing_cells`: {X = 1, Z = 1} | 2 / 2 |",
+    "",
+    "Their `expected.json` has a subset of the keys above (`R`, `c0`, `q_variables`, `parameters`, `dual`, `bounds`, `observable_constraints`, `sampling`, `sample_points`, `extra_points`; `model.observation` names the regime) plus",
+    "`reference`, which says how the data were made:",
+    "",
+    "* 1.x `create_causalmodel` and `create_linearcausalproblem` build the joint model.",
+    "* The observable rows of `R` are replaced by the observed functionals, built in R independently of the Rust engine: a table cell is the sum",
+    "  of the joint rows it pools within a stratum, and an arm cell is the 1.x `c0` of `p{O(V = v) = o}`.",
+    "* 1.x `optimize_effect_2` runs on the result.",
+    "* The missing-cell cases are also run through 1.x's own input, a `p.vals` subset, and give identical `R` and dual vertices.",
+    "* At every sample point `p = M q` the exact LP optima (rcdd `lpcdd`) equal the bounds.",
+    "",
+    "Experimental-arm parameters carry `do` and the symbol form `p_Y_1__do_X_1` (`spec/observable-naming.md` §7). They have no 1.x timing",
+    "baseline.")
   # ---- corpus/README.md
   rows <- character(0)
   for (cs in CASES) {
@@ -674,14 +702,15 @@ write_docs <- function(results, found, baseline) {
     "## Notes",
     "",
     "* **Expected errors.** `iv_med_implicit` and `med_xleft_implicit` are the two known 1.x path-completion failures (note: \"1.x path-completion inconsistency; 2.0 must succeed\"); `iv_med_explicit` and `med_xleft_explicit` are their explicitly nested equivalents. `iv_treated_nonlinear` and `iv_contaminated` are rejected by 1.x for a good reason (the objective is not linear in the DAG); they are recorded so that 2.0 reports a diagnostic instead of a wrong bound.",
-    "* **No `.cobound`.** `interventional_direct` (latent response variables `Am`, `Ay` with edited response functions) and `meas_error_outcome` (latent outcome `Y`) cannot be written in `.cobound` v1, which declares observed variables only. Their 1.x reference data are still recorded.",
+    "* **No `.cobound`.** `interventional_direct` (latent response variables `Am`, `Ay` with edited response functions) and `meas_error_outcome` (latent outcome `Y`) cannot be written in `.cobound` 1.0, which observes every declared variable. Their 1.x reference data are still recorded; co-bounds runs them from fixtures in `crates/co-bounds/tests/data` that use the `.cobound` 1.1 `marginal` observation regime (card X1).",
     "* **Latent nodes with one child** (`Ul -+ Z`) have no effect on the model and are dropped from `latent_sets`.",
-    "* **Outcome-dependent sampling** cases use `observation: {regime: \"selection\", condition: {S: 1}}` (provisional shape, card X1).",
+    "* **Outcome-dependent sampling** cases use `observation: {regime: \"selection\", condition: {S: 1}}` (card X1, `spec/observation-regimes.md` §4: the selected cells are known population probabilities, exactly as 1.x).",
     "* **Graph files.** `test-graphs/*.RData|rds` are checked to describe the same graph as the case they are listed with (`unconfounded_xy`, `confounded_xy`, `iv_ate`, `med_total`, `two_ivs`); `MIV-bounds-result.RData` is the old result checked against `two_ivs` (`legacy_check`).",
     "* **Not run in the 1.1.0 test suite.** `iv_z4`, `iv_single_z1` (vignette chunk `eval = FALSE`) are included because the vignette builds them.",
     "* **Differential cases.** `diff-<n>.*` are not written by this script: they are the triaged discrepancies of the differential run against 1.1.0 (card E6), built by `corpus/tools/diff_cases.py` from `corpus/tools/diff_cases.json` and described in `spec/reports/differential.md`. Their `expected.json` has an extra `differential` block (class, root cause, the original 1.x outcome, and the 1.x reference run used). The counts above cover the cases of this script only.")
   skipped <- Filter(function(cs) !is.null(cs$skip), CASES)
   if (length(skipped)) readme <- c(readme, vapply(skipped, function(cs) sprintf("* **Listed, not run: `%s`** -- %s", cs$id, cs$skip), ""))
+  readme <- c(readme, X1_README)
   writeLines(readme, file.path(ROOT, "corpus", "README.md"))
 
   # ---- corpus/coverage.md

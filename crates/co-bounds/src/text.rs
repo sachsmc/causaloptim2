@@ -13,10 +13,18 @@ fn display_name(b: &BoundResult) -> impl Fn(&str) -> String + '_ {
     }
 }
 
-fn bound_text(out: &mut String, title: &str, bound: &Bound, name: &dyn Fn(&str) -> String) {
-    let kw = match bound.kind {
-        BoundKind::Max => "MAX",
-        BoundKind::Min => "MIN",
+fn bound_text(
+    out: &mut String,
+    title: &str,
+    bound: &Bound,
+    name: &dyn Fn(&str) -> String,
+    uppercase: bool,
+) {
+    let kw = match (bound.kind, uppercase) {
+        (BoundKind::Max, true) => "MAX",
+        (BoundKind::Min, true) => "MIN",
+        (BoundKind::Max, false) => "max",
+        (BoundKind::Min, false) => "min",
     };
     let _ = writeln!(out, "{title} = {kw} {{");
     let n = bound.terms.len();
@@ -31,8 +39,13 @@ fn bound_text(out: &mut String, title: &str, bound: &Bound, name: &dyn Fn(&str) 
     let _ = writeln!(out, "}}");
 }
 
-/// The bound result as readable text (display-form observables).
+/// The bound result as readable text (display-form observables, `MAX {`/`MIN {`).
 pub fn render(b: &BoundResult) -> String {
+    render_with(b, true)
+}
+
+/// [`render`] with the choice of `MAX`/`MIN` (`uppercase`) or `max`/`min`.
+pub fn render_with(b: &BoundResult, uppercase: bool) -> String {
     let name = display_name(b);
     let mut out = String::new();
     let _ = writeln!(out, "Query:    {}", b.query);
@@ -45,9 +58,9 @@ pub fn render(b: &BoundResult) -> String {
         let _ = writeln!(out, "Constraint: {c}");
     }
     let _ = writeln!(out);
-    bound_text(&mut out, "Lower bound", &b.lower, &name);
+    bound_text(&mut out, "Lower bound", &b.lower, &name, uppercase);
     let _ = writeln!(out);
-    bound_text(&mut out, "Upper bound", &b.upper, &name);
+    bound_text(&mut out, "Upper bound", &b.upper, &name, uppercase);
     let _ = writeln!(out);
     let _ = writeln!(
         out,

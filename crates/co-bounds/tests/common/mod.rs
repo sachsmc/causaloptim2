@@ -385,7 +385,7 @@ pub fn compare(s: &Solved, exp: &Value, out: &mut Outcome) {
         .p
         .rows
         .iter()
-        .map(|o| o.given.clone())
+        .map(|o| o.stratum_key())
         .collect();
     let std = standard_identities(d, &givens);
     let eq_ours: Vec<Vec<Q>> = oc.equations.iter().map(|e| e.row.clone()).collect();

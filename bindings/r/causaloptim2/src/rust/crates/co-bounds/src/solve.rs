@@ -1,0 +1,593 @@
+//! The solve pipeline: `.cobound` model → co-lp construction (sides, response types, OnlyR,
+//! `P`, α, `B`/`d`, merged columns) → dual H-representations → vertex enumeration (backend) →
+//! canonical bound terms (max of lower terms, min of upper terms) → observable constraints →
+//! bound result with sharpness and provenance. Every intermediate is kept in [`Solved`] (D11).
+
+use std::collections::BTreeSet;
+use std::time::{Duration, Instant};
+
+use co_lp::{CompileOptions, Compiled, Diagnostic};
+use co_model::Model;
+use co_query::Severity;
+use serde_json::{json, Map, Value};
+
+use crate::ast::{
+    Bound, BoundKind, BoundResult, ModelUsed, Observable, ObservableDict, Provenance, Sharpness,
+    SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION, SCHEMA_VERSION_1_1,
+};
+use crate::backend::{Generators, HMatrix, PolyBackend};
+use crate::dual::{DualProblem, Side};
+use crate::hash::model_hash;
+use crate::normalize::Domain;
+use crate::num::Q;
+use crate::observable::{
+    observable_constraints, observable_constraints_from_dual, ObservableConstraints,
+};
+
+/// Diagnostic codes added by co-bounds (`B3xx`).
+pub mod codes {
+    /// `B301`: the polyhedral backend failed.
+    pub const BACKEND_FAILED: &str = "B301";
+    /// `B302`: a dual polyhedron has no vertex (the primal LP is infeasible for every `p`,
+    /// e.g. contradictory constraints).
+    pub const NO_VERTEX: &str = "B302";
+    /// `B303`: the model has no query, so there is nothing to bound.
+    pub const NO_QUERY: &str = "B303";
+    /// `B304`: the canonical model (hash) could not be built.
+    pub const HASH_FAILED: &str = "B304";
+    /// `B305`: the constraints are contradictory (no response-type distribution satisfies
+    /// them).
+    pub const INFEASIBLE_CONSTRAINTS: &str = "B305";
+    /// `Q121`: a probability constraint with symbolic parameters (card X2; the bound-result
+    /// schema 1.0 has no parameter coefficients).
+    pub const PARAMETERS_UNSUPPORTED: &str = "Q121";
+}
+
+/// Options of [`solve`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SolveOptions {
+    /// Construction options (column merging, side relaxation, limits).
+    pub compile: CompileOptions,
+    /// Compute the observable constraints (V→H of the columns of `P`).
+    pub observable_constraints: bool,
+    /// `provenance.created`, if wanted (RFC 3339 text; omitted by default for reproducible
+    /// output).
+    pub created: Option<String>,
+}
+
+impl Default for SolveOptions {
+    fn default() -> Self {
+        SolveOptions {
+            compile: CompileOptions::default(),
+            observable_constraints: true,
+            created: None,
+        }
+    }
+}
+
+/// A failed solve: structured diagnostics (errors first).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SolveError {
+    /// The diagnostics.
+    pub diagnostics: Vec<Diagnostic>,
+}
+
+impl SolveError {
+    fn one(code: &str, message: impl Into<String>) -> SolveError {
+        SolveError {
+            diagnostics: vec![Diagnostic::error(code, message)],
+        }
+    }
+
+    /// The codes of all diagnostics.
+    pub fn codes(&self) -> Vec<&str> {
+        self.diagnostics.iter().map(|d| d.code.as_str()).collect()
+    }
+}
+
+impl std::fmt::Display for SolveError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        for d in &self.diagnostics {
+            writeln!(f, "{} [{:?}]: {}", d.code, d.severity, d.message)?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for SolveError {}
+
+/// One side of the dual: the polyhedron, its generators and the vertex → term map.
+#[derive(Clone, Debug)]
+pub struct DualSide {
+    /// The dual polyhedron.
+    pub problem: DualProblem,
+    /// Its generators (backend order).
+    pub generators: Generators,
+    /// For each vertex, the index of its term in the bound.
+    pub term_of_vertex: Vec<usize>,
+}
+
+/// Wall-clock time of each stage.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Timings {
+    /// Model → LP (co-lp).
+    pub compile: Duration,
+    /// Lower-bound vertex enumeration.
+    pub enumerate_lower: Duration,
+    /// Upper-bound vertex enumeration.
+    pub enumerate_upper: Duration,
+    /// Observable constraints (V→H).
+    pub observable_constraints: Duration,
+    /// Everything in [`solve`].
+    pub total: Duration,
+}
+
+/// A solved model with every intermediate.
+#[derive(Clone, Debug)]
+pub struct Solved {
+    /// The bound result.
+    pub result: BoundResult,
+    /// The construction stage.
+    pub compiled: Compiled,
+    /// The observable domain (identities used for canonical terms).
+    pub domain: Domain,
+    /// Lower-bound dual.
+    pub lower: DualSide,
+    /// Upper-bound dual.
+    pub upper: DualSide,
+    /// The observable constraints, if computed.
+    pub observable: Option<ObservableConstraints>,
+    /// Warnings and information from all stages.
+    pub diagnostics: Vec<Diagnostic>,
+    /// Stage timings.
+    pub timings: Timings,
+}
+
+fn theorem(code: &str) -> Option<&'static str> {
+    Some(match code {
+        "conditions_hold" => "CausalOptim.Bound.proposition4_tight",
+        "only_r_holds" => "CausalOptim.Query.AtomicQuery.proposition3",
+        "r_confounding_added" => "CausalOptim.Bound.proposition4_valid",
+        "l_confounding_added" => "CausalOptim.LR.condObs_realizable",
+        _ => return None,
+    })
+}
+
+/// The sharpness reason of a non-default observation regime (Tier A2): the data are a linear
+/// map `m = K p` (plus experimental rows `α_j q = e_j`), so the feasible set is
+/// `{q ∈ Δ : M q = m}` and Prop. 4 carries over (Lean L1, `CausalOptim/Observation.lean`).
+fn regime_reason(compiled: &Compiled, regime: co_model::Regime) -> SharpnessReason {
+    let p = &compiled.problem().p;
+    let n_arm = p.rows.iter().filter(|o| !o.intervention.is_empty()).count();
+    let n_obs = p.rows.len() - n_arm;
+    let (theorem, what) = if n_arm > 0 {
+        (
+            "CausalOptim.Bound.proposition4Fused_tight",
+            format!(
+                "{n_obs} observational and {n_arm} experimental observables: the observational data are a linear map of p(W_R | W_L) and each experimental cell p{{O(V = v) = o}} is an equality row α_j q = e_j of an OnlyR event (data fusion)"
+            ),
+        )
+    } else {
+        (
+            "CausalOptim.Bound.proposition4Obs_tight",
+            format!(
+                "{n_obs} observables, each a sum of cells of p(W_R | W_L) within one conditioning stratum (a linear observation map m = K p)"
+            ),
+        )
+    };
+    // Selection is covered only through the 1.x assumption that makes it a missing-cells map;
+    // L1 does not cover data known only conditionally on the selection (comment on card X1).
+    let selection = if regime == co_model::Regime::Selection {
+        " Selection follows the causaloptim 1.x assumption: the selected cells p{W_R = w_R, S = s | W_L = w_L} are known as population probabilities, so the regime is the joint table with the unselected cells missing; data known only conditionally on the selection (P(. | S = s) with P(S = s) unknown) are not covered."
+    } else {
+        ""
+    };
+    // With right-side confounding added (Corollary 2), Prop. 4 holds for the relaxed model only:
+    // the bounds stay valid for the drawn model but need not be attained.
+    let relaxed = compiled
+        .sharpness_reasons
+        .iter()
+        .any(|c| c == "r_confounding_added");
+    let attained = if relaxed {
+        "valid for every compatible m; attained by the model with the added right-side confounding, but not necessarily by the drawn model (see r_confounding_added)"
+    } else {
+        "valid and attained for every compatible m"
+    };
+    SharpnessReason {
+        code: "regime_linear_map".into(),
+        message: format!(
+            "Observation regime with {what}. The bounds are the extremes of the query over {{q in the simplex : M q = m}}, {attained} (Prop. 4 for linear observation maps).{selection}"
+        ),
+        theorem: Some(theorem.to_string()),
+        details: None,
+    }
+}
+
+fn join(v: &[String]) -> String {
+    v.join(", ")
+}
+
+fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed, regime: co_model::Regime) -> Sharpness {
+    let mut reasons = Vec::new();
+    let added = |side: co_model::Side| -> Vec<String> {
+        mu.latent_sets_added
+            .iter()
+            .filter(|a| a.side == side)
+            .map(|a| format!("{{{}}}", join(&a.members)))
+            .collect()
+    };
+    let sides = format!(
+        "Left side {{{}}}, right side {{{}}}.",
+        join(&mu.sides.left),
+        join(&mu.sides.right)
+    );
+    let mut codes: Vec<&str> = compiled
+        .sharpness_reasons
+        .iter()
+        .map(String::as_str)
+        .filter(|c| *c != "only_r_holds" && *c != "regime_linear_map")
+        .collect();
+    codes.dedup();
+    for code in codes {
+        let message = match code {
+            "conditions_hold" => format!(
+                "{sides} Conditions 1-4 hold for the drawn model: no edge from the right side to the left side, no latent set spans both sides, and the per-side merge of the latent sets adds no confounding."
+            ),
+            "r_confounding_added" => format!(
+                "{sides} The per-side merge of Conditions 3-4 adds right-side confounding the drawn model does not assert ({}); the bounds are valid for the drawn model but may not be attained (Corollary 2).",
+                join(&added(co_model::Side::Right))
+            ),
+            "l_confounding_added" => format!(
+                "{sides} The per-side merge adds left-side confounding the drawn model does not assert ({}); this does not affect sharpness.",
+                join(&added(co_model::Side::Left))
+            ),
+            other => format!("{sides} {other}."),
+        };
+        reasons.push(SharpnessReason {
+            code: code.to_string(),
+            message,
+            theorem: theorem(code).map(str::to_string),
+            details: None,
+        });
+    }
+    if !compiled.only_r.is_empty() {
+        let syntactic = compiled.only_r.iter().all(|c| c.check.syntactic);
+        reasons.push(SharpnessReason {
+            code: "only_r_holds".into(),
+            message: if syntactic {
+                "Every probability in the query depends only on the right-side response functions (Conditions 5-6 hold syntactically; checked exactly by enumeration).".into()
+            } else {
+                "Every probability in the query depends only on the right-side response functions: the exact OnlyR check holds although the syntactic Conditions 5-6 do not.".into()
+            },
+            theorem: theorem("only_r_holds").map(str::to_string),
+            details: None,
+        });
+    }
+    if compiled
+        .sharpness_reasons
+        .iter()
+        .any(|c| c == "regime_linear_map")
+    {
+        reasons.push(regime_reason(compiled, regime));
+    }
+    let label = if compiled
+        .sharpness_reasons
+        .iter()
+        .any(|c| c == "r_confounding_added")
+    {
+        SharpnessLabel::ValidNotGuaranteedSharp
+    } else {
+        SharpnessLabel::Sharp
+    };
+    Sharpness { label, reasons }
+}
+
+fn enumerate(
+    compiled: &Compiled,
+    side: Side,
+    backend: &dyn PolyBackend,
+) -> Result<(DualProblem, Generators), SolveError> {
+    let problem = DualProblem::new(compiled.problem(), side);
+    let generators = backend.h_to_v(&problem.h).map_err(|e| {
+        SolveError::one(
+            codes::BACKEND_FAILED,
+            format!(
+                "{} vertex enumeration of the {} bound failed: {e}",
+                backend.name(),
+                side.as_str()
+            ),
+        )
+    })?;
+    if generators.points.is_empty() {
+        return Err(SolveError::one(
+            codes::NO_VERTEX,
+            format!(
+                "The dual polyhedron of the {} bound has no vertex: the linear program is infeasible for every distribution of the observables (check the constraints).",
+                side.as_str()
+            ),
+        ));
+    }
+    Ok((problem, generators))
+}
+
+/// The bound of one side: canonical terms of the dual vertices, sorted and deduplicated.
+fn terms(problem: DualProblem, generators: Generators, domain: &Domain) -> (Bound, DualSide) {
+    let mut keyed: Vec<(Term, usize)> = Vec::with_capacity(generators.points.len());
+    for (k, y) in generators.points.iter().enumerate() {
+        let mut v = problem.term_of(y);
+        domain.reduce(&mut v);
+        let (c, coeffs) = domain.sparse(&v);
+        keyed.push((
+            Term {
+                constant: crate::ast::Rat(c),
+                coefficients: coeffs,
+                label: None,
+                active: None,
+            },
+            k,
+        ));
+    }
+    keyed.sort_by(|a, b| a.0.sort_key().cmp(&b.0.sort_key()));
+    let mut terms: Vec<Term> = Vec::new();
+    let mut term_of_vertex = vec![0usize; generators.points.len()];
+    for (t, k) in keyed {
+        if terms
+            .last()
+            .is_some_and(|l: &Term| l.constant == t.constant && l.coefficients == t.coefficients)
+        {
+            term_of_vertex[k] = terms.len() - 1;
+        } else {
+            term_of_vertex[k] = terms.len();
+            terms.push(t);
+        }
+    }
+    let kind = match problem.side {
+        Side::Lower => BoundKind::Max,
+        Side::Upper => BoundKind::Min,
+    };
+    (
+        Bound { kind, terms },
+        DualSide {
+            problem,
+            generators,
+            term_of_vertex,
+        },
+    )
+}
+
+/// `{q ≥ 0, 1ᵀq = 1, B q (≤|=) d}` in cdd convention.
+fn constrained_simplex(lp: &co_lp::LinearProblem) -> HMatrix {
+    let n = lp.n_cols();
+    let mut rows = Vec::new();
+    let mut linearity = BTreeSet::new();
+    for j in 0..n {
+        let mut r = vec![crate::num::zero(); n + 1];
+        r[j + 1] = crate::num::one();
+        rows.push(r);
+    }
+    let mut r = vec![crate::num::one(); n + 1];
+    r[0] = crate::num::int(-1);
+    linearity.insert(rows.len());
+    rows.push(r);
+    for c in &lp.constraint_rows {
+        // b·q (≤|=) d  ->  d - b·q (≥|=) 0
+        let mut r = Vec::with_capacity(n + 1);
+        r.push(c.d.constant.0.clone());
+        r.extend(c.b.iter().map(|x| -x.0.clone()));
+        if c.rel == co_lp::RowRel::Eq {
+            linearity.insert(rows.len());
+        }
+        rows.push(r);
+    }
+    HMatrix {
+        dim: n,
+        rows,
+        linearity,
+    }
+}
+
+/// Solve a model: symbolic lower and upper bounds with every intermediate.
+pub fn solve(
+    model: &Model,
+    opts: &SolveOptions,
+    backend: &dyn PolyBackend,
+) -> Result<Solved, SolveError> {
+    let t0 = Instant::now();
+    let hash = model_hash(model.document())
+        .map_err(|e| SolveError::one(codes::HASH_FAILED, e.to_string()))?;
+    let compiled = co_lp::compile(model, &opts.compile).map_err(|e| SolveError {
+        diagnostics: e.diagnostics,
+    })?;
+    let t_compile = t0.elapsed();
+    let Some(query) = model.query() else {
+        return Err(SolveError::one(
+            codes::NO_QUERY,
+            "The model has no query, so there is nothing to bound.",
+        ));
+    };
+    let problem = compiled.problem();
+    if problem.objective.is_none() {
+        return Err(SolveError::one(
+            codes::NO_QUERY,
+            "The model has no query, so there is nothing to bound.",
+        ));
+    }
+    if let Some(r) = problem
+        .constraint_rows
+        .iter()
+        .find(|r| !r.d.parameters.is_empty())
+    {
+        return Err(SolveError {
+            diagnostics: vec![Diagnostic::error(
+                codes::PARAMETERS_UNSUPPORTED,
+                format!(
+                    "Constraint {} uses symbolic parameters ({}); bounds with parameters need card X2 (bound-result schema 1.0 has no parameter coefficients).",
+                    r.constraint,
+                    r.d.parameters
+                        .iter()
+                        .map(|(n, _)| n.as_str())
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                ),
+            )
+            .at(format!("/constraints/{}", r.constraint))],
+        });
+    }
+
+    let symbols: Vec<String> = problem.p.rows.iter().map(|o| o.symbol.clone()).collect();
+    let domain0 = Domain::from_columns(symbols, &problem.p.columns);
+    let givens: Vec<String> = problem.p.rows.iter().map(|o| o.stratum_key()).collect();
+    let has_rows = !problem.constraint_rows.is_empty();
+    let backend_err = |what: &str, e: crate::backend::BackendError| {
+        SolveError::one(
+            codes::BACKEND_FAILED,
+            format!("{} {what} failed: {e}", backend.name()),
+        )
+    };
+    if has_rows {
+        let feasible = backend
+            .is_feasible(&constrained_simplex(problem))
+            .map_err(|e| backend_err("feasibility check", e))?;
+        if !feasible {
+            return Err(SolveError::one(
+                codes::INFEASIBLE_CONSTRAINTS,
+                "No distribution of the response types satisfies the constraints together, so no distribution of the observables is compatible with the model.",
+            ));
+        }
+    }
+
+    let t1 = Instant::now();
+    let (lower_problem, lower_gens) = enumerate(&compiled, Side::Lower, backend)?;
+    let t_lower = t1.elapsed();
+    let t2 = Instant::now();
+    let (upper_problem, upper_gens) = enumerate(&compiled, Side::Upper, backend)?;
+    let t_upper = t2.elapsed();
+
+    let t3 = Instant::now();
+    let (observable, domain) = if !opts.observable_constraints {
+        (None, domain0)
+    } else if has_rows {
+        let (oc, d) = observable_constraints_from_dual(
+            &domain0,
+            &givens,
+            &lower_problem,
+            &lower_gens,
+            backend,
+        )
+        .map_err(|e| backend_err("redundancy removal of the observable constraints", e))?;
+        (Some(oc), d)
+    } else {
+        let oc = observable_constraints(&domain0, &givens, &problem.p.columns, backend)
+            .map_err(|e| backend_err("V→H of the observable polytope", e))?;
+        (Some(oc), domain0)
+    };
+    let t_obs = t3.elapsed();
+    let (lower_bound, lower) = terms(lower_problem, lower_gens, &domain);
+    let (upper_bound, upper) = terms(upper_problem, upper_gens, &domain);
+
+    let observables = ObservableDict(
+        problem
+            .p
+            .rows
+            .iter()
+            .map(|o| {
+                (
+                    o.symbol.clone(),
+                    Observable {
+                        event: o.event.clone(),
+                        given: o.given.clone(),
+                        intervention: o.intervention.clone(),
+                        display: Some(o.display.clone()),
+                    },
+                )
+            })
+            .collect(),
+    );
+    let model_used: ModelUsed = serde_json::to_value(&compiled.model_used)
+        .ok()
+        .and_then(|v| serde_json::from_value(v).ok())
+        .unwrap_or_default();
+    let mut options = Map::new();
+    options.insert("merge_columns".into(), json!(opts.compile.merge_columns));
+    options.insert("relax_sides".into(), json!(opts.compile.relax_sides));
+    options.insert("prune".into(), json!(false));
+    options.insert("hyperarc".into(), json!(false));
+    let result = BoundResult {
+        schema: None,
+        schema_version: if problem.p.rows.iter().any(|o| !o.intervention.is_empty()) {
+            SCHEMA_VERSION_1_1
+        } else {
+            SCHEMA_VERSION
+        }
+        .to_string(),
+        query: query.to_string(),
+        query_expanded: compiled.query_expanded.clone(),
+        constraints: model.constraints().to_vec(),
+        lower: lower_bound,
+        upper: upper_bound,
+        observable_constraints: observable
+            .as_ref()
+            .map(|o| o.listed(&domain))
+            .unwrap_or_default(),
+        observables,
+        sharpness: sharpness(&compiled, &compiled.model_used, model.observation().regime),
+        model_used: Some(model_used),
+        certificates: None,
+        provenance: Provenance {
+            engine: "causaloptim2".into(),
+            engine_version: env!("CARGO_PKG_VERSION").into(),
+            model_hash: hash,
+            backend: Some(backend.name().to_string()),
+            options: Some(options),
+            created: opts.created.clone(),
+            note: None,
+        },
+        extensions: None,
+    };
+    let diagnostics: Vec<Diagnostic> = compiled
+        .diagnostics
+        .iter()
+        .filter(|d| d.severity != Severity::Error)
+        .cloned()
+        .collect();
+    Ok(Solved {
+        result,
+        compiled,
+        domain,
+        lower,
+        upper,
+        observable,
+        diagnostics,
+        timings: Timings {
+            compile: t_compile,
+            enumerate_lower: t_lower,
+            enumerate_upper: t_upper,
+            observable_constraints: t_obs,
+            total: t0.elapsed(),
+        },
+    })
+}
+
+/// Dense term vectors of a bound over a domain (helper for comparisons).
+pub fn dense_terms(domain: &Domain, b: &Bound) -> Result<Vec<Vec<Q>>, String> {
+    b.terms
+        .iter()
+        .map(|t| {
+            let mut v = domain.dense(&t.constant.0, &t.coefficients)?;
+            domain.reduce(&mut v);
+            Ok(v)
+        })
+        .collect()
+}
+
+/// A JSON value with the stage timings in milliseconds.
+pub fn timings_json(t: &Timings) -> Value {
+    let ms = |d: Duration| d.as_secs_f64() * 1000.0;
+    json!({
+        "compile_ms": ms(t.compile),
+        "enumerate_lower_ms": ms(t.enumerate_lower),
+        "enumerate_upper_ms": ms(t.enumerate_upper),
+        "observable_constraints_ms": ms(t.observable_constraints),
+        "total_ms": ms(t.total),
+    })
+}

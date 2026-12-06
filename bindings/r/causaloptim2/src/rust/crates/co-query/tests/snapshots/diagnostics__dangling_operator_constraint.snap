@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"constraint\", \"p{Y = 1} >= 0 +\")"
+---
+constraint: "p{Y = 1} >= 0 +"
+---- rendered
+error[Q004]: unexpected end of input after `+`: expected a term (a probability `p{...}`, a number, a shorthand, a parameter or `(`)
+  | p{Y = 1} >= 0 +
+  |               ^
+---- json
+[
+  {
+    "code": "Q004",
+    "severity": "error",
+    "message": "unexpected end of input after `+`: expected a term (a probability `p{...}`, a number, a shorthand, a parameter or `(`)",
+    "span": {
+      "start": 14,
+      "end": 15
+    }
+  }
+]

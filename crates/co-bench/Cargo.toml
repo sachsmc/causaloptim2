@@ -1,0 +1,44 @@
+[package]
+name = "co-bench"
+description = "causaloptim2: corpus benchmarks (criterion) and the performance gate against causaloptim 1.1.0 (card P1)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+# MIT as source. The `compare` binary does not link co-poly. The benchmarks link co-poly
+# (vendored cddlib) through co-bounds' `cdd` feature, so a built benchmark executable is
+# GPL-2.0-or-later (decision D2, LICENSING.md). Nothing here is distributed.
+license = "MIT"
+publish = false
+
+[[bin]]
+name = "compare"
+path = "src/bin/compare.rs"
+
+[[bench]]
+name = "corpus"
+harness = false
+
+[[example]]
+name = "solve_duals"
+required-features = ["lrs"]
+
+[dependencies]
+clap.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[dev-dependencies]
+co-bounds = { path = "../co-bounds", features = ["cdd"] }
+co-model = { path = "../co-model" }
+co-poly = { path = "../co-poly" }
+criterion = { version = "0.8.2", default-features = false, features = ["cargo_bench_support"] }
+num-bigint = "0.4"
+num-traits = "0.2"
+tempfile = "3"
+
+[features]
+# Card P2: lrslib in the backend selection of the benchmarks (vendored lrslib), and the
+# `enum_lrs_*` groups with CO_BENCH_BACKENDS=1.
+lrs = ["co-bounds/lrs", "co-poly/lrs"]

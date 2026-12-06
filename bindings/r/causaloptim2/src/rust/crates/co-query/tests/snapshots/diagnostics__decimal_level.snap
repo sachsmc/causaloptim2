@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 1.5) = 1}\")"
+---
+query: "p{Y(X = 1.5) = 1}"
+---- rendered
+error[Q003]: expected a level (0, 1, ...), found the number `1.5`: levels are non-negative integers
+  | p{Y(X = 1.5) = 1}
+  |         ^^^
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "expected a level (0, 1, ...), found the number `1.5`: levels are non-negative integers",
+    "span": {
+      "start": 8,
+      "end": 11
+    }
+  }
+]

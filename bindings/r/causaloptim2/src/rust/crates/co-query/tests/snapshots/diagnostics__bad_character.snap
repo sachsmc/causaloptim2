@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y_1 = 1}\")"
+---
+query: "p{Y_1 = 1}"
+---- rendered
+error[Q001]: unexpected character `_`
+  | p{Y_1 = 1}
+  |    ^
+  = help: names may contain only ASCII letters and digits (`[A-Za-z][A-Za-z0-9]*`)
+---- json
+[
+  {
+    "code": "Q001",
+    "severity": "error",
+    "message": "unexpected character `_`",
+    "span": {
+      "start": 3,
+      "end": 4
+    },
+    "suggestion": {
+      "message": "names may contain only ASCII letters and digits (`[A-Za-z][A-Za-z0-9]*`)"
+    }
+  }
+]

@@ -1,0 +1,25 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y = 1; Y = 0}\")"
+---
+query: "p{Y = 1; Y = 0}"
+---- rendered
+warning[W112]: `Y = 1` and `Y = 0` cannot both hold, so this probability is 0
+  | p{Y = 1; Y = 0}
+  |          ^^^^^
+  = help: check the levels; events in `p{...}` are joined by "and"
+---- json
+[
+  {
+    "code": "W112",
+    "severity": "warning",
+    "message": "`Y = 1` and `Y = 0` cannot both hold, so this probability is 0",
+    "span": {
+      "start": 9,
+      "end": 14
+    },
+    "suggestion": {
+      "message": "check the levels; events in `p{...}` are joined by \"and\""
+    }
+  }
+]

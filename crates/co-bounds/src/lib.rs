@@ -11,6 +11,8 @@
 //!   and the testable implications.
 //! * [`hash`]: the canonical model JSON and the model hash of `spec/README.md` §4.
 //! * [`matrices`] and [`text`]: the intermediates as JSON/CSV and the plain-text rendering.
+//! * [`export`]: LaTeX, MathML, Markdown, text and JSON documents, and generated R, Python,
+//!   JavaScript, Stan and Julia functions (card B1).
 //!
 //! ```
 //! # #[cfg(feature = "cdd")] {
@@ -31,8 +33,8 @@ pub mod ast;
 pub mod backend;
 pub mod dual;
 pub mod eval;
+pub mod export;
 pub mod hash;
-pub mod hidden;
 pub mod matrices;
 pub mod normalize;
 pub mod num;
@@ -45,9 +47,11 @@ pub use ast::{
     Bound, BoundKind, BoundResult, BoundValue, Observable, ObservableConstraint, ObservableDict,
     Rat, ReadError, Relation, Sharpness, SharpnessLabel, Term,
 };
+#[cfg(feature = "lrs")]
+pub use backend::LrsBackend;
 #[cfg(feature = "cdd")]
-pub use backend::CddBackend;
-pub use backend::{BackendError, Generators, HMatrix, PolyBackend};
+pub use backend::{AutoBackend, BackendChoice, CddBackend};
+pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend, Redundancy};
 pub use dual::{DualProblem, Side};
 pub use eval::{evaluate, EvalRow};
 pub use hash::{canonical_model, model_hash};

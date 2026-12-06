@@ -1,0 +1,30 @@
+% Bounds exported by causaloptim2 VERSION from a bound result (schema 1.0.0).
+% Query: p{Y(X = 1) = 1} - p{Y(X = 0) = 1}
+% Sharpness: sharp (conditions_hold, only_r_holds)
+% Lower bound: max of 8 term(s). Upper bound: min of 8 term(s).
+% Provenance: model hash sha256:594cab0cda49b19c319ef1588ca32b7c52047d5f9c2ddc65b68177b4a244f193
+% Solved by: causaloptim2 0.1.0 (backend cddlib)
+\[
+\text{Lower bound} = \max \left.\begin{cases}
+  -P(X = 0, Y = 0 \mid Z = 0) + P(X = 0, Y = 0 \mid Z = 1) - 2\,P(X = 0, Y = 1 \mid Z = 0) - 2\,P(X = 1, Y = 0 \mid Z = 0) + P(X = 1, Y = 0 \mid Z = 1), \\
+  -P(X = 0, Y = 0 \mid Z = 0) + P(X = 0, Y = 0 \mid Z = 1) - P(X = 0, Y = 1 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 0), \\
+  -P(X = 0, Y = 0 \mid Z = 0) + P(X = 0, Y = 0 \mid Z = 1) - P(X = 0, Y = 1 \mid Z = 1) - P(X = 1, Y = 0 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 1), \\
+  P(X = 0, Y = 0 \mid Z = 0) - P(X = 0, Y = 0 \mid Z = 1) - P(X = 0, Y = 1 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 1), \\
+  P(X = 0, Y = 0 \mid Z = 0) - P(X = 0, Y = 0 \mid Z = 1) - 2\,P(X = 0, Y = 1 \mid Z = 1) + P(X = 1, Y = 0 \mid Z = 0) - 2\,P(X = 1, Y = 0 \mid Z = 1), \\
+  P(X = 0, Y = 0 \mid Z = 0) - P(X = 0, Y = 0 \mid Z = 1) - P(X = 0, Y = 1 \mid Z = 1) - P(X = 1, Y = 0 \mid Z = 1), \\
+  -P(X = 0, Y = 1 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 0), \\
+  -P(X = 0, Y = 1 \mid Z = 1) - P(X = 1, Y = 0 \mid Z = 1)
+\end{cases}\right\}
+\]
+\[
+\text{Upper bound} = \min \left.\begin{cases}
+  2 - P(X = 0, Y = 0 \mid Z = 0) - 2\,P(X = 0, Y = 1 \mid Z = 1) - P(X = 1, Y = 0 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 1), \\
+  1 + P(X = 0, Y = 0 \mid Z = 0) - P(X = 0, Y = 1 \mid Z = 1) + P(X = 1, Y = 0 \mid Z = 0) - 2\,P(X = 1, Y = 0 \mid Z = 1), \\
+  2 - P(X = 0, Y = 0 \mid Z = 1) - 2\,P(X = 0, Y = 1 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 1), \\
+  1 + P(X = 0, Y = 0 \mid Z = 1) - P(X = 0, Y = 1 \mid Z = 0) - 2\,P(X = 1, Y = 0 \mid Z = 0) + P(X = 1, Y = 0 \mid Z = 1), \\
+  1 - P(X = 0, Y = 1 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 0), \\
+  1 - P(X = 0, Y = 1 \mid Z = 0) - P(X = 1, Y = 0 \mid Z = 1), \\
+  1 - P(X = 0, Y = 1 \mid Z = 1) - P(X = 1, Y = 0 \mid Z = 0), \\
+  1 - P(X = 0, Y = 1 \mid Z = 1) - P(X = 1, Y = 0 \mid Z = 1)
+\end{cases}\right\}
+\]

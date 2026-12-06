@@ -46,11 +46,22 @@ struct Case {
     status: String,
     expected: Value,
     model: Option<Model>,
-    /// Hidden variables (cases without a corpus `.cobound`: fixture in `tests/data`).
-    hidden: Vec<String>,
-    /// True if the model comes from `crates/co-bounds/tests/data` (not expressible in
-    /// `.cobound` v1 without hidden variables).
+    /// The observation regime of the model (`joint` by default).
+    regime: String,
+    /// True if the model comes from `crates/co-bounds/tests/data`: the corpus has no
+    /// `.cobound` because the 1.x model has latent non-`U` variables, which the fixture declares
+    /// and leaves out of the observed tables (`marginal` regime, card X1).
     fixture: bool,
+}
+
+/// The observation regime of a model for the report: the regime name, plus ` + arms` when it
+/// has experimental arms.
+fn regime_label(o: &co_model::Observation) -> String {
+    if o.arms.is_empty() {
+        o.regime.as_str().to_string()
+    } else {
+        format!("{} + arms", o.regime.as_str())
+    }
 }
 
 fn load_cases() -> Vec<Case> {
@@ -80,19 +91,15 @@ fn load_cases() -> Vec<Case> {
                     fixture.then(|| Model::from_path(&f).unwrap_or_else(|e| panic!("{id}: {e}")))
                 }
             };
-            let hidden = model
+            let regime = model
                 .as_ref()
-                .and_then(|m| m.document().extensions.as_ref())
-                .and_then(|x| x.get("x-hidden"))
-                .and_then(Value::as_array)
-                .map(|a| a.iter().map(|s| s.as_str().unwrap().to_string()).collect())
-                .unwrap_or_default();
+                .map_or("joint".to_string(), |m| regime_label(m.observation()));
             Case {
                 id,
                 status,
                 expected,
                 model,
-                hidden,
+                regime,
                 fixture,
             }
         })
@@ -122,20 +129,13 @@ fn load_fixture_reference(id: &str) -> Case {
     assert_eq!(expected["case"].as_str(), Some(id));
     let model =
         Model::from_path(dir.join(format!("{id}.cobound"))).unwrap_or_else(|e| panic!("{id}: {e}"));
-    let hidden = model
-        .document()
-        .extensions
-        .as_ref()
-        .and_then(|x| x.get("x-hidden"))
-        .and_then(Value::as_array)
-        .map(|a| a.iter().map(|s| s.as_str().unwrap().to_string()).collect())
-        .unwrap_or_default();
+    let regime = regime_label(model.observation());
     Case {
         id: id.to_string(),
         status: expected["status"].as_str().unwrap().to_string(),
         expected,
         model: Some(model),
-        hidden,
+        regime,
         fixture: true,
     }
 }
@@ -177,7 +177,7 @@ fn corpus_parity() {
     let update = std::env::var("CO_BOUNDS_UPDATE_REPORT").is_ok_and(|v| v == "1");
     let reps = if update { 5 } else { 1 };
     let cases = load_cases();
-    assert!(cases.len() >= 38, "corpus is missing baseline cases");
+    assert_eq!(cases.len(), 296, "corpus case count");
     let by_id: BTreeMap<&str, &Case> = cases.iter().map(|c| (c.id.as_str(), c)).collect();
     let base = baseline();
     let default_opts = SolveOptions::default();
@@ -200,7 +200,6 @@ fn corpus_parity() {
         let primal_only =
             c.expected["differential"]["reference"].as_str() == Some("stock_error_primal");
         let opts = SolveOptions {
-            hidden: c.hidden.clone(),
             // The two large stock-error problems have no usable 1.x bound reference;
             // verify the computed bounds against the exact primal LP instead. This
             // intentionally does not claim observable-constraint parity.
@@ -233,11 +232,7 @@ fn corpus_parity() {
                     Ok(s) => {
                         let exc = load_fixture_reference(ex);
                         compare(s, &exc.expected, &mut out);
-                        let eopts = SolveOptions {
-                            hidden: exc.hidden.clone(),
-                            ..SolveOptions::default()
-                        };
-                        let se = solve(exc.model.as_ref().unwrap(), &eopts, &CddBackend).unwrap();
+                        let se = solve(exc.model.as_ref().unwrap(), &default_opts, &CddBackend).unwrap();
                         if !s.result.same_bounds(&se.result) {
                             out.problems
                                 .push(format!("bounds differ from {ex} solved by co-bounds"));
@@ -267,11 +262,13 @@ fn corpus_parity() {
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
                 }
                 out.terms
-                    .push_str(&format!(" (hidden: {})", c.hidden.join(", ")));
+                    .push_str(&format!(" (regime: {})", c.regime));
             }
             ("ok", _) => {
                 kind = if c.fixture {
-                    "ok; hidden variables (fixture)"
+                    "ok; latent variables left out of the observed table (fixture)"
+                } else if c.expected["reference"].is_string() {
+                    "ok; X1 observation regime (1.x engine on the observation map)"
                 } else {
                     "ok"
                 };
@@ -279,9 +276,9 @@ fn corpus_parity() {
                     Ok(s) => compare(s, &c.expected, &mut out),
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
                 }
-                if c.fixture {
+                if c.regime != "joint" {
                     out.terms
-                        .push_str(&format!(" (hidden: {})", c.hidden.join(", ")));
+                        .push_str(&format!(" (regime: {})", c.regime));
                 }
             }
             ("expected_error", Some((ex, _))) => {
@@ -438,6 +435,7 @@ fn corpus_parity() {
         cases.len()
     );
     let n_fixture = cases.iter().filter(|c| c.fixture).count();
+    let n_x1 = cases.iter().filter(|c| c.expected["reference"].is_string()).count();
     if update {
         let report = format!(
             "# co-bounds: corpus parity and end-to-end timing (card E5)\n\n\
@@ -447,10 +445,8 @@ Generated by `CO_BOUNDS_UPDATE_REPORT=1 cargo test -p co-bounds --release --test
 {worst_ratio:.4}.\n\n\
 {n_fixture} cases have latent non-`U` variables (a latent outcome measured with error; latent copies of the treatment),\n\
 which `.cobound` v1 cannot declare, so the corpus has no `.cobound` for them. They run from fixtures in\n\
-`crates/co-bounds/tests/data` that declare the variables and hide them with `co_bounds::SolveOptions::hidden`\n\
-(`co_bounds::hidden`: a hidden outcome-side variable is marginalised out of `P`; a hidden conditioning-side variable\n\
-must be a deterministic function of the other conditioning variables, and the strata where it disagrees are dropped).\n\
-This is provisional until card X1 adds observation regimes to `.cobound`.\n\n\
+`crates/co-bounds/tests/data` using the marginal observation regime.\n\n\
+{n_x1} cases use X1 observation maps and references from `corpus/tools/extract_x1.R`.\n\n\
 `interventional_direct` is accepted by 1.1.0 but silently mis-completed (deviation D4, `spec/query-language.md` §5.7,\n\
 `spec/reports/path-completion.md` §6; the 1.x upper bound is invalid). Like the two path-completion cases, it is compared\n\
 with 1.1.0 on its explicit nesting (`crates/co-bounds/tests/data/interventional_direct_explicit.expected.json`, from\n\

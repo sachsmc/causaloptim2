@@ -1,4 +1,4 @@
-# causaloptim2 specification, v1.0.0
+# causaloptim2 specification, v1.1.0
 
 `proposal.md` is the planning document (decisions D1–D14 are binding). The files below are the **contracts** that
 every engine, app and binding card implements (card F2).
@@ -9,7 +9,8 @@ every engine, app and binding card implements (card F2).
 | [`bound-result.schema.json`](bound-result.schema.json) | bound result (JSON Schema 2020-12) |
 | [`query-grammar.ebnf`](query-grammar.ebnf) | query and constraint grammar (superset of 1.x) |
 | [`query-language.md`](query-language.md) | semantics: names, shorthand expansions, **the path-completion rule** (§5), constraints, canonical printing, diagnostic codes |
-| [`observable-naming.md`](observable-naming.md) | observable display form `p[X=1,Y=0\|Z=1]` ⇔ identifier `p_X_1_Y_0__Z_1` |
+| [`observable-naming.md`](observable-naming.md) | observable display form `p[X=1,Y=0\|Z=1]` ⇔ identifier `p_X_1_Y_0__Z_1` (and `p[Y=1\|do(X=1)]` ⇔ `p_Y_1__do_X_1`, schema 1.1) |
+| [`observation-regimes.md`](observation-regimes.md) | observation regimes (Tier A2, card X1, schema 1.1): joint, selection, marginal tables, missing cells, experimental arms; Lean L1 theorems |
 | [`api.md`](api.md) | R/Python API names and the JSON engine API (WASM/Tauri) |
 | [`syntax-inventory.md`](syntax-inventory.md) | every effect/constraint string of causaloptim 1.1.0 and the RJ paper, with the covering production (generated) |
 | [`examples/`](examples/) | example `.cobound` files and the Balke–Pearl bound result |
@@ -45,7 +46,9 @@ Rscript spec/tools/causaloptim1x_result.R iv_med_implicit   # 1.1.0 evidence for
 
 ## 3. Versioning
 
-Both formats carry `schema_version` (semver, currently `1.0.0`).
+Both formats carry `schema_version` (semver, currently `1.1.0`; 1.1 added the observation regimes of card X1 to
+`.cobound` and the optional `do` of an observable to the bound result, and writers emit `1.0.0` results when no
+observable has `do`).
 
 * **Minor** versions only add optional fields, new `observation` regimes or new bound `kind`s. A reader implementing
   `1.m` accepts files `1.m'.x` with `m' ≤ m`, and rejects newer minor versions with an "upgrade" diagnostic.
@@ -53,9 +56,10 @@ Both formats carry `schema_version` (semver, currently `1.0.0`).
 * Unknown fields are rejected, except inside `metadata`, `layout` and `extensions` (namespaced `x-…` keys, preserved by
   writers).
 
-Planned extensions: `observation` regimes `selection` (provisional shape here), `marginal`, `experimental`, `missing`
-(card X1); `parameters` in constraints (X2); `sharpness` reason codes (X3); `certificates` (C1, provisional shape here);
-per-term `active` regions (P3); bound kind `support_function` (future project, proposal §10.5).
+Planned extensions: `parameters` in constraints (X2); `sharpness` reason codes (X3); per-term `active` regions (P3);
+bound kind `support_function` (future project, proposal §10.5). `certificates` is final (card C1,
+`crates/co-cert/README.md`). The observation regimes `selection`, `marginal`, `missing_cells` and `experimental` (with
+experimental `arms`) are in schema 1.1 (card X1, [`observation-regimes.md`](observation-regimes.md)).
 
 ## 4. Canonical model JSON and model hash
 
@@ -71,7 +75,7 @@ labels, descriptions, declaration order and whitespace in strings.
    | `edges` | `[[from, to]]`, deduplicated, sorted |
    | `latent_sets` | each set's members sorted, then the sets deduplicated and sorted (names dropped) |
    | `monotone_edges` | `[[from, to]]`, deduplicated, sorted |
-   | `observation` | the object with its default `{"regime": "joint"}` applied and `description` dropped |
+   | `observation` | the object with its default `{"regime": "joint"}` applied and every `description` dropped (top level, tables, arms); the name lists `variables` and `observe` sorted; the lists `tables`, `cells`, `missing_cells` and `arms` sorted by the JCS form of their elements and deduplicated (no change for joint and selection objects) |
    | `constraints` | canonical printing (`query-language.md` §8) of each constraint, deduplicated, sorted |
    | `query` | canonical printing of the query (not expanded), or `null` |
    | `parameters` | `[{"name", "lower", "upper"}]` sorted by name (defaults and descriptions dropped) |
@@ -99,15 +103,17 @@ them and the engine (E2) must enforce them.
   * monotone edges are edges;
   * latent-set members are declared;
   * `sides` partitions the variables;
-  * selection-condition variables and levels are valid;
+  * observation regime: every variable named in a selection condition, table, missing cell or experimental arm is
+    declared and every level is in range; a table's missing cells use only the table's variables; an arm does not
+    observe a variable it sets; 1.1 regimes and `arms` need `schema_version` ≥ 1.1.0;
   * `query` and each constraint parse from their start symbols, every named variable is declared and every level is in
     range;
   * parameters are declared, used only in constraints, unique, not clashing with variable names, written as reduced
     rationals, and satisfy `lower ≤ default ≤ upper`.
 * **bound result:**
   * rationals are reduced;
-  * each observable key equals the identifier form of its `event`/`given`, and `display` (if present) equals the
-    display form;
+  * each observable key equals the identifier form of its `event`/`given`/`do`, and `display` (if present) equals the
+    display form; `do` needs bound-result `schema_version` ≥ 1.1.0;
   * every symbol used is in `observables`;
   * the model hash and the observables match the companion `.cobound`, if one exists.
 

@@ -12,7 +12,7 @@
       "type": "string"
     },
     "schema_version": {
-      "description": "Semantic version of the .cobound format; this schema is 1.0.0. Minor versions only add optional fields or `observation` regimes; a reader implementing 1.m accepts 1.m'.x for m' <= m and rejects newer minor versions with an 'upgrade causaloptim2' diagnostic (it would not know their fields: unknown fields are rejected except inside `metadata`, `layout` and `extensions`). A major version change is a breaking change.",
+      "description": "Semantic version of the .cobound format; this schema is 1.1.0 (1.1 added the observation regimes 'marginal', 'missing_cells', 'experimental' and experimental `arms`; every 1.0 file is a valid 1.1 file with the same meaning). Minor versions only add optional fields or `observation` regimes; a reader implementing 1.m accepts 1.m'.x for m' <= m and rejects newer minor versions with an 'upgrade causaloptim2' diagnostic (it would not know their fields: unknown fields are rejected except inside `metadata`, `layout` and `extensions`). A major version change is a breaking change.",
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
@@ -36,7 +36,7 @@
       "additionalProperties": true
     },
     "variables": {
-      "description": "Observed categorical variables. Order is not significant (canonical order is ASCII order of names). Names must be unique (checked by validate.py).",
+      "description": "Categorical variables of the model. All are observed under the default observation regime; under the 'marginal' regime (1.1) a declared variable in no observed table is unobserved. Order is not significant (canonical order is ASCII order of names). Names must be unique (checked by validate.py).",
       "type": "array",
       "minItems": 1,
       "items": {"$ref": "#/$defs/variable"}
@@ -203,7 +203,7 @@
       }
     },
     "observation": {
-      "description": "Observation regime: which functionals of the observed distribution are available. Default {\"regime\": \"joint\"}: the full joint distribution of all observed variables (equivalently p(W_R | W_L) per Sachs et al. Prop. 2). The object is extensible: card X1 (Tier A2) adds regimes as new `regime` values with their own fields, as a minor schema version. Engines must reject a regime they do not implement with a clear diagnostic. Defined here: 'joint' (normative) and 'selection' (provisional shape, finalized by X1). Reserved names: 'marginal', 'experimental', 'missing', 'fusion'.",
+      "description": "Observation regime (Tier A2, card X1; spec/observation-regimes.md): which linear functionals of the distribution of the model's variables are data. Default {\"regime\": \"joint\"}: the full joint distribution of all declared variables (equivalently p(W_R | W_L), Sachs et al. Prop. 2). Every regime normalises to a list of observed tables (each cell a sum of cells of p(W_R | W_L) within one conditioning stratum) plus optional experimental arms (each cell p{O(V = v) = o} an equality row alpha_j q = e_j); the feasible set is {q in the simplex : M q = m}, so validity and tightness follow from Prop. 4 for linear observation maps (Lean: CausalOptim.Bound.proposition4Obs_valid / proposition4Obs_tight, and proposition4Fused_valid / proposition4Fused_tight with arms; CausalOptim/Observation.lean). Regimes: 'joint' and 'selection' (schema 1.0), 'marginal', 'missing_cells', 'experimental' and the `arms` field of every regime (schema 1.1). A file using a 1.1 feature must declare schema_version >= 1.1.0. Engines must reject a regime they do not implement with a clear diagnostic. Reserved names: 'missing', 'fusion'.",
       "type": "object",
       "required": ["regime"],
       "properties": {
@@ -215,27 +215,118 @@
       "allOf": [
         {
           "if": {"properties": {"regime": {"const": "joint"}}},
-          "then": {"properties": {"regime": true, "description": true}, "additionalProperties": false}
+          "then": {
+            "description": "The full joint distribution of all declared variables, plus optional experimental arms (1.1).",
+            "properties": {"regime": true, "description": true, "arms": {"$ref": "#/$defs/arms"}},
+            "additionalProperties": false
+          }
         },
         {
           "if": {"properties": {"regime": {"const": "selection"}}},
           "then": {
-            "description": "PROVISIONAL (card X1): only units with the given selection-variable levels are observed, e.g. outcome-dependent sampling with condition {\"S\": 1}. The observables are the joint cells with the condition (causaloptim 1.1.0 test 'IV with outcome dependent sampling': p.vals restricted to S = 1).",
+            "description": "Selection (outcome-dependent sampling), exactly as causaloptim 1.1.0 (test 'IV with outcome dependent sampling': p.vals restricted to S = 1). ASSUMPTION: the known quantities are the population probabilities p{W_R = w_R, S = 1 | W_L = w_L} of the selected cells (the joint table with every cell outside the condition missing), not only the distribution conditional on S = 1: their sum P(S = 1 | W_L = w_L) is treated as known. When the condition is on conditioning-side variables, only those strata are observed. Optional experimental arms (1.1).",
             "required": ["condition"],
             "properties": {
               "regime": true,
               "description": true,
-              "condition": {
-                "type": "object",
-                "minProperties": 1,
-                "propertyNames": {"$ref": "#/$defs/name"},
-                "additionalProperties": {"$ref": "#/$defs/level"}
-              }
+              "condition": {"$ref": "#/$defs/assignment"},
+              "arms": {"$ref": "#/$defs/arms"}
             },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {"properties": {"regime": {"const": "marginal"}}},
+          "then": {
+            "description": "(1.1) Only the listed tables are observed, e.g. Ramsahai's bivariate IV observation [{\"variables\": [\"X\", \"Z\"]}, {\"variables\": [\"Y\", \"Z\"]}]. Declared variables in no table are unobserved (latent outcomes, measurement-error models, latent copies of a treatment). A table cell is p{T_R = t_R | T_L = t_L}, where T_R and T_L are the table's outcome-side and conditioning-side variables. A table that omits a conditioning-side variable that is not a deterministic function of the other conditioning-side variables would pool strata with data-dependent weights (not a linear map of p(W_R | W_L)); with automatic sides that variable moves to the outcome side (diagnostic L207), with fixed sides it is an error (L209). Optional experimental arms.",
+            "required": ["tables"],
+            "properties": {
+              "regime": true,
+              "description": true,
+              "tables": {"type": "array", "minItems": 1, "items": {"$ref": "#/$defs/observed_table"}},
+              "arms": {"$ref": "#/$defs/arms"}
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {"properties": {"regime": {"const": "missing_cells"}}},
+          "then": {
+            "description": "(1.1) The joint table with some cells unobserved. Each entry of `cells` is a partial assignment; every joint cell that matches it is missing (e.g. {\"X\": 1, \"Z\": 1} removes X = 1 in stratum Z = 1). Equivalent to the 1.x input of a p.vals subset. Optional experimental arms.",
+            "required": ["cells"],
+            "properties": {
+              "regime": true,
+              "description": true,
+              "cells": {"$ref": "#/$defs/cell_list"},
+              "arms": {"$ref": "#/$defs/arms"}
+            },
+            "additionalProperties": false
+          }
+        },
+        {
+          "if": {"properties": {"regime": {"const": "experimental"}}},
+          "then": {
+            "description": "(1.1) Experimental data only, no observational table: each arm do(V = v) gives P(O(V = v) = o) for every level combination o of its observed variables.",
+            "required": ["arms"],
+            "properties": {"regime": true, "description": true, "arms": {"$ref": "#/$defs/arms"}},
             "additionalProperties": false
           }
         }
       ]
+    },
+    "assignment": {
+      "description": "A non-empty assignment of levels to declared variables, e.g. {\"S\": 1}. Variables declared and levels in range: checked by validate.py and the engine (M062).",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"$ref": "#/$defs/name"},
+      "additionalProperties": {"$ref": "#/$defs/level"}
+    },
+    "cell_list": {
+      "description": "(1.1) Missing cells: partial assignments; every cell matching one of them is unobserved. Order is not significant.",
+      "type": "array",
+      "minItems": 1,
+      "items": {"$ref": "#/$defs/assignment"}
+    },
+    "observed_table": {
+      "description": "(1.1) One observed table: the distribution of `variables` (conditional on its conditioning-side variables), optionally only the cells with the levels in `condition` (one stratum, or a selection within the table; condition variables are added to the table), minus `missing_cells` (over the table's variables).",
+      "type": "object",
+      "required": ["variables"],
+      "additionalProperties": false,
+      "properties": {
+        "variables": {"allOf": [{"$ref": "#/$defs/name_set"}, {"minItems": 1}]},
+        "condition": {"$ref": "#/$defs/assignment"},
+        "missing_cells": {"$ref": "#/$defs/cell_list"},
+        "description": {"type": "string"}
+      }
+    },
+    "arms": {
+      "description": "(1.1) Experimental arms. Each gives the probabilities p{O1(V = v) = o1; ...} for every level combination of `observe` (disjoint from `do`); they enter the linear program as equality rows alpha_j q = e_j (data fusion; Lean: CausalOptim.Bound.proposition4Fused_valid / proposition4Fused_tight, which need every arm cell to satisfy OnlyR; the engine checks it as for the query). Observables of arms are written p[O=o|do(V=v)] (spec/observable-naming.md).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["do", "observe"],
+        "additionalProperties": false,
+        "properties": {
+          "do": {"$ref": "#/$defs/assignment"},
+          "observe": {"allOf": [{"$ref": "#/$defs/name_set"}, {"minItems": 1}]},
+          "description": {"type": "string"}
+        }
+      }
     }
-  }
+  },
+  "allOf": [
+    {
+      "description": "Schema 1.0 files may use only the regimes 'joint' and 'selection', without `arms` (engine diagnostic M063).",
+      "if": {"properties": {"schema_version": {"pattern": "^1\\.0\\."}}, "required": ["schema_version"]},
+      "then": {
+        "properties": {
+          "observation": {
+            "properties": {"regime": {"enum": ["joint", "selection"]}},
+            "not": {"required": ["arms"]}
+          }
+        }
+      }
+    }
+  ]
 }

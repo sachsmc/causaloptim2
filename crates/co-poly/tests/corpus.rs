@@ -21,11 +21,30 @@ use common::*;
 #[test]
 fn corpus_has_expected_shape() {
     let all = corpus_cases();
-    assert!(all.len() >= 38, "corpus is missing baseline cases");
+    // Baseline is 38 cases from 1.x plus 4 observation-regime cases of card X1
+    // (42 total / 38 ok); E6 adds 254 differential (diff-*) cases on top, so totals
+    // are asserted as floors, not exact counts, and X1 cases are checked by name
+    // (a floor alone would not notice X1 cases being dropped under the E6 bulk).
     assert!(
-        ok_cases().len() >= 34,
+        all.len() >= 42,
+        "corpus is missing baseline cases: {}",
+        all.len()
+    );
+    assert!(
+        ok_cases().len() >= 38,
         "corpus is missing baseline ok cases"
     );
+    for x1 in [
+        "iv_bivariate",
+        "iv_experimental_arm",
+        "iv_missing_cell",
+        "iv_missing_x1_z1",
+    ] {
+        assert!(
+            all.iter().any(|(id, _)| id.as_str() == x1),
+            "card X1 case missing from corpus: {x1}"
+        );
+    }
 }
 
 #[test]

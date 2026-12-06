@@ -1,12 +1,24 @@
 //! `causaloptim2`: command line interface.
 //!
-//! * `solve <file.cobound> [--format json|text] [--out FILE]`: symbolic bounds (bound-result
-//!   JSON, `spec/bound-result.schema.json`, or readable text).
+//! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full]`: symbolic bounds
+//!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
+//!   exact validity and sharpness certificates (co-cert).
+//! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
+//!   certificates of a bound result exactly (no LP solved).
 //! * `check <file.cobound> [--format json|text]`: model validation, side assignment and the
 //!   Conditions, `OnlyR` per probability, problem size; no vertex enumeration.
 //! * `eval <bounds.json> --data <file.csv|file.json> [--exact] [--format json|text]`: bounds
 //!   at data (probabilities, counts or individual rows), active terms, testable implications.
 //! * `matrices <file.cobound> [--format json|csv] [--out PATH]`: every intermediate (D11).
+//! * `export <bounds.json> --format latex|mathml|markdown|text|json|r|python|js|stan|julia
+//!   [--out FILE] [--name NAME] [--prob P|Pr] [--notation full|subscript] [--env cases|align]
+//!   [--standalone] [--uppercase] [--style report|1x] [--order X,Y,...] [--math]`: documents
+//!   and generated code (`co_bounds::export`).
+//! * `gen [--seed N] [--count N] [--out-dir DIR] [--prefix F] [--min-vars N] [--max-vars N]`
+//!   `[--max-levels N] [--max-q N] [--max-p N] [--max-all N] [--auto-sides]`
+//!   `[--no-monotonicity] [--no-compat-1x] [--template T]`: random `.cobound` problems
+//!   (`co-gen`), for differential and property testing.
 //!
 //! Exit status: 0 success; 1 the model or the bounds are rejected (diagnostics are printed);
 //! 2 invalid command line; 3 an input file cannot be read or parsed.
@@ -15,7 +27,10 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use co_bounds::{eval, matrices, solve, text, BoundResult, CddBackend, SolveOptions};
+use co_bounds::{
+    eval, export, matrices, solve, text, AutoBackend, BackendChoice, BoundResult, Redundancy,
+    SolveOptions,
+};
 use co_lp::{CompileOptions, Diagnostic};
 use co_model::Model;
 use serde_json::{json, Value};
@@ -44,6 +59,50 @@ enum MatrixFormat {
     Csv,
 }
 
+/// `--backend`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum BackendArg {
+    /// Pick per problem (the heuristic).
+    Auto,
+    /// cddlib (double description).
+    #[value(alias = "cddlib")]
+    Cdd,
+    /// lrslib (reverse search).
+    #[value(alias = "lrslib")]
+    Lrs,
+}
+
+impl BackendArg {
+    fn backend(self) -> AutoBackend {
+        AutoBackend::new(match self {
+            BackendArg::Auto => BackendChoice::Auto,
+            BackendArg::Cdd => BackendChoice::Cdd,
+            BackendArg::Lrs => BackendChoice::Lrs,
+        })
+    }
+}
+
+/// `--redundancy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum RedundancyArg {
+    /// No redundancy removal.
+    None,
+    /// Drop duplicate rows (exact, no LP).
+    Duplicates,
+    /// Full redundancy removal with LPs (1.x `redundant = TRUE`).
+    Full,
+}
+
+impl RedundancyArg {
+    fn redundancy(self) -> Redundancy {
+        match self {
+            RedundancyArg::None => Redundancy::None,
+            RedundancyArg::Duplicates => Redundancy::Duplicates,
+            RedundancyArg::Full => Redundancy::Full,
+        }
+    }
+}
+
 #[derive(Subcommand, Debug)]
 enum Command {
     /// Compute symbolic lower and upper bounds for a .cobound model.
@@ -62,6 +121,27 @@ enum Command {
         /// Skip the observable constraints (V->H of the columns of P).
         #[arg(long)]
         no_observable_constraints: bool,
+        /// Add exact validity and sharpness certificates (the `certificates` member).
+        #[arg(long)]
+        certificates: bool,
+        /// Vertex-enumeration backend: `auto` picks cddlib or lrslib per dual polyhedron
+        /// (spec/decisions/backend-selection.md); `lrs` needs a build with the `lrs` feature.
+        #[arg(long, value_enum, default_value_t = BackendArg::Auto)]
+        backend: BackendArg,
+        /// Redundancy removal before vertex enumeration (`full` = 1.x `redundant = TRUE`).
+        #[arg(long, value_enum, default_value_t = RedundancyArg::Duplicates)]
+        redundancy: RedundancyArg,
+    },
+    /// Re-check the certificates of a bound result exactly against its model (no LP solved).
+    Verify {
+        /// A bound-result JSON file with certificates (from `solve --certificates`).
+        bounds: PathBuf,
+        /// The .cobound model it was solved from.
+        #[arg(long)]
+        model: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum, default_value_t = Format::Text)]
+        format: Format,
     },
     /// Check a model: validation, sides, Conditions 1-4, OnlyR, size (no vertex enumeration).
     Check {
@@ -147,6 +227,97 @@ enum Command {
         #[arg(long = "template")]
         templates: Vec<String>,
     },
+    /// Export a bound result: LaTeX, MathML, Markdown, text, JSON, or generated R, Python,
+    /// JavaScript, Stan or Julia functions.
+    Export {
+        /// A bound-result JSON file (from `solve`).
+        bounds: PathBuf,
+        /// Output format.
+        #[arg(long, value_enum)]
+        format: ExportFormat,
+        /// Write to this file instead of standard output.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Code: base name of the generated functions (NAME_lower, NAME_upper, NAME_check, NAME);
+        /// not a reserved word or a builtin used by the generated code (e.g. `c`, `Math`).
+        #[arg(long, default_value = "bounds")]
+        name: String,
+        /// Math: probability symbol (`P`, or `Pr` for \Pr).
+        #[arg(long, default_value = "P")]
+        prob: String,
+        /// Math: observable notation, `full` (P(X = 1 | Z = 0)) or `subscript` (p_{1|0}).
+        #[arg(long, value_enum, default_value_t = NotationArg::Full)]
+        notation: NotationArg,
+        /// LaTeX: layout.
+        #[arg(long, value_enum, default_value_t = EnvArg::Cases)]
+        env: EnvArg,
+        /// LaTeX/MathML: a complete document instead of a fragment.
+        #[arg(long)]
+        standalone: bool,
+        /// Documents: MAX/MIN instead of max/min.
+        #[arg(long)]
+        uppercase: bool,
+        /// Text: `report`, or `1x` for the causaloptim 1.x bound strings (MAX {...}).
+        #[arg(long, value_enum, default_value_t = StyleArg::Report)]
+        style: StyleArg,
+        /// Text, 1x style: variable order of the 1.x graph (digit order of the 1.x parameter
+        /// names), e.g. `--order Z,X,Y`; default the order of model_used.sides.
+        #[arg(long, value_delimiter = ',')]
+        order: Vec<String>,
+        /// Markdown: bounds as LaTeX math blocks.
+        #[arg(long)]
+        math: bool,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum ExportFormat {
+    Latex,
+    Mathml,
+    Markdown,
+    Text,
+    Json,
+    R,
+    Python,
+    Js,
+    Stan,
+    Julia,
+}
+
+impl From<ExportFormat> for export::Format {
+    fn from(f: ExportFormat) -> export::Format {
+        match f {
+            ExportFormat::Latex => export::Format::Latex,
+            ExportFormat::Mathml => export::Format::Mathml,
+            ExportFormat::Markdown => export::Format::Markdown,
+            ExportFormat::Text => export::Format::Text,
+            ExportFormat::Json => export::Format::Json,
+            ExportFormat::R => export::Format::R,
+            ExportFormat::Python => export::Format::Python,
+            ExportFormat::Js => export::Format::Js,
+            ExportFormat::Stan => export::Format::Stan,
+            ExportFormat::Julia => export::Format::Julia,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum NotationArg {
+    Full,
+    Subscript,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum EnvArg {
+    Cases,
+    Align,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum StyleArg {
+    Report,
+    #[value(name = "1x")]
+    OneX,
 }
 
 /// A failure: exit status and what to print.
@@ -155,6 +326,8 @@ enum Failure {
     Rejected(Vec<Diagnostic>, Format),
     /// I/O or input format (exit 3).
     Input(String),
+    /// Invalid option value (exit 2).
+    Usage(String),
 }
 
 fn severity(d: &Diagnostic) -> &'static str {
@@ -212,12 +385,16 @@ fn write_out(out: Option<&Path>, text: &str) -> Result<(), Failure> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_solve(
     file: &Path,
     format: Format,
     out: Option<&Path>,
     no_merge: bool,
     no_obs: bool,
+    certificates: bool,
+    backend: BackendArg,
+    redundancy: RedundancyArg,
 ) -> Result<(), Failure> {
     let model = load_model(file, format)?;
     let opts = SolveOptions {
@@ -227,17 +404,67 @@ fn cmd_solve(
         },
         observable_constraints: !no_obs,
         created: None,
-        hidden: co_bounds::hidden::from_extensions(&model),
+        redundancy: redundancy.redundancy(),
     };
-    let s =
-        solve(&model, &opts, &CddBackend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
+    let backend = backend.backend();
+    let mut s =
+        solve(&model, &opts, &backend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
     print_warnings(&s.diagnostics);
+    if certificates {
+        co_cert::attach_certificates(&mut s, &backend).map_err(|e| {
+            Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
+        })?;
+    }
     let text = match format {
         Format::Json => s.result.to_json_pretty(),
         Format::Text => text::render(&s.result),
     };
     write_out(out, &text)
 }
+
+fn cmd_verify(bounds: &Path, model_path: &Path, format: Format) -> Result<(), Failure> {
+    let btext = std::fs::read_to_string(bounds)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
+    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let model = load_model(model_path, format)?;
+    let lp = co_cert::lp_of_result(&model, &b).map_err(|e| {
+        Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
+    })?;
+    match co_cert::verify_bound_result(&b, &lp) {
+        Ok(r) => {
+            match format {
+                Format::Json => {
+                    let v = json!({"ok": true, "terms": r.terms, "validity": r.validity,
+                        "sharpness": r.sharpness, "unattained": r.unattained});
+                    println!("{}", serde_json::to_string_pretty(&v).expect("json"));
+                }
+                Format::Text => println!(
+                    "Certificates verified: {} terms with validity certificates ({} checked), {} sharpness witnesses{}.",
+                    r.terms,
+                    r.validity,
+                    r.sharpness,
+                    if r.unattained > 0 {
+                        format!(", {} terms attained nowhere (not certified)", r.unattained)
+                    } else {
+                        String::new()
+                    }
+                ),
+            }
+            Ok(())
+        }
+        Err(problems) => Err(Failure::Rejected(
+            problems
+                .into_iter()
+                .map(|p| Diagnostic::error(CERT_FAILED, p))
+                .collect(),
+            format,
+        )),
+    }
+}
+
+/// Diagnostic code of a certificate failure (`C401`: a certificate could not be produced or
+/// does not verify).
+const CERT_FAILED: &str = "C401";
 
 fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
     let model = load_model(file, format)?;
@@ -363,9 +590,22 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
     Ok(())
 }
 
+fn cmd_export(
+    bounds: &Path,
+    format: export::Format,
+    opts: &export::ExportOptions,
+    out: Option<&Path>,
+) -> Result<(), Failure> {
+    let btext = std::fs::read_to_string(bounds)
+        .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
+    let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let r = export::export(&b, format, opts).map_err(|e| Failure::Usage(e.to_string()))?;
+    write_out(out, &r.text)
+}
+
 fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result<(), Failure> {
     let model = load_model(file, Format::Text)?;
-    let s = solve(&model, &SolveOptions::default(), &CddBackend)
+    let s = solve(&model, &SolveOptions::default(), &AutoBackend::default())
         .map_err(|e| Failure::Rejected(e.diagnostics, Format::Text))?;
     match format {
         MatrixFormat::Json => {
@@ -491,19 +731,66 @@ fn run(cli: Cli) -> Result<(), Failure> {
             };
             cmd_gen(seed, count, out_dir.as_deref(), &prefix, &opts)
         }
+        Command::Export {
+            bounds,
+            format,
+            out,
+            name,
+            prob,
+            notation,
+            env,
+            standalone,
+            uppercase,
+            style,
+            order,
+            math,
+        } => {
+            let opts = export::ExportOptions {
+                name,
+                prob,
+                notation: match notation {
+                    NotationArg::Full => export::Notation::Full,
+                    NotationArg::Subscript => export::Notation::Subscript,
+                },
+                env: match env {
+                    EnvArg::Cases => export::Layout::Cases,
+                    EnvArg::Align => export::Layout::Align,
+                },
+                standalone,
+                uppercase,
+                style: match style {
+                    StyleArg::Report => export::TextStyle::Report,
+                    StyleArg::OneX => export::TextStyle::Causaloptim1x,
+                },
+                order,
+                math,
+            };
+            cmd_export(&bounds, format.into(), &opts, out.as_deref())
+        }
         Command::Solve {
             file,
             format,
             out,
             no_merge,
             no_observable_constraints,
+            certificates,
+            backend,
+            redundancy,
         } => cmd_solve(
             &file,
             format,
             out.as_deref(),
             no_merge,
             no_observable_constraints,
+            certificates,
+            backend,
+            redundancy,
         ),
+        Command::Verify {
+            bounds,
+            model,
+            format,
+        } => cmd_verify(&bounds, &model, format),
         Command::Check { file, format } => cmd_check(&file, format),
         Command::Eval {
             bounds,
@@ -536,6 +823,10 @@ fn main() -> ExitCode {
         Err(Failure::Input(msg)) => {
             eprintln!("error: {msg}");
             ExitCode::from(3)
+        }
+        Err(Failure::Usage(msg)) => {
+            eprintln!("error: {msg}");
+            ExitCode::from(2)
         }
     }
 }

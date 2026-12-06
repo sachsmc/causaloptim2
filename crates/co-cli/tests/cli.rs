@@ -342,5 +342,306 @@ fn help_lists_the_subcommands() {
         .stdout(predicate::str::contains("solve"))
         .stdout(predicate::str::contains("check"))
         .stdout(predicate::str::contains("eval"))
-        .stdout(predicate::str::contains("matrices"));
+        .stdout(predicate::str::contains("matrices"))
+        .stdout(predicate::str::contains("export"))
+        .stdout(predicate::str::contains("verify"));
+}
+
+#[test]
+fn solve_with_certificates_and_verify() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("iv.bound.json");
+    cli()
+        .args(["solve", "--certificates"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .success();
+    let text = std::fs::read_to_string(&out).unwrap();
+    let v: Value = serde_json::from_str(&text).unwrap();
+    let c = &v["certificates"];
+    assert_eq!(c["validity"].as_array().unwrap().len(), 16);
+    assert_eq!(c["sharpness"].as_array().unwrap().len(), 16);
+    assert_eq!(c["validity"][0]["bound"], "lower");
+    assert!(c["validity"][0]["dual"].is_object());
+    assert_eq!(c["sharpness"][0]["method"], "restricted_lp");
+    co_bounds::BoundResult::from_json_str(&text).unwrap();
+    cli()
+        .arg("verify")
+        .arg(&out)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Certificates verified: 16 terms"));
+    let o = cli()
+        .args(["verify", "--format", "json"])
+        .arg(&out)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .output()
+        .unwrap();
+    let r: Value = serde_json::from_slice(&o.stdout).unwrap();
+    assert_eq!(r["ok"], true);
+    assert_eq!(r["sharpness"], 16);
+    // a tampered certificate is rejected
+    let mut bad: Value = serde_json::from_str(&text).unwrap();
+    bad["certificates"]["validity"][3]["dual"]["1"] = Value::String("7".into());
+    let badf = dir.path().join("bad.bound.json");
+    std::fs::write(&badf, bad.to_string()).unwrap();
+    cli()
+        .arg("verify")
+        .arg(&badf)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("error[C401]"));
+    // the wrong model
+    cli()
+        .arg("verify")
+        .arg(&out)
+        .arg("--model")
+        .arg(corpus("iv_monotone"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("model hash"));
+    // no certificates
+    let plain = dir.path().join("plain.bound.json");
+    cli()
+        .arg("solve")
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&plain)
+        .assert()
+        .success();
+    cli()
+        .arg("verify")
+        .arg(&plain)
+        .arg("--model")
+        .arg(corpus("iv_ate"))
+        .assert()
+        .code(1)
+        .stderr(predicate::str::contains("no certificates"));
+}
+
+fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
+    cli()
+        .arg("solve")
+        .arg(corpus(case))
+        .args(extra)
+        .output()
+        .unwrap()
+}
+
+#[test]
+fn solve_backend_and_redundancy_flags_give_the_same_bounds() {
+    // card P2: --backend (auto | cdd | lrs) and --redundancy (none | duplicates | full) never
+    // change the bounds; the provenance records the choice
+    let reference = solve_json("iv_ate");
+    let mut variants: Vec<Vec<&str>> = vec![
+        vec!["--backend", "cdd"],
+        vec!["--backend", "cddlib", "--redundancy", "none"],
+        vec!["--backend", "auto", "--redundancy", "full"],
+        vec!["--redundancy", "duplicates"],
+    ];
+    if cfg!(feature = "lrs") {
+        variants.push(vec!["--backend", "lrs"]);
+        variants.push(vec!["--backend", "lrslib", "--redundancy", "full"]);
+    }
+    for args in variants {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: stdout={} stderr={}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+        for k in ["lower", "upper", "observable_constraints"] {
+            assert_eq!(v[k], reference[k], "{args:?}: {k}");
+        }
+        let opts = &v["provenance"]["options"];
+        let backend = args
+            .iter()
+            .position(|a| *a == "--backend")
+            .map_or("auto", |i| args[i + 1]);
+        let expect = match backend {
+            "cdd" | "cddlib" => "cddlib",
+            "lrs" | "lrslib" => "lrslib",
+            b => b,
+        };
+        assert_eq!(opts["backend"], expect, "{args:?}");
+        let red = args
+            .iter()
+            .position(|a| *a == "--redundancy")
+            .map_or("duplicates", |i| args[i + 1]);
+        assert_eq!(opts["redundancy"], red, "{args:?}");
+    }
+    // an unknown backend is a usage error
+    let out = solve_with("iv_ate", &["--backend", "native"]);
+    assert_eq!(out.status.code(), Some(2));
+}
+
+#[test]
+#[cfg(not(feature = "lrs"))]
+fn solve_backend_lrs_without_the_feature_is_an_error() {
+    let out = solve_with("iv_ate", &["--backend", "lrs"]);
+    assert_eq!(out.status.code(), Some(1));
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["ok"], false);
+    assert!(v["diagnostics"][0]["message"]
+        .as_str()
+        .unwrap()
+        .contains("lrs"));
+}
+
+fn exported_bounds(dir: &std::path::Path, case: &str) -> PathBuf {
+    let p = dir.join(format!("{case}.bound.json"));
+    cli()
+        .args(["solve"])
+        .arg(corpus(case))
+        .arg("--out")
+        .arg(&p)
+        .assert()
+        .success();
+    p
+}
+
+#[test]
+fn export_every_format() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = exported_bounds(dir.path(), "iv_ate");
+    let hash = solve_json("iv_ate")["provenance"]["model_hash"]
+        .as_str()
+        .unwrap()
+        .to_string();
+    for (fmt, needle) in [
+        ("latex", "\\max \\left.\\begin{cases}"),
+        (
+            "mathml",
+            "<math xmlns=\"http://www.w3.org/1998/Math/MathML\"",
+        ),
+        ("markdown", "## Lower bound"),
+        ("text", "Lower bound = max {"),
+        ("json", "\"schema_version\": \"1.0.0\""),
+        ("r", "bounds_lower <- function("),
+        ("python", "def bounds_lower("),
+        ("js", "function bounds_lower(p) {"),
+        ("stan", "real bounds_lower(vector p) {"),
+        ("julia", "function bounds_lower("),
+    ] {
+        let a = cli()
+            .args(["export", "--format", fmt])
+            .arg(&b)
+            .assert()
+            .success()
+            .stdout(predicate::str::contains(needle));
+        if fmt != "json" {
+            a.stdout(predicate::str::contains(hash.as_str()));
+        }
+    }
+    // json round trip is the input
+    let out = cli()
+        .args(["export", "--format", "json"])
+        .arg(&b)
+        .output()
+        .unwrap();
+    assert_eq!(
+        co_bounds::BoundResult::from_json_str(&String::from_utf8(out.stdout).unwrap()).unwrap(),
+        co_bounds::BoundResult::from_json_str(&std::fs::read_to_string(&b).unwrap()).unwrap()
+    );
+}
+
+#[test]
+fn export_options_and_out_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = exported_bounds(dir.path(), "iv_ate");
+    let out = dir.path().join("iv.tex");
+    cli()
+        .args([
+            "export",
+            "--format",
+            "latex",
+            "--prob",
+            "Pr",
+            "--notation",
+            "subscript",
+            "--env",
+            "align",
+            "--standalone",
+            "--out",
+        ])
+        .arg(&out)
+        .arg(&b)
+        .assert()
+        .success()
+        .stdout(predicate::str::is_empty());
+    let t = std::fs::read_to_string(&out).unwrap();
+    assert!(t.contains("\\documentclass{article}"));
+    assert!(t.contains("\\begin{align*}"));
+    assert!(t.contains("p_{xy \\mid z} = \\Pr(X = x, Y = y \\mid Z = z)"));
+    cli()
+        .args([
+            "export", "--format", "text", "--style", "1x", "--order", "X,Y,Z",
+        ])
+        .arg(&b)
+        .assert()
+        .success()
+        .stdout(predicate::str::starts_with("\nMAX {\n  "))
+        .stdout(predicate::str::contains("p01_0"));
+    cli()
+        .args(["export", "--format", "python", "--name", "iv"])
+        .arg(&b)
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("def iv_upper("))
+        .stdout(predicate::str::contains("def iv(data=None"));
+}
+
+#[test]
+fn export_errors() {
+    let dir = tempfile::tempdir().unwrap();
+    let b = exported_bounds(dir.path(), "confounded_xy");
+    // invalid function name: exit 2
+    cli()
+        .args(["export", "--format", "r", "--name", "1abc"])
+        .arg(&b)
+        .assert()
+        .code(2)
+        .stderr(predicate::str::contains("invalid function name"));
+    // names that would mask a builtin of the generated code: exit 2
+    for (fmt, name) in [
+        ("r", "c"),
+        ("r", "list"),
+        ("js", "Math"),
+        ("python", "float"),
+        ("julia", "float"),
+        ("stan", "mean"),
+    ] {
+        cli()
+            .args(["export", "--format", fmt, "--name", name])
+            .arg(&b)
+            .assert()
+            .code(2)
+            .stderr(predicate::str::contains("invalid function name"));
+    }
+    // unknown format: clap, exit 2
+    cli()
+        .args(["export", "--format", "pdf"])
+        .arg(&b)
+        .assert()
+        .code(2);
+    // missing file / not a bound result: exit 3
+    cli()
+        .args(["export", "--format", "latex", "no-such-file.json"])
+        .assert()
+        .code(3);
+    cli()
+        .args(["export", "--format", "latex"])
+        .arg(corpus("confounded_xy"))
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("invalid bound result"));
 }

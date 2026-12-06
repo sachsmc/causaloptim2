@@ -1,0 +1,21 @@
+---
+source: crates/co-query/tests/diagnostics.rs
+expression: "report(\"query\", \"p{Y(X = 1)}\")"
+---
+query: "p{Y(X = 1)}"
+---- rendered
+error[Q003]: expected `=` and the level of the counterfactual, found `}`
+  | p{Y(X = 1)}
+  |           ^
+---- json
+[
+  {
+    "code": "Q003",
+    "severity": "error",
+    "message": "expected `=` and the level of the counterfactual, found `}`",
+    "span": {
+      "start": 10,
+      "end": 11
+    }
+  }
+]

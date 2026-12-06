@@ -1,8 +1,8 @@
 {
-  "schema_version": "1.0.0",
+  "schema_version": "1.1.0",
   "metadata": {
     "title": "Measurement error in the outcome: latent Y measured by Y2 (monotone)",
-    "description": "Corpus case 'meas_error_outcome' (vignettes/example-code.Rmd:266). The outcome Y is latent: corpus/cases has no .cobound because .cobound v1 declares observed variables only. Here Y is declared and the co-bounds harness hides it (extensions.x-hidden, co_bounds::SolveOptions::hidden; provisional until card X1 adds observation regimes)."
+    "description": "Corpus case 'meas_error_outcome' (vignettes/example-code.Rmd:266). The outcome Y is latent: corpus/cases has no .cobound because .cobound v1 declares observed variables only. Here Y is declared and left out of the observed table (marginal observation regime, card X1): only X and Y2 are observed."
   },
   "variables": [
     {"name": "X", "levels": 2},
@@ -17,7 +17,7 @@
     {"members": ["Y", "Y2"], "name": "Ur"}
   ],
   "sides": {"left": ["X"], "right": ["Y", "Y2"]},
+  "observation": {"regime": "marginal", "tables": [{"variables": ["X", "Y2"]}]},
   "constraints": ["Y2(Y = 1) >= Y2(Y = 0)"],
-  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
-  "extensions": {"x-hidden": ["Y"]}
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
 }
