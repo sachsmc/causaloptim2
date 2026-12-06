@@ -11,8 +11,8 @@ solve_many(models, ..., parallel = TRUE)
 
 \item{...}{Passed to \code{\link[=solve]{solve()}}.}
 
-\item{parallel}{Kept for API compatibility (the engine is fast enough for a serial loop; use
-\code{future.apply} around \code{solve_many(..., parallel = FALSE)} for real parallelism).}
+\item{parallel}{Use two workers when forking is supported (Unix-like systems, non-GUI R).
+Otherwise the models are solved sequentially.}
 }
 \value{
 A list of \code{co_bounds} objects; failures are returned as the \code{co_error} condition

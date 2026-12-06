@@ -14,11 +14,14 @@
 #' * an `igraph` with the 1.x vertex attributes (`nvals` or `levels`, `latent`, `leftside`) and
 #'   edge attribute `edge.monotone`: `effectt` supplies the query. A graph without attributes is
 #'   initialised as `causaloptim::initialize_graph()` does: vertices named `U…` are latent and the
-#'   left side is every observed variable that is not a child of `Ur`.
+#'   left side is empty if `Ur` is absent, otherwise it contains variables outside `Ur` and its
+#'   children.
 #'
 #' @section What is converted:
-#' * `Ul`/`Ur` latent vertices become latent sets over their observed children (a latent with a
+#' * `Ul`/`Ur` latent vertices become latent sets over their children (a latent with a
 #'   single child carries no information and is dropped).
+#' * Endogenous variables flagged `latent` are kept in the graph and omitted from the observed
+#'   table. For a `causalmodel`, the stored observation table and any missing cells are retained.
 #' * `leftside` becomes a `sides` override **only** when it differs from the automatic 2.0
 #'   partition.
 #' * `edge.monotone` becomes the model's monotone edges.
@@ -44,14 +47,17 @@
 #' }
 #' @export
 from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
+  obs_data <- NULL
   if (inherits(x, "linearcausalproblem")) {
     g <- x$graph
     if (is.null(effectt)) effectt <- x$unparsed.query
     if (is.null(constraints)) constraints <- x$user.constraints
     if (is.null(g) && !is.null(x$causal_model)) g <- x$causal_model$data$graph
+    obs_data <- x$causal_model$data
   } else if (inherits(x, "causalmodel")) {
     g <- x$data$graph
     if (is.null(constraints)) constraints <- x$data$user_constraints
+    obs_data <- x$data
   } else if (inherits(x, "igraph")) {
     g <- x
   } else {
@@ -66,20 +72,29 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   .co_need_igraph()
   info <- .co_1x_graph_info(g)
   .co_1x_check_query_vars(effectt, constraints, info)
-  renames <- .co_1x_renames(info$observed)
+  renames <- .co_1x_renames(names(info$levels))
+  renamed <- function(x) {
+    hit <- x %in% names(renames)
+    x[hit] <- unname(renames[x[hit]])
+    x
+  }
   query_2x <- .co_1x_rename(effectt, renames)
   constraints_2x <- vapply(as.character(constraints %||% character(0)),
     function(s) .co_1x_rename(s, renames), character(1),
     USE.NAMES = FALSE
   )
   if (!length(constraints_2x)) constraints_2x <- NULL
-  rewritten <- .co_1x_rewrite_query(query_2x, info$parents, info$observed)
+  parents <- stats::setNames(lapply(info$parents, renamed), renamed(names(info$parents)))
+  rewritten <- .co_1x_rewrite_query(query_2x, parents, renamed(names(info$levels)))
+  observation <- .co_1x_observation(info, obs_data, renamed)
+  rename_edge <- function(e) list(from = renamed(e$from), to = renamed(e$to))
   doc <- .co_doc(
-    variables = info$variables,
-    edges = info$edges,
-    latent_sets = info$latent_sets,
-    monotone_edges = info$monotone_edges,
-    sides = info$sides,
+    variables = lapply(info$variables, function(v) { v$name <- renamed(v$name); v }),
+    edges = lapply(info$edges, rename_edge),
+    latent_sets = lapply(info$latent_sets, function(s) list(members = renamed(s$members))),
+    monotone_edges = lapply(info$monotone_edges, rename_edge),
+    sides = if (!is.null(info$sides)) lapply(info$sides, renamed),
+    observation = observation,
     query = rewritten$query,
     constraints = constraints_2x,
     metadata = list(citation = "Converted from causaloptim 1.x by causaloptim2::from_causaloptim()")
@@ -93,8 +108,32 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     query_1x = effectt, query_2x = rewritten$query, changed = rewritten$changed
   )
   attr(m, "query_1x") <- effectt
-  attr(m, "names_1x") <- .co_names_1x_for(m, info$observed)
+  form <- obs_data$prob.form
+  attr(m, "names_1x") <- .co_names_1x_for(
+    m, out = renamed(as.character(form$out)), given = renamed(as.character(form$cond))
+  )
   m
+}
+
+#' @keywords internal
+.co_1x_observation <- function(info, data, rename) {
+  cells <- data$p.vals
+  vars <- if (is.null(cells)) info$observed else names(cells)
+  if (!length(vars) || !all(vars %in% names(info$levels))) {
+    .co_abort(list(list(code = "X102", severity = "error",
+      message = "the 1.x observation table must refer to declared response variables")))
+  }
+  table <- list(variables = rename(vars))
+  if (!is.null(cells) && nrow(unique(cells)) < prod(info$levels[vars])) {
+    grid <- expand.grid(lapply(info$levels[vars], function(k) seq_len(k) - 1L),
+      KEEP.OUT.ATTRS = FALSE)
+    key <- function(x) do.call(paste, c(unname(as.list(x)), sep = ","))
+    missing <- grid[!key(grid) %in% key(cells), , drop = FALSE]
+    names(missing) <- rename(vars)
+    table$missing_cells <- lapply(seq_len(nrow(missing)), function(i) as.list(missing[i, ]))
+  }
+  if (setequal(vars, names(info$levels)) && is.null(table$missing_cells)) return(NULL)
+  list(regime = "marginal", tables = list(table))
 }
 
 #' @keywords internal
@@ -116,7 +155,9 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
 #' @keywords internal
 .co_sides_equal <- function(m1, m2) {
   s1 <- .co_call("compile", model = m1$json, options = list(merge_columns = TRUE))
-  s2 <- .co_call("compile", model = m2$json, options = list(merge_columns = TRUE))
+  s2 <- tryCatch(suppressMessages(suppressWarnings(.co_call("compile", model = m2$json,
+    options = list(merge_columns = TRUE)))), co_error = function(e) NULL)
+  if (is.null(s2)) return(FALSE)
   identical(sort(as.character(unlist(s1$sides$left))), sort(as.character(unlist(s2$sides$left))))
 }
 
@@ -126,6 +167,9 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
 #' @keywords internal
 .co_1x_graph_info <- function(g) {
   nm <- igraph::V(g)$name
+  if (!igraph::is_directed(g) || is.null(nm) || anyNA(nm) || anyDuplicated(nm)) {
+    stop("the 1.x graph must be directed with unique vertex names", call. = FALSE)
+  }
   n <- length(nm)
   lat <- igraph::vertex_attr(g, "latent")
   if (is.null(lat)) {
@@ -143,15 +187,16 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     if ("Ur" %in% nm) {
       kids <- igraph::neighbors(g, "Ur", mode = "out")
       left[setdiff(seq_len(n), c(match("Ur", nm), kids))] <- 1L
-    } else {
-      left[] <- 1L
     }
   }
   left[is.na(left)] <- 0L
-  obs_idx <- which(!is_lat)
-  observed <- nm[obs_idx]
-  variables <- lapply(obs_idx, function(i) list(name = nm[i], levels = as.integer(lv[i])))
   ed <- igraph::as_edgelist(g, names = TRUE)
+  # A U-root is exogenous noise; a hidden response variable such as Y in Y -> Y2
+  # has its own response function and must remain a node of the directed graph.
+  exo <- is_lat & grepl("^U", nm) & !nm %in% ed[, 2]
+  keep_idx <- which(!exo)
+  observed <- nm[!is_lat]
+  variables <- lapply(keep_idx, function(i) list(name = nm[i], levels = as.integer(lv[i])))
   edges <- list()
   latent_sets <- list()
   if (nrow(ed)) {
@@ -160,13 +205,13 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
       b <- ed[i, 2]
       ia <- match(a, nm)
       ib <- match(b, nm)
-      if (is_lat[ia]) {
+      if (exo[ia]) {
         kids <- unique(ed[ed[, 1] == a, 2])
-        kids <- kids[!is_lat[match(kids, nm)]]
+        kids <- kids[!exo[match(kids, nm)]]
         latent_sets[[a]] <- kids
         next
       }
-      if (is_lat[ib]) next
+      if (exo[ib]) next
       edges[[length(edges) + 1L]] <- list(from = a, to = b)
     }
   }
@@ -175,29 +220,28 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   mono <- list()
   em <- igraph::edge_attr(g, "edge.monotone")
   if (!is.null(em) && nrow(ed)) {
-    keep <- !is.na(em) & em == 1 & !is_lat[match(ed[, 1], nm)] & !is_lat[match(ed[, 2], nm)]
+    keep <- !is.na(em) & em == 1 & !exo[match(ed[, 1], nm)] & !exo[match(ed[, 2], nm)]
     for (i in which(keep)) mono[[length(mono) + 1L]] <- list(from = ed[i, 1], to = ed[i, 2])
   }
   sides <- NULL
-  ln <- nm[obs_idx][as.integer(left[obs_idx]) == 1L]
-  if (length(ln) && length(setdiff(observed, ln))) {
-    sides <- list(left = ln, right = setdiff(observed, ln))
+  ln <- nm[keep_idx][as.integer(left[keep_idx]) == 1L]
+  if (length(setdiff(nm[keep_idx], ln))) {
+    sides <- list(left = ln, right = setdiff(nm[keep_idx], ln))
   }
   parents <- split(ed[, 1], ed[, 2])
-  parents <- lapply(parents, function(pa) unique(pa[!is_lat[match(pa, nm)]]))
+  parents <- lapply(parents[names(parents) %in% nm[keep_idx]],
+    function(pa) unique(pa[!exo[match(pa, nm)]]))
   list(
     variables = variables, edges = edges, latent_sets = latent_sets,
     monotone_edges = mono, sides = sides, observed = observed, parents = parents,
-    latent_names = nm[is_lat],
-    levels = stats::setNames(as.integer(lv[obs_idx]), observed)
+    latent_names = nm[exo],
+    levels = stats::setNames(as.integer(lv[keep_idx]), nm[keep_idx])
   )
 }
 
-#' Reject a 1.x query that refers to a latent variable
+#' Reject a 1.x query that refers to an exogenous noise node
 #'
-#' 1.x allows queries over the response functions of latent variables (its "latent" vertex flag,
-#' e.g. the true outcome in a measurement-error model). causaloptim2's queries are probabilities
-#' of observed variables, so such a model cannot be converted.
+
 #' @keywords internal
 .co_1x_check_query_vars <- function(effectt, constraints, info) {
   lat <- setdiff(info$latent_names %||% character(0), info$observed)
@@ -212,10 +256,8 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
         code = "X102", severity = "error",
         message = sprintf(
           paste0(
-            "the 1.x query refers to `%s`, which is latent in the 1.x graph. causaloptim2 queries are ",
-            "probabilities of observed variables only, so the 1.x bounds over the response function of a ",
-            "latent variable cannot be converted. Re-specify the model with `%s` observed if that is what ",
-            "you mean, or keep using causaloptim 1.x for this analysis."
+            "the 1.x expression refers to exogenous noise `%s`, which becomes a latent set and has no ",
+            "response function in causaloptim2. Declare `%s` as a substantive variable if intended."
           ),
           nm, nm
         )
@@ -236,9 +278,16 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   for (nm in observed) {
     new <- nm
     if (!grepl("^[A-Za-z][A-Za-z0-9]*$", new) || nchar(new) > 64L || new %in% reserved) {
-      new <- gsub("[^A-Za-z0-9]", "_", new)
-      if (!grepl("^[A-Za-z]", new)) new <- paste0("V_", new)
-      while (new %in% reserved || new %in% used || new %in% observed) new <- paste0(new, "_")
+      new <- gsub("[^A-Za-z0-9]", "", new)
+      if (!grepl("^[A-Za-z]", new)) new <- paste0("V", new)
+      stem <- substr(new, 1L, 64L)
+      new <- stem
+      i <- 1L
+      while (new %in% c(reserved, used, observed)) {
+        suffix <- paste0("V", i)
+        new <- paste0(substr(stem, 1L, 64L - nchar(suffix)), suffix)
+        i <- i + 1L
+      }
     }
     used <- c(used, new)
     if (!identical(new, nm)) out[nm] <- new
@@ -268,16 +317,16 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
 
 #' 1.x parameter names of a model's observables
 #' @keywords internal
-.co_names_1x_for <- function(m, observed) {
+.co_names_1x_for <- function(m, out = character(), given = character()) {
   doc <- m$document
   s <- .co_call("compile", model = m$json, options = list(merge_columns = TRUE))
   left <- as.character(unlist(s$sides$left))
   right <- as.character(unlist(s$sides$right))
   order_v <- vapply(doc$variables, function(v) v$name, character(1))
-  right <- order_v[order_v %in% right]
-  left <- order_v[order_v %in% left]
+  right <- if (length(out)) out else order_v[order_v %in% right]
+  left <- if (length(given)) given else order_v[order_v %in% left]
   levels_v <- stats::setNames(vapply(doc$variables, function(v) as.integer(v$levels), integer(1)), order_v)
-  if (any(levels_v > 9L)) {
+  if (any(levels_v > 10L)) {
     return(NULL)
   }
   obs <- as.character(unlist(s$observables, use.names = FALSE))
@@ -310,7 +359,7 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
       paste(gi[left[left %in% names(gi)]], collapse = "")
     )
   }, character(1))
-  if (any(is.na(out))) {
+  if (anyNA(out) || anyDuplicated(out)) {
     return(NULL)
   }
   stats::setNames(obs, out)

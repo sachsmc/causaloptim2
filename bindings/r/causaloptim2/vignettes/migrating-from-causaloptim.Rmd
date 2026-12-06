@@ -86,11 +86,21 @@ attr(mm, "rewrites")
 When 1.1.0's completion depends on the conditioning side, no explicit 2.0 query reproduces it;
 `from_causaloptim()` refuses with diagnostic `X101` rather than returning different bounds.
 
-### Queries about latent variables
+### Queries about unmeasured outcomes
 
-1.x let a query name a vertex flagged `latent` (the true outcome in a measurement-error model,
-for example). 2.0 queries are probabilities of observed variables, so such a model is refused
-with diagnostic `X102`.
+An unmeasured outcome is not the same as an exogenous noise variable. In the 1.x
+measurement-error example, the converter retains the true outcome `Y` as a graph node
+and omits it from the observed table; only `X` and the proxy `Y2` are observed. Root
+noise nodes `Ul` and `Ur` become latent sets, so they cannot themselves be queried.
+
+```{r}
+g <- igraph::graph_from_literal(Ul -+ X -+ Y -+ Y2, Ur -+ Y:Y2)
+igraph::V(g)$latent <- c(1L, 0L, 1L, 0L, 1L)
+igraph::V(g)$leftside <- c(1L, 1L, 0L, 0L, 0L)
+meas <- from_causaloptim(g, "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+                        "Y2(Y = 1) >= Y2(Y = 0)")
+observables(solve(meas), display = TRUE)
+```
 
 ### Exactness
 
@@ -111,7 +121,7 @@ solve_at(m, unlist(p[1, ]))$lower
 1.x reported bounds for models where the query cannot be attained on the constraint rows
 (`interventional_direct` is the standard example). 2.0 keeps the validity bound but marks the
 term `unattained` in the certificates; the value can differ from 1.x there. Everywhere else the
-bounds agree to the last bit.
+covered examples agree at the tested points within floating-point precision.
 
 ## Beyond 1.x
 

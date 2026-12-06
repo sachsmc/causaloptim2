@@ -67,7 +67,8 @@ latex <- function(b, prob = "P", ...) {
 #' @param side `"lower"` or `"upper"`.
 #' @param at For the numeric formats (`"mps"`, `"lp"`): a distribution over the observables,
 #'   which fixes the right-hand side of `P q = p`. Required for those formats.
-#' @param exact For `"json"`: return the rationals as strings (the default) instead of doubles.
+#' @param exact For `"json"`: return the JSON text (the default). Set `FALSE` to return the
+#'   R structure from [lp()] if `file` is omitted.
 #' @return The text, or `file` invisibly.
 #' @export
 export_lp <- function(problem, format, file = NULL, side = c("lower", "upper"), at = NULL,
@@ -79,17 +80,15 @@ export_lp <- function(problem, format, file = NULL, side = c("lower", "upper"), 
     op = "export_lp", model = problem$model$json, format = format, side = side,
     options = list(merge_columns = isTRUE(problem$options$merge_columns))
   )
-  if (!is.null(at)) req$at <- .co_probs_json(at)
-  out <- .co_call_raw("export_lp", req[-1])
-  text <- as.character(out$result$text)
+  if (!is.null(at)) req$at <- .co_probs_json(at, problem$model)
+  if (format == "json" && !isTRUE(exact) && is.null(file)) return(lp(problem, side = side))
+  out <- do.call(.co_call, req)
+  text <- as.character(out$text)
   if (!is.null(file)) {
     con <- file(file, open = "wb")
     on.exit(close(con))
     writeBin(charToRaw(enc2utf8(text)), con)
     return(invisible(file))
-  }
-  if (format == "json" && !isTRUE(exact)) {
-    return(jsonlite::fromJSON(text, simplifyVector = FALSE))
   }
   text
 }

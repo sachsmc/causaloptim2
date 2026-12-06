@@ -5,10 +5,11 @@
 \alias{solve.co_model}
 \title{Solve a model: sharp symbolic bounds}
 \usage{
-solve(m, ...)
+solve(a, b, ...)
 
 \method{solve}{co_model}(
-  m,
+  a,
+  b,
   backend = "auto",
   prune = TRUE,
   hyperarc = FALSE,
@@ -18,23 +19,25 @@ solve(m, ...)
 )
 }
 \arguments{
-\item{m}{A \code{co_model}.}
+\item{a}{A \code{co_model} (the first argument of the base \code{\link[=solve]{solve()}} generic).}
+
+\item{b}{Right-hand side for the base matrix solver, not used with a \code{co_model}.}
 
 \item{...}{Unused.}
 
-\item{backend}{\code{"auto"} or \code{"cddlib"}. The engine also has an lrslib backend (\code{"lrslib"},
-card P2), but this package compiles the engine with the cddlib feature only, so \code{"lrslib"}
-is a \code{B301} error; \code{"native"} is not planned.}
+\item{backend}{\code{"cddlib"}, \code{"lrslib"}, or \code{"auto"} to choose between them using the engine's
+heuristic. \code{"native"} is reserved for a future backend.}
 
-\item{prune}{Kept for API compatibility. The engine always returns the canonical,
-non-dominated term set; LP-based pruning of terms is card P3.}
+\item{prune}{Reserved for optional LP-based pruning (card P3). The engine always performs
+its built-in term normalization.}
 
 \item{hyperarc}{Use the hyperarc encoding (card P3; not available in this build).}
 
 \item{certificates}{Also compute the validity certificates and sharpness witnesses
 (\code{co_cert}); they are stored in \code{b$result$certificates}.}
 
-\item{timeout}{Kept for API compatibility; not enforced in this build.}
+\item{timeout}{Wall-clock limit in seconds, including startup of the isolated R worker used
+for finite limits. The default \code{Inf} solves in the current process.}
 }
 \value{
 A \code{co_bounds} object: \code{result} (the parsed bound-result JSON), \code{json} (the exact JSON
@@ -42,7 +45,7 @@ text), \code{model} and \code{problem} (the compiled problem, which is cheap to 
 }
 \description{
 Runs the whole pipeline (compile, dual construction, exact vertex enumeration with the
-vendored cddlib, term normalisation, observable constraints) and returns a \code{co_bounds}.
+vendored cddlib or lrslib, term normalisation, observable constraints) and returns a \code{co_bounds}.
 }
 \details{
 \code{solve} is the base generic, so \code{base::solve()} on a matrix is unaffected.

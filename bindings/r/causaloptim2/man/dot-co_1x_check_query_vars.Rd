@@ -2,13 +2,11 @@
 % Please edit documentation in R/from_causaloptim.R
 \name{.co_1x_check_query_vars}
 \alias{.co_1x_check_query_vars}
-\title{Reject a 1.x query that refers to a latent variable}
+\title{Reject a 1.x query that refers to an exogenous noise node}
 \usage{
 .co_1x_check_query_vars(effectt, constraints, info)
 }
 \description{
-1.x allows queries over the response functions of latent variables (its "latent" vertex flag,
-e.g. the true outcome in a measurement-error model). causaloptim2's queries are probabilities
-of observed variables, so such a model cannot be converted.
+Reject a 1.x query that refers to an exogenous noise node
 }
 \keyword{internal}

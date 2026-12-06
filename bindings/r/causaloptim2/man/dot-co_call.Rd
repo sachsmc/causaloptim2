@@ -4,7 +4,7 @@
 \alias{.co_call}
 \title{Engine call}
 \usage{
-.co_call(op, ..., call = NULL)
+.co_call(op, ..., call = NULL, .timeout = Inf)
 }
 \arguments{
 \item{op}{The operation name (see \code{src/rust/src/lib.rs}).}

@@ -25,7 +25,8 @@ export_lp(
 \item{at}{For the numeric formats (\code{"mps"}, \code{"lp"}): a distribution over the observables,
 which fixes the right-hand side of \verb{P q = p}. Required for those formats.}
 
-\item{exact}{For \code{"json"}: return the rationals as strings (the default) instead of doubles.}
+\item{exact}{For \code{"json"}: return the JSON text (the default). Set \code{FALSE} to return the
+R structure from \code{\link[=lp]{lp()}} if \code{file} is omitted.}
 }
 \value{
 The text, or \code{file} invisibly.

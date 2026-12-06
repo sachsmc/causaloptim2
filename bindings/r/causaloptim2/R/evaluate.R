@@ -10,8 +10,9 @@
 #'   `p[X=1,Y=0|Z=1]`, or the 1.x names `p10_1` for a `from_causaloptim()` bound); a data frame
 #'   with one column per observable (one row per scenario); or a joint-probability table (one
 #'   column per variable plus a `prob` column).
-#' * `counts`: a data frame (or table) with one column per variable and a `count` (or `n`)
-#'   column, or one column per variable plus a `prob` column. Conditional observables are
+#' * `counts`: a data frame (or table) with one column per variable and a `count`, `n`,
+#'   `Freq`, or `prob` column; or a named vector of cell counts using observable names.
+#'   Named cells must refer to the same set of variables. Conditional observables are
 #'   normalised within their conditioning stratum, exactly.
 #' * `data`: individual-level data, one row per unit, one column per observed variable; factor
 #'   levels are read as `0..k-1` (in the order of the model's labels when the bound knows them).
@@ -19,7 +20,7 @@
 #' @param b A `co_bounds`.
 #' @param probs,counts,data The data (see Details).
 #' @param exact Return `gmp::bigq` values instead of doubles.
-#' @return A data frame with one row per scenario: `lower`, `upper`, `lower_term`,
+#' @return A `co_evaluation` data frame with one row per scenario: `lower`, `upper`, `lower_term`,
 #'   `upper_term` (index of the first active term), `valid` (every observable constraint holds
 #'   and no probability is negative) and `violations` (a list column of violated constraint
 #'   indices). The probability vector actually used is attached as the `p` attribute.
@@ -52,7 +53,7 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     stringsAsFactors = FALSE
   )
   attr(out, "p") <- lapply(rows, function(r) .co_num_map(r$p, exact))
-  out
+  structure(out, class = c("co_evaluation", "data.frame"))
 }
 
 #' @keywords internal
@@ -62,7 +63,7 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     valid = logical(), violations = I(list()), stringsAsFactors = FALSE
   )
   attr(out, "p") <- list()
-  out
+  structure(out, class = c("co_evaluation", "data.frame"))
 }
 
 #' @keywords internal
@@ -71,7 +72,8 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     return(.co_probs_data_json(b, probs))
   }
   if (!is.null(counts)) {
-    return(list(counts = .co_table_json(counts, "count")))
+    counts <- .co_counts_frame(counts, b)
+    return(list(counts = .co_table_json(counts, attr(counts, "weight"), b = b)))
   }
   list(rows = .co_table_json(data, NULL, b = b))
 }
@@ -81,12 +83,11 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
   if (is.data.frame(probs)) {
     obs <- observables(b)
     disp <- observables(b, display = TRUE)
-    is_obs_col <- vapply(names(probs), function(n) n %in% obs || n %in% disp, logical(1))
+    nms <- .co_translate_names(b, names(probs))
+    is_obs_col <- nms %in% c(obs, disp)
     if (all(is_obs_col)) {
       scen <- lapply(seq_len(nrow(probs)), function(i) {
-        v <- as.list(probs[i, , drop = FALSE])
-        names(v) <- .co_translate_names(b, names(probs))
-        v
+        stats::setNames(lapply(probs, function(col) .co_rat(col[i])), nms)
       })
       return(list(probabilities = scen))
     }
@@ -94,14 +95,9 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     if (length(weight) != 1L) {
       stop("a probability data frame must have one column per observable, or one column per variable plus a `prob` column", call. = FALSE)
     }
-    return(list(counts = .co_table_json(probs, names(probs)[weight])))
+    return(list(counts = .co_table_json(probs, names(probs)[weight], b = b)))
   }
-  v <- as.list(probs)
-  names(v) <- .co_translate_names(b, names(probs))
-  if (is.null(names(probs)) || any(!nzchar(names(probs)))) {
-    stop("`probs` must be named by observable", call. = FALSE)
-  }
-  list(probabilities = v)
+  list(probabilities = .co_probs_json(probs, b))
 }
 
 #' Translate causaloptim 1.x parameter names to identifier-form observables
@@ -140,13 +136,26 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     levels <- lapply(var_cols, function(j) {
       v <- x[[j]][i]
       if (is.factor(v)) {
-        v <- as.integer(v) - 1L
-        if (!is.null(b)) {
-          lab <- .co_labels_for(b, nms[j])
-          if (!is.null(lab) && length(lab) >= max(as.integer(x[[j]]))) {
-            v <- match(levels(x[[j]])[as.integer(x[[j]][i])], lab) - 1L
-          }
+        lab <- if (!is.null(b)) .co_labels_for(b, nms[j]) else NULL
+        label <- as.character(v)
+        if (!is.null(lab)) {
+          v <- match(label, unlist(lab)) - 1L
+          if (is.na(v)) stop(sprintf("unknown level %s for %s", sQuote(label), sQuote(nms[j])), call. = FALSE)
+        } else if (all(grepl("^[0-9]+$", levels(x[[j]])))) {
+          v <- as.integer(label)
+        } else {
+          v <- as.integer(v) - 1L
         }
+      } else if (is.character(v) && !is.na(v)) {
+        lab <- if (!is.null(b)) .co_labels_for(b, nms[j]) else NULL
+        if (!is.null(lab)) {
+          v <- match(v, unlist(lab)) - 1L
+        } else if (grepl("^[0-9]+$", v)) {
+          v <- as.integer(v)
+        }
+      }
+      if (length(v) != 1L || is.na(v) || !is.numeric(v) || !is.finite(v) || v < 0 || v != floor(v)) {
+        stop(sprintf("invalid level for %s", sQuote(nms[j])), call. = FALSE)
       }
       as.integer(v)
     })
@@ -195,8 +204,7 @@ observable_probs <- function(x, counts = NULL, data = NULL, exact = FALSE) {
   if (sum(!is.null(counts), !is.null(data)) != 1L) {
     stop("give exactly one of `counts` and `data`", call. = FALSE)
   }
-  req <- if (!is.null(counts)) list(counts = .co_table_json(counts, "count")) else
-    list(rows = .co_table_json(data, NULL, b = b))
+  req <- .co_data_json(b, counts = counts, data = data)
   res <- .co_call("evaluate", bounds = b$json, data = req, exact = TRUE)
   rows <- res$rows %||% list()
   if (!length(rows)) {

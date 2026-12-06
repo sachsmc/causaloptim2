@@ -14,7 +14,7 @@ evaluate(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
 \item{exact}{Return \code{gmp::bigq} values instead of doubles.}
 }
 \value{
-A data frame with one row per scenario: \code{lower}, \code{upper}, \code{lower_term},
+A \code{co_evaluation} data frame with one row per scenario: \code{lower}, \code{upper}, \code{lower_term},
 \code{upper_term} (index of the first active term), \code{valid} (every observable constraint holds
 and no probability is negative) and \code{violations} (a list column of violated constraint
 indices). The probability vector actually used is attached as the \code{p} attribute.
@@ -32,8 +32,9 @@ rows.
 \verb{p[X=1,Y=0|Z=1]}, or the 1.x names \code{p10_1} for a \code{from_causaloptim()} bound); a data frame
 with one column per observable (one row per scenario); or a joint-probability table (one
 column per variable plus a \code{prob} column).
-\item \code{counts}: a data frame (or table) with one column per variable and a \code{count} (or \code{n})
-column, or one column per variable plus a \code{prob} column. Conditional observables are
+\item \code{counts}: a data frame (or table) with one column per variable and a \code{count}, \code{n},
+\code{Freq}, or \code{prob} column; or a named vector of cell counts using observable names.
+Named cells must refer to the same set of variables. Conditional observables are
 normalised within their conditioning stratum, exactly.
 \item \code{data}: individual-level data, one row per unit, one column per observed variable; factor
 levels are read as \verb{0..k-1} (in the order of the model's labels when the bound knows them).

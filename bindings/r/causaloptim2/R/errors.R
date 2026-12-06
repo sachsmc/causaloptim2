@@ -103,11 +103,22 @@ print.co_error <- function(x, ...) {
 #' @param ... Request fields.
 #' @return The `result` member of the engine envelope, parsed from JSON.
 #' @keywords internal
-.co_call <- function(op, ..., call = NULL) {
+.co_call <- function(op, ..., call = NULL, .timeout = Inf) {
   req <- list(op = op, ...)
   req <- req[!vapply(req, is.null, logical(1))]
   txt <- jsonlite::toJSON(req, auto_unbox = TRUE, null = "null", digits = NA)
-  out <- jsonlite::fromJSON(co_api(as.character(txt)), simplifyVector = FALSE)
+  raw <- if (is.infinite(.timeout)) {
+    co_api(as.character(txt))
+  } else {
+    # R time limits do not interrupt a native library call. Kill an isolated worker instead.
+    tryCatch(callr::r(function(request) {
+      get("co_api", envir = asNamespace("causaloptim2"), inherits = FALSE)(request)
+    }, args = list(as.character(txt)), timeout = .timeout), callr_timeout_error = function(e) {
+      .co_abort(list(list(code = "X103", severity = "error",
+        message = sprintf("solve exceeded its %g-second timeout", .timeout))), call = call)
+    })
+  }
+  out <- jsonlite::fromJSON(raw, simplifyVector = FALSE)
   if (!isTRUE(out$ok)) {
     .co_abort(out$diagnostics, call = call)
   }

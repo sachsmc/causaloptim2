@@ -270,10 +270,43 @@ test_that("IO and 1.x conversion", {
 })
 
 test_that("unsupported backends and encodings are co_error diagnostics", {
-  e <- tryCatch(solve(m, backend = "lrslib"), error = function(e) e)
+  e <- tryCatch(solve(m, backend = "native"), error = function(e) e)
   expect_s3_class(e, "co_error")
   expect_equal(e$diagnostics$code[1], "B301")
   e <- tryCatch(compile_model(m, hyperarc = TRUE), error = function(e) e)
   expect_s3_class(e, "co_error")
   expect_equal(e$diagnostics$code[1], "B301")
+})
+
+test_that("the solver selects both exact backends and enforces a finite timeout", {
+  expect_equal(base::solve(a = diag(2)), diag(2))
+  expect_true(same_bounds(b, base::solve(a = m)))
+  expect_true(same_bounds(solve(m, backend = "cddlib"), solve(m, backend = "lrslib")))
+  expect_true(same_bounds(b, solve(m, timeout = 20)))
+  e <- tryCatch(solve(m, timeout = 1e-6), error = identity)
+  expect_s3_class(e, "co_error")
+  expect_equal(e$diagnostics$code[1L], "X103")
+})
+
+test_that("exact certificate verification rejects sub-tolerance tampering", {
+  skip_if_not_installed("gmp")
+  set.seed(1)
+  p <- unlist(sample_distribution_rational(m)[1L, ])
+  w <- certify_at(b, p, side = "lower")
+  expect_true(verify_certificate(w))
+  q <- w$witnesses$q[[1L]]
+  raw <- stats::setNames(as.character(q), names(q)[seq_len(length(q))])
+  raw[1L] <- as.character(q[1L] + gmp::as.bigq("1/1000000000000"))
+  w$witnesses$q[[1L]] <- raw
+  expect_equal(verify_certificate(w)$code, "C401")
+})
+
+test_that("point solvers and LP export accept display-form observables", {
+  p <- stats::setNames(rep("1/4", length(observables(b))), observables(b))
+  d <- stats::setNames(unname(p), unname(observables(b, display = TRUE)))
+  expect_equal(solve_at(m, d), solve_at(m, p))
+  expect_equal(export_lp(compile_model(m), "mps", at = d),
+    export_lp(compile_model(m), "mps", at = p))
+  skip_if_not_installed("gmp")
+  expect_true(verify_certificate(certify_at(m, d), d))
 })

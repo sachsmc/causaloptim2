@@ -8,7 +8,7 @@ verify_certificate(cert, probs = NULL)
 }
 \arguments{
 \item{cert}{A \code{co_bounds} carrying certificates (\code{solve(..., certificates = TRUE)}), or the
-object returned by \code{\link[=certify_at]{certify_at()}}.}
+object returned by \code{\link[=certificates]{certificates()}} or \code{\link[=certify_at]{certify_at()}}.}
 
 \item{probs}{For a \code{\link[=certify_at]{certify_at()}} object: the distribution the witness was computed at (it is
 remembered, so this is optional).}
@@ -20,6 +20,7 @@ remembered, so this is optional).}
 \description{
 Re-checks certificates: for a \code{co_bounds} with certificates, the engine's \code{verify} re-checks
 dual feasibility of every validity certificate and every sharpness witness without solving an
-LP; for a \code{\link[=certify_at]{certify_at()}} result, every witness \code{q} is re-checked for \code{q >= 0}, \verb{1'q = 1},
-\verb{P q = p} and \verb{alpha'q} equal to the bound value at \code{p} (computed with \code{\link[=solve_at]{solve_at()}}).
+LP. With a \code{\link[=certificates]{certificates()}} or \code{\link[=certify_at]{certify_at()}} result, verifies the supplied rows in exact
+arithmetic, including all LP constraints. Use \code{exact = TRUE} (the default) to avoid rounding
+certificate entries before verification.
 }

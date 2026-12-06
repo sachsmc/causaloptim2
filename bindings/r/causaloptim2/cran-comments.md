@@ -4,8 +4,9 @@
 
 * Linux (Ubuntu 22.04), R 4.5.3, rustc 1.90.0, cargo 1.90.0, system GMP 6.2.1
   (libgmp-dev). `R CMD build` followed by `R CMD check --as-cran` passes with
-  **0 errors, 0 warnings, 1 NOTE** (verified 2026-12-06, see below). testthat:
-  251 expectations in 3 files, 0 failures, 0 skips.
+  **0 errors, 0 warnings, 1 NOTE** (see below). The suite runs the migration
+  comparisons against the 1.1.0 fixtures and, when available, the installed
+  1.1.0 package and the HiGHS LP solver.
 
 ## NOTE (expected, pre-publication)
 
@@ -14,7 +15,7 @@ the URL `https://github.com/sachsmc/causaloptim2` returns 404 because the
 repository is private/not yet published. It will resolve once the repository
 is made public. "New submission" is expected for a first CRAN submission.
 
-Tarball: `causaloptim2_0.1.0.tar.gz`, 6,471,869 bytes (~6.17 MiB), of which
+Tarball: `causaloptim2_0.1.0.tar.gz`, approximately 6.2 MiB, of which
 `src/rust/vendor.tar.xz` is ~5.9 MB (78 vendored crates, xz-compressed) and
 the vendored C sources (cddlib, mini-gmp, lrslib) are ~0.5 MB. The larger
 CRAN size guidance only gives a NOTE above 5 MB; the vendored crates are
@@ -60,7 +61,6 @@ cddlib (GPL-2.0-or-later). DESCRIPTION declares `License: GPL (>= 2)` and
 and copyright note (the full GPL-2 text is in `crates/co-poly/COPYING` of
 the repository). Copyright holders of the shipped C sources are declared
 with the `cph` role in `Authors@R` (Komei Fukuda for cddlib; David Avis for
-lrslib 7.3a, which ships with the bundled `co-poly` crate but is not compiled
-because the engine is built with the cddlib feature only; Free Software
+lrslib 7.3a, enabled alongside cddlib; Free Software
 Foundation, Inc. for mini-gmp / the GPL). `LICENSE.note` (package root)
 lists every vendored Rust crate.

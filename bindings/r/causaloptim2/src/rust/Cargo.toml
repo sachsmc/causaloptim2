@@ -10,7 +10,7 @@ crate-type = ["staticlib"]
 name = "causaloptim2"
 
 [dependencies]
-co-bounds = { path = "crates/co-bounds", features = ["cdd"] }
+co-bounds = { path = "crates/co-bounds", features = ["cdd", "lrs"] }
 co-cert = { path = "crates/co-cert" }
 co-lp = { path = "crates/co-lp" }
 co-model = { path = "crates/co-model" }

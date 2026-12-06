@@ -49,7 +49,7 @@ Useful links:
 Other contributors:
 \itemize{
   \item Komei Fukuda (copyright holder of cddlib, bundled via co-poly) [copyright holder]
-  \item David Avis (copyright holder of lrslib 7.3a, shipped (uncompiled) in the bundled co-poly crate) [copyright holder]
+  \item David Avis (copyright holder of lrslib 7.3a, bundled via co-poly) [copyright holder]
   \item Free Software Foundation, Inc. (copyright holder of mini-gmp and the GNU General Public License, bundled via co-poly) [copyright holder]
   \item extendr developers (extendr-api crate, vendored) [contributor]
 }

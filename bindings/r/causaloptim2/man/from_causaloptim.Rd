@@ -35,15 +35,18 @@ user constraints are all taken from it;
 \item an \code{igraph} with the 1.x vertex attributes (\code{nvals} or \code{levels}, \code{latent}, \code{leftside}) and
 edge attribute \code{edge.monotone}: \code{effectt} supplies the query. A graph without attributes is
 initialised as \code{causaloptim::initialize_graph()} does: vertices named \verb{U…} are latent and the
-left side is every observed variable that is not a child of \code{Ur}.
+left side is empty if \code{Ur} is absent, otherwise it contains variables outside \code{Ur} and its
+children.
 }
 }
 
 \section{What is converted}{
 
 \itemize{
-\item \code{Ul}/\code{Ur} latent vertices become latent sets over their observed children (a latent with a
+\item \code{Ul}/\code{Ur} latent vertices become latent sets over their children (a latent with a
 single child carries no information and is dropped).
+\item Endogenous variables flagged \code{latent} are kept in the graph and omitted from the observed
+table. For a \code{causalmodel}, the stored observation table and any missing cells are retained.
 \item \code{leftside} becomes a \code{sides} override \strong{only} when it differs from the automatic 2.0
 partition.
 \item \code{edge.monotone} becomes the model's monotone edges.

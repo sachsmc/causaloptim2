@@ -6,8 +6,7 @@
 #' multinomial distribution with the observed cell probabilities.
 #'
 #' @param b A `co_bounds`.
-#' @param data Individual-level data (one row per unit) or, when `data` is missing, `counts` is
-#'   taken from `...`.
+#' @param data Individual-level data (one row per unit). Supply `counts` instead for cell counts.
 #' @param n_boot Number of replicates.
 #' @param level Confidence level.
 #' @param method `"percentile"` or `"basic"` (the reflected percentile interval).
@@ -29,10 +28,11 @@ bootstrap <- function(b, data = NULL, n_boot = 1000, level = 0.95,
   if (!is.null(seed)) {
     set.seed(seed)
   }
-  if (is.null(data) && is.null(counts)) {
-    stop("give `data` (individual level) or `counts` (cell counts)", call. = FALSE)
+  if (sum(!is.null(data), !is.null(counts)) != 1L) {
+    stop("give exactly one of `data` or `counts`", call. = FALSE)
   }
-  obs <- b$result$observables
+  if (length(n_boot) != 1L || is.na(n_boot) || n_boot < 1 || n_boot != floor(n_boot)) stop("`n_boot` must be a positive integer", call. = FALSE)
+  if (length(level) != 1L || is.na(level) || level <= 0 || level >= 1) stop("`level` must be between 0 and 1", call. = FALSE)
   point <- if (!is.null(data)) {
     evaluate(b, data = data, exact = exact)
   } else {
@@ -52,8 +52,8 @@ bootstrap <- function(b, data = NULL, n_boot = 1000, level = 0.95,
     list(lower = c(lo = qs[1], hi = qs[2]), upper = c(lo = qu[1], hi = qu[2]))
   } else {
     list(
-      lower = c(lo = 2 * point$lower[[1]] - qs[2], hi = 2 * point$lower[[1]] - qs[1]),
-      upper = c(lo = 2 * point$upper[[1]] - qu[2], hi = 2 * point$upper[[1]] - qu[1])
+      lower = c(lo = 2 * as.numeric(point$lower[[1]]) - qs[2], hi = 2 * as.numeric(point$lower[[1]]) - qs[1]),
+      upper = c(lo = 2 * as.numeric(point$upper[[1]]) - qu[2], hi = 2 * as.numeric(point$upper[[1]]) - qu[1])
     )
   }
   structure(
@@ -113,34 +113,33 @@ fmt <- function(x) format(x, digits = 6)
       acc[[length(acc) + 1L]] <- gg
     }
     tabr <- do.call(rbind, acc)
-    p_rows[[r]] <- .co_observables_from_counts(b, tabr, vars)
+    p_rows[[r]] <- evaluate(b, counts = tabr[c(vars, "..count")])
   }
-  p <- do.call(rbind, p_rows)
-  colnames(p) <- observables(b)
-  evaluate(b, probs = as.data.frame(p))
+  do.call(rbind, p_rows)
 }
 
 #' @keywords internal
 .co_boot_counts <- function(b, counts, n_boot) {
-  tab <- .co_counts_frame(counts)
+  tab <- .co_counts_frame(counts, b)
   wcol <- attr(tab, "weight")
-  vars <- setdiff(names(tab), wcol)
   n <- sum(tab[[wcol]])
+  if (!is.numeric(tab[[wcol]]) || anyNA(tab[[wcol]]) || any(!is.finite(tab[[wcol]])) ||
+      any(tab[[wcol]] < 0) || any(tab[[wcol]] != floor(tab[[wcol]])) || n <= 0) {
+    stop("bootstrap counts must be non-negative integers with positive total", call. = FALSE)
+  }
   prob <- tab[[wcol]] / n
   p_rows <- vector("list", n_boot)
   for (r in seq_len(n_boot)) {
     tabr <- tab
     tabr[[wcol]] <- as.vector(stats::rmultinom(1, size = n, prob = prob))
-    p_rows[[r]] <- .co_observables_from_counts(b, tabr, vars, wcol)
+    p_rows[[r]] <- evaluate(b, counts = tabr)
   }
-  p <- do.call(rbind, p_rows)
-  colnames(p) <- observables(b)
-  evaluate(b, probs = as.data.frame(p))
+  do.call(rbind, p_rows)
 }
 
 #' @keywords internal
 .co_cell_counts <- function(data, vars, strata = NULL) {
-  key <- lapply(vars, function(v) .co_level_int(data[[v]]))
+  key <- lapply(vars, function(v) data[[v]])
   names(key) <- vars
   df <- as.data.frame(key, stringsAsFactors = FALSE)
   if (!is.null(strata)) df$..stratum <- data[[strata]]
@@ -149,59 +148,35 @@ fmt <- function(x) format(x, digits = 6)
 }
 
 #' @keywords internal
-.co_counts_frame <- function(counts) {
+.co_counts_frame <- function(counts, b = NULL) {
   if (is.table(counts) || (is.array(counts) && length(dim(counts)) > 1L)) {
     counts <- as.data.frame(counts, stringsAsFactors = FALSE)
   }
-  if (!is.data.frame(counts)) {
-    stop("`counts` must be a data frame or a table", call. = FALSE)
+  if (!is.data.frame(counts) && is.atomic(counts) && !is.null(names(counts)) && !is.null(b)) {
+    values <- unname(counts)
+    ids <- .co_translate_names(b, names(counts))
+    displays <- observables(b, display = TRUE)
+    hit <- match(ids, displays)
+    ids[!is.na(hit)] <- names(displays)[hit[!is.na(hit)]]
+    obs <- b$result$observables[ids]
+    if (!length(ids) || anyNA(ids) || anyDuplicated(ids) || any(!ids %in% names(b$result$observables))) {
+      stop("named counts must have unique observable cell names", call. = FALSE)
+    }
+    assignments <- lapply(obs, function(o) c(o$event, o$given))
+    vars <- names(assignments[[1L]])
+    if (anyDuplicated(vars) || any(!vapply(assignments, function(a) setequal(names(a), vars) && !anyDuplicated(names(a)), logical(1)))) {
+      stop("named counts must describe cells over the same variables", call. = FALSE)
+    }
+    counts <- as.data.frame(do.call(rbind, lapply(assignments, function(a) unlist(a[vars]))))
+    counts$count <- values
   }
-  wcol <- names(counts)[tolower(names(counts)) %in% c("count", "n", "freq")]
-  if (!length(wcol)) {
-    stop("`counts` needs a `count` (or `n`) column", call. = FALSE)
+  if (!is.data.frame(counts)) {
+    stop("`counts` must be a data frame, table or named vector", call. = FALSE)
+  }
+  wcol <- names(counts)[tolower(names(counts)) %in% c("count", "n", "freq", "prob", "p", "probability", "..count")]
+  if (length(wcol) != 1L) {
+    stop("`counts` needs exactly one count, n, Freq or prob column", call. = FALSE)
   }
   attr(counts, "weight") <- wcol[1]
   counts
-}
-
-#' 0-based level codes of a variable column
-#' @keywords internal
-.co_level_int <- function(x) {
-  if (is.factor(x)) as.integer(x) - 1L else as.integer(x)
-}
-
-#' The observable probabilities of a table of cell counts
-#' @keywords internal
-.co_observables_from_counts <- function(b, tab, vars, wcol = NULL) {
-  if (is.null(wcol)) {
-    wcol <- attr(tab, "weight") %||% names(tab)[ncol(tab)]
-  }
-  w <- as.numeric(tab[[wcol]])
-  names(w) <- do.call(paste, c(lapply(vars, function(v) .co_level_int(tab[[v]])), sep = "\r"))
-  obs <- b$result$observables
-  out <- vapply(obs, function(o) {
-    ev <- unlist(o$event)
-    gi <- unlist(o$given)
-    num <- .co_sum_levels(w, vars, ev)
-    den <- .co_sum_levels(w, vars, gi)
-    if (den == 0) NA_real_ else num / den
-  }, numeric(1))
-  out
-}
-
-#' @keywords internal
-.co_sum_levels <- function(w, vars, assign) {
-  if (!length(assign)) {
-    return(sum(w))
-  }
-  keep <- rep(TRUE, length(w))
-  keys <- strsplit(names(w), "\r", fixed = TRUE)
-  for (v in names(assign)) {
-    j <- match(v, vars)
-    if (is.na(j)) {
-      stop(sprintf("the data have no column %s", sQuote(v)), call. = FALSE)
-    }
-    keep <- keep & vapply(keys, function(k) as.integer(k[j]) == as.integer(assign[[v]]), logical(1))
-  }
-  sum(w[keep])
 }

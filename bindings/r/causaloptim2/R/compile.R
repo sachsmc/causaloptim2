@@ -255,14 +255,10 @@ objective <- function(problem, exact = FALSE, full = FALSE) {
   } else {
     as.character(unlist(problem$compile$column_names))
   }
-  alpha <- .co_num_map(stats::setNames(o$alpha, cols), exact = exact)
+  # The engine's alpha already includes the constant, using sum(q) = 1.
+  total <- .co_num_map(stats::setNames(o$alpha, cols), exact = exact)
   c0 <- .co_num_map(stats::setNames(list(o$constant), "constant"), exact = exact)
-  total <- alpha
-  if (isTRUE(exact)) {
-    total <- alpha + c0[[1]]
-  } else {
-    total <- alpha + c0[[1]]
-  }
+  alpha <- total - c0[[1]]
   terms <- lapply(o$terms, function(t) {
     list(
       coefficient = .co_num(list(t$coefficient), exact)[[1]],
@@ -278,34 +274,43 @@ objective <- function(problem, exact = FALSE, full = FALSE) {
 #' The primal bounds LP in exact rationals: minimise (lower) or maximise (upper) `alpha'q` subject to
 #' `q >= 0`, `1'q = 1`, `P q = p` and the constraint rows `B q (rel) d`. The right-hand side of
 #' `P q = p` is symbolic in the observables, which is why `b_eq` is a character vector of
-#' rationals and observable symbols (see `b_eq_kind`).
+#' rationals and observable symbols (see `b_eq_kind`). The objective coefficients include the
+#' query's constant, folded into each coefficient using `1'q = 1`. The `b_eq_parameters` and
+#' `b_ineq_parameters` lists carry the named parameter coefficients to add to each RHS constant.
+#' Empty exact matrices remain character matrices
+#' to preserve their zero-row dimensions (gmp cannot represent a 0-by-n matrix).
 #'
 #' @param problem A `co_problem`.
-#' @param exact Return `gmp::bigq` matrices instead of character matrices.
+#' @param exact Return `gmp::bigq` matrices instead of double matrices.
 #' @param side `"lower"` or `"upper"`.
 #' @return A list with `A_eq`, `b_eq`, `b_eq_kind`, `A_ineq`, `b_ineq`, `objective`, `sense`,
-#'   `variable_names`, `row_names`, `constraint_rows` and `observables`.
+#'   `variable_names`, `row_names`, `constraint_rows`, `observables` and parameter coefficients.
 #' @export
 lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
   .co_check_problem(problem)
   side <- match.arg(side)
   out <- .co_call("lp", model = problem$model$json, side = side,
                   options = problem$options[c("merge_columns")])
-  if (isTRUE(exact)) {
-    .co_need_gmp()
-    out$A_eq <- matrix(gmp::as.bigq(as.character(unlist(out$A_eq))), nrow = length(out$A_eq),
-                       dimnames = list(unname(unlist(out$row_names))[seq_along(out$A_eq)], unlist(out$variable_names)))
-    out$A_ineq <- matrix(gmp::as.bigq(as.character(unlist(out$A_ineq))), nrow = length(out$A_ineq))
-    out$objective <- gmp::as.bigq(as.character(unlist(out$objective)))
-    return(out)
-  }
   var_names <- as.character(unlist(out$variable_names))
   out$A_eq <- .co_char_matrix(out$A_eq, var_names)
   out$A_ineq <- .co_char_matrix(out$A_ineq, var_names)
+  if (isTRUE(exact)) {
+    .co_need_gmp()
+    # gmp drops the column dimension on a 0-row matrix; keep that case as
+    # an empty character matrix rather than returning a wrongly shaped 0x0.
+    if (nrow(out$A_eq)) out$A_eq <- gmp::as.bigq(out$A_eq)
+    if (nrow(out$A_ineq)) out$A_ineq <- gmp::as.bigq(out$A_ineq)
+  } else {
+    to_numeric <- function(a) matrix(.co_rat_to_double(a), nrow(a), ncol(a), dimnames = dimnames(a))
+    out$A_eq <- to_numeric(out$A_eq)
+    out$A_ineq <- to_numeric(out$A_ineq)
+  }
   out$b_eq <- as.character(unlist(out$b_eq))
   out$b_eq_kind <- as.character(unlist(out$b_eq_kind))
   out$b_ineq <- as.character(unlist(out$b_ineq))
-  out$objective <- .co_num_map(stats::setNames(as.list(unlist(out$objective)), var_names))
+  out$b_eq_parameters <- lapply(out$b_eq_parameters, .co_num_map, exact = exact)
+  out$b_ineq_parameters <- lapply(out$b_ineq_parameters, .co_num_map, exact = exact)
+  out$objective <- .co_num_map(stats::setNames(as.list(unlist(out$objective)), var_names), exact = exact)
   out$variable_names <- var_names
   out$row_names <- as.character(unlist(out$row_names))
   out$observables <- as.character(unlist(out$observables))

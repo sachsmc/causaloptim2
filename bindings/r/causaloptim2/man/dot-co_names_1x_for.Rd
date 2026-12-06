@@ -4,7 +4,7 @@
 \alias{.co_names_1x_for}
 \title{1.x parameter names of a model's observables}
 \usage{
-.co_names_1x_for(m, observed)
+.co_names_1x_for(m, out = character(), given = character())
 }
 \description{
 1.x parameter names of a model's observables

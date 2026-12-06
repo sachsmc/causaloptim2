@@ -9,9 +9,8 @@ list of cddlib authors, headed by Komei Fukuda). mini-gmp (vendored via
 co-poly under src/rust/crates/co-poly/vendor/mini-gmp/) is copyright
 the Free Software Foundation, Inc. (GPL-2.0-or-later). lrslib 7.3a
 (src/rust/crates/co-poly/vendor/lrslib/, copyright David Avis,
-GPL-2.0-or-later) is shipped with the bundled crate but is not compiled
-by this package: the engine is built with the cddlib feature only. The
-core Rust
+GPL-2.0-or-later) is bundled and compiled as an exact backend alongside
+cddlib. The core Rust
 crates (co-model, co-query, co-lp, co-bounds) are MIT; the combined R
 package is GPL-2.0-or-later. LICENSE.note (package root) lists the
 licenses of the vendored Rust crates.

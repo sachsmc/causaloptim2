@@ -19,8 +19,7 @@ bootstrap(
 \arguments{
 \item{b}{A \code{co_bounds}.}
 
-\item{data}{Individual-level data (one row per unit) or, when \code{data} is missing, \code{counts} is
-taken from \code{...}.}
+\item{data}{Individual-level data (one row per unit). Supply \code{counts} instead for cell counts.}
 
 \item{n_boot}{Number of replicates.}
 

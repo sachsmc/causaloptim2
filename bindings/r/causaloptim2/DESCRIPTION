@@ -6,8 +6,7 @@ Authors@R: c(
   person("Komei", "Fukuda", role = "cph",
     comment = "copyright holder of cddlib, bundled via co-poly"),
   person("David", "Avis", role = "cph",
-    comment = "copyright holder of lrslib 7.3a, shipped (uncompiled) in the
-      bundled co-poly crate"),
+    comment = "copyright holder of lrslib 7.3a, bundled via co-poly"),
   person("Free Software Foundation, Inc.", role = "cph",
     comment = "copyright holder of mini-gmp and the GNU General Public License,
       bundled via co-poly"),
@@ -16,7 +15,7 @@ Authors@R: c(
 Description: Compute sharp symbolic bounds on causal effects with exact
   rational arithmetic. The Rust engine (co-bounds) constructs the dual
   polyhedra of a .cobound model and enumerates their vertices exactly
-  with the vendored cddlib (co-poly), yielding lower and upper bounds as
+  with vendored cddlib and lrslib (co-poly), yielding lower and upper bounds as
   exact max/min of affine functions of the observable distribution.
   Bounds can be evaluated on data with exact arithmetic, bootstrapped,
   exported as LaTeX, code or LP files, and certified; causaloptim 1.x
@@ -26,7 +25,7 @@ License: GPL (>= 2)
 Copyright: See file inst/COPYRIGHTS
 URL: https://github.com/sachsmc/causaloptim2
 Depends: R (>= 4.2)
-Imports: jsonlite
+Imports: callr, jsonlite
 Suggests:
     causaloptim,
     gmp,

@@ -4,7 +4,7 @@
 \alias{.co_call_at}
 \title{Call an engine operation at a distribution, hinting at exactness when it fails}
 \usage{
-.co_call_at(op, m, probs, extra = list())
+.co_call_at(op, m, probs, extra = list(), names_from = m)
 }
 \description{
 Call an engine operation at a distribution, hinting at exactness when it fails

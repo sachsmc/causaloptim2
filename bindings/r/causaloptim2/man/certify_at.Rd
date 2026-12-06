@@ -7,7 +7,7 @@
 certify_at(x, probs, side = c("lower", "upper"), exact = TRUE)
 }
 \arguments{
-\item{x}{A \code{co_bounds} with a known model or a \code{co_problem}.}
+\item{x}{A \code{co_model}, a \code{co_bounds} with a known model or a \code{co_problem}.}
 
 \item{probs}{A named vector of observable probabilities.}
 

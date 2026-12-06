@@ -1,20 +1,21 @@
 #' Solve a model: sharp symbolic bounds
 #'
 #' Runs the whole pipeline (compile, dual construction, exact vertex enumeration with the
-#' vendored cddlib, term normalisation, observable constraints) and returns a `co_bounds`.
+#' vendored cddlib or lrslib, term normalisation, observable constraints) and returns a `co_bounds`.
 #'
 #' `solve` is the base generic, so `base::solve()` on a matrix is unaffected.
 #'
-#' @param m A `co_model`.
-#' @param backend `"auto"` or `"cddlib"`. The engine also has an lrslib backend (`"lrslib"`,
-#'   card P2), but this package compiles the engine with the cddlib feature only, so `"lrslib"`
-#'   is a `B301` error; `"native"` is not planned.
-#' @param prune Kept for API compatibility. The engine always returns the canonical,
-#'   non-dominated term set; LP-based pruning of terms is card P3.
+#' @param a A `co_model` (the first argument of the base [solve()] generic).
+#' @param b Right-hand side for the base matrix solver, not used with a `co_model`.
+#' @param backend `"cddlib"`, `"lrslib"`, or `"auto"` to choose between them using the engine's
+#'   heuristic. `"native"` is reserved for a future backend.
+#' @param prune Reserved for optional LP-based pruning (card P3). The engine always performs
+#'   its built-in term normalization.
 #' @param hyperarc Use the hyperarc encoding (card P3; not available in this build).
 #' @param certificates Also compute the validity certificates and sharpness witnesses
 #'   (`co_cert`); they are stored in `b$result$certificates`.
-#' @param timeout Kept for API compatibility; not enforced in this build.
+#' @param timeout Wall-clock limit in seconds, including startup of the isolated R worker used
+#'   for finite limits. The default `Inf` solves in the current process.
 #' @param ... Unused.
 #' @return A `co_bounds` object: `result` (the parsed bound-result JSON), `json` (the exact JSON
 #'   text), `model` and `problem` (the compiled problem, which is cheap to rebuild).
@@ -24,26 +25,23 @@
 #' b <- solve(m)
 #' b
 #' @export
-solve <- function(m, ...) UseMethod("solve")
+solve <- base::solve
 
 #' @rdname solve
-#' @export
-solve.co_model <- function(m, backend = "auto", prune = TRUE, hyperarc = FALSE,
+#' @exportS3Method base::solve
+solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALSE,
                            certificates = FALSE, timeout = Inf, ...) {
+  m <- a
   .co_check_model(m)
   backend <- match.arg(backend, c("auto", "cddlib", "lrslib", "native"))
-  if (!backend %in% c("auto", "cddlib")) {
+  if (backend == "native") {
     .co_abort(list(list(
       code = "B301", severity = "error",
-      message = sprintf(
-        paste0(
-          "backend %s is not enabled in this build: the package compiles the engine with the ",
-          "cddlib feature only. The lrslib backend (card P2) needs the `lrs` feature, which ",
-          "vendors lrslib; use backend = \"auto\" or \"cddlib\"."
-        ),
-        sQuote(backend)
-      )
+      message = "the native Rust backend is not available; use cddlib, lrslib or auto"
     )))
+  }
+  if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) || timeout <= 0) {
+    stop("`timeout` must be a positive number of seconds or Inf", call. = FALSE)
   }
   if (isTRUE(hyperarc)) {
     .co_abort(list(list(
@@ -53,7 +51,9 @@ solve.co_model <- function(m, backend = "auto", prune = TRUE, hyperarc = FALSE,
   }
   res <- .co_call("solve",
     model = m$json,
+    .timeout = timeout,
     options = list(
+      backend = backend,
       merge_columns = TRUE,
       certificates = isTRUE(certificates),
       observable_constraints = TRUE
@@ -84,15 +84,18 @@ solve.co_model <- function(m, backend = "auto", prune = TRUE, hyperarc = FALSE,
 #'
 #' @param models A list of `co_model` objects.
 #' @param ... Passed to [solve()].
-#' @param parallel Kept for API compatibility (the engine is fast enough for a serial loop; use
-#'   `future.apply` around `solve_many(..., parallel = FALSE)` for real parallelism).
+#' @param parallel Use two workers when forking is supported (Unix-like systems, non-GUI R).
+#'   Otherwise the models are solved sequentially.
 #' @return A list of `co_bounds` objects; failures are returned as the `co_error` condition
 #'   object instead of being raised.
 #' @export
 solve_many <- function(models, ..., parallel = TRUE) {
-  lapply(models, function(m) {
-    tryCatch(solve(m, ...), error = function(e) e)
-  })
+  solve_one <- function(m) tryCatch(solve(m, ...), error = identity)
+  if (isTRUE(parallel) && length(models) > 1L && .Platform$OS.type == "unix" &&
+      !interactive()) {
+    return(parallel::mclapply(models, solve_one, mc.cores = 2L))
+  }
+  lapply(models, solve_one)
 }
 
 #' Exact bounds at a distribution, without vertex enumeration
@@ -131,8 +134,8 @@ solve_at <- function(m, probs, exact = FALSE) {
 
 #' Call an engine operation at a distribution, hinting at exactness when it fails
 #' @keywords internal
-.co_call_at <- function(op, m, probs, extra = list()) {
-  args <- c(list(op = op, model = m$json, at = .co_probs_json(probs)), extra)
+.co_call_at <- function(op, m, probs, extra = list(), names_from = m) {
+  args <- c(list(op = op, model = m$json, at = .co_probs_json(probs, names_from)), extra)
   tryCatch(
     do.call(.co_call, args),
     co_error = function(e) {
@@ -162,11 +165,23 @@ solve_at <- function(m, probs, exact = FALSE) {
 }
 
 #' @keywords internal
-.co_probs_json <- function(probs) {
+.co_probs_json <- function(probs, x = NULL) {
   if (is.null(names(probs))) {
     stop("`probs` must be named by observable", call. = FALSE)
   }
-  as.list(stats::setNames(.co_rat(unname(probs)), names(probs)))
+  nms <- .co_translate_names(x, names(probs))
+  if (inherits(x, "co_bounds")) {
+    hit <- match(nms, observables(x, display = TRUE))
+    nms[!is.na(hit)] <- observables(x)[hit[!is.na(hit)]]
+  }
+  values <- .co_rat(probs)
+  # Older gmp releases report names padded to the raw storage length, rather than
+  # the number of rationals. Work with the rational elements, not the backing bytes.
+  nms <- nms[seq_along(values)]
+  if (anyNA(nms) || any(!nzchar(nms)) || anyDuplicated(nms)) {
+    stop("`probs` must have unique observable names", call. = FALSE)
+  }
+  as.list(stats::setNames(values, nms))
 }
 
 # ------------------------------------------------------------------ accessors

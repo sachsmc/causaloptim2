@@ -1,7 +1,7 @@
 # causaloptim2
 
 Exact causal bounds via a Rust engine with exact-rational vertex enumeration
-(the vendored cddlib, bundled through `co-poly`). This is the 2.0 API: it
+(vendored cddlib and lrslib, bundled through `co-poly`). The 2.0 API
 exposes the whole engine — models, queries, intermediates, LP files,
 certificates, data evaluation, bootstrap and code generation — not just a
 loader.
@@ -78,6 +78,6 @@ The 1.x parameter names (`p00_0`, …) work on converted models, and
 `export(b, "text", style = "1x")` writes the bounds as the 1.x `MAX {…}` /
 `MIN {…}` strings, which 1.x `interpret_bounds()` can read. See
 `vignette("migrating-from-causaloptim")` for the differences (name rules,
-path completion, exactness, latent queries).
+path completion, exactness, and unmeasured outcomes).
 
-License: GPL-2.0-or-later (decision D2; bundles cddlib).
+License: GPL-2.0-or-later (decision D2; bundles cddlib and lrslib).
