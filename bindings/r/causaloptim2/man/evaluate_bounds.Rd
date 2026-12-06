@@ -4,20 +4,26 @@
 \alias{evaluate_bounds}
 \title{Evaluate bounds on data}
 \usage{
-evaluate_bounds(bounds, probs)
+evaluate_bounds(bounds, probs, parameters = NULL)
 }
 \arguments{
 \item{bounds}{A \code{co_bounds} object from \code{\link[=solve_cobound]{solve_cobound()}}.}
 
-\item{probs}{A named numeric vector (or list) of probabilities. Names
-must be observable symbols in identifier form. Decimal inputs are read
-exactly (\code{0.1} as \code{1/10}).}
+\item{probs}{A named vector or list of probabilities, using observable
+identifiers. Numeric values are converted to decimal strings; character
+rational strings such as \code{"1/3"} preserve exact fractions.}
+
+\item{parameters}{For a parameterized result, a named vector or list of
+values for every declared parameter. Omit for an ordinary result. All
+observable and parameter coordinates must be present for joint evaluation.}
 }
 \value{
 A list with \code{lower}, \code{upper} (exact rational strings "p/q"),
 \code{lower_term} / \code{upper_term} (first active term indices), \code{valid}
 (logical), \code{violations} (indices of violated observable
-constraints), and \code{lower_active} / \code{upper_active}.
+constraints), and \code{lower_active} / \code{upper_active}. Term and violation
+indices are zero-based. Parameterized evaluation errors on infeasible
+joint points instead of returning bounds.
 }
 \description{
 Evaluates the lower and upper bound at a probability distribution over

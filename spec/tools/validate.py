@@ -361,7 +361,21 @@ def check_bound(doc: dict, path: Path) -> list[str]:
                 yield f"{side}[{i}]", t
         for i, c in enumerate(doc.get("observable_constraints", [])):
             yield f"observable_constraints[{i}]", c
+        for i, c in enumerate(doc.get("joint_domain", [])):
+            yield f"joint_domain[{i}]", c
 
+    params = doc.get("parameters", {})
+    if minor < 2 and (params or "joint_domain" in doc or any(f.get("parameter_coefficients") for _, f in forms())):
+        errs.append("parameter fields need bound-result schema 1.2")
+    if params and "joint_domain" not in doc:
+        errs.append("parameterized result needs joint_domain")
+    from fractions import Fraction
+    for name, bounds in params.items():
+        for side in ("lower", "upper"):
+            if not rational_ok(bounds[side]):
+                errs.append(f"parameter {name}: {side} not reduced")
+        if rational_ok(bounds["lower"]) and rational_ok(bounds["upper"]) and Fraction(bounds["lower"]) > Fraction(bounds["upper"]):
+            errs.append(f"parameter {name}: lower exceeds upper")
     for where, f in forms():
         if not rational_ok(f["constant"]):
             errs.append(f"{where}: constant {f['constant']} not reduced")
@@ -370,6 +384,13 @@ def check_bound(doc: dict, path: Path) -> list[str]:
                 errs.append(f"{where}: symbol {sym} not in observables")
             if not rational_ok(c):
                 errs.append(f"{where}: coefficient {c} not reduced")
+        for name, c in f.get("parameter_coefficients", {}).items():
+            if name not in params:
+                errs.append(f"{where}: undefined parameter {name}")
+            if not rational_ok(c):
+                errs.append(f"{where}: parameter coefficient {c} not reduced")
+            if "joint_domain" not in doc:
+                errs.append(f"{where}: parameter coefficient requires joint_domain")
     companion = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
     if companion.exists():
         model = json.loads(companion.read_text(encoding="utf-8"))

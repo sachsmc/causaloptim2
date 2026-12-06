@@ -63,6 +63,8 @@ ACCEPT = [
     ("constraint", "X(Z = 1) ≥ X(Z = 0)"),
     ("constraint", "p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta"),
     ("constraint", "p{X(Z = 1) = 1; X(Z = 0) = 0} >= 2*delta + 1/10"),
+    ("constraint", "p{X(Z = 0) = 1} == delta"),
+    ("constraint", "p{X(Z = 0) = 1} + delta <= 1/2"),
 ]
 REJECT = [
     ("query", "p{Y(X = 1) = 1} p{Y(X = 0) = 1}"),  # missing operator
@@ -76,6 +78,8 @@ REJECT = [
     ("query", "p{Y(X = 1) = 1} * p{Y(X = 0) = 1}"),
     ("constraint", "X(Z = 1) != X(Z = 0)"),
     ("constraint", "X(Z = 1) >="),
+    ("constraint", "delta * p{X(Z = 0) = 1} <= 1"),
+    ("constraint", "delta * epsilon <= 1"),
 ]
 for start, s in ACCEPT:
     check(ebnf.parse(start, s) is not None, f"grammar should accept [{start}] {s!r}")

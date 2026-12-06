@@ -69,7 +69,12 @@ pub fn render_with(b: &BoundResult, uppercase: bool) -> String {
         b.upper.terms.len(),
         b.observables.0.len()
     );
-    if b.observable_constraints.is_empty() {
+    if b.joint_domain.is_some() {
+        let _ = writeln!(
+            out,
+            "Feasibility: see joint_domain in the JSON result; bounds require parameter values."
+        );
+    } else if b.observable_constraints.is_empty() {
         let _ = writeln!(
             out,
             "Observable constraints: none beyond the standard probability constraints."
@@ -80,6 +85,7 @@ pub fn render_with(b: &BoundResult, uppercase: bool) -> String {
             let t = crate::ast::Term {
                 constant: c.constant.clone(),
                 coefficients: c.coefficients.clone(),
+                parameter_coefficients: Default::default(),
                 label: None,
                 active: None,
             };

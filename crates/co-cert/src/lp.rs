@@ -351,6 +351,9 @@ impl BoundsLp {
 
     /// A dense term from its sparse form (unknown symbols are an error).
     pub fn dense_term(&self, t: &co_bounds::Term) -> Result<Vec<Q>, String> {
+        if !t.parameter_coefficients.is_empty() {
+            return Err("certificates do not support parameterized terms".into());
+        }
         let mut v = vec![num::zero(); self.n_obs() + 1];
         v[0] = t.constant.0.clone();
         for (s, c) in &t.coefficients {

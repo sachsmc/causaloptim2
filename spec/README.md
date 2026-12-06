@@ -46,9 +46,11 @@ Rscript spec/tools/causaloptim1x_result.R iv_med_implicit   # 1.1.0 evidence for
 
 ## 3. Versioning
 
-Both formats carry `schema_version` (semver, currently `1.1.0`; 1.1 added the observation regimes of card X1 to
-`.cobound` and the optional `do` of an observable to the bound result, and writers emit `1.0.0` results when no
-observable has `do`).
+Both formats carry `schema_version` (semver, currently `1.2.0`). Version 1.1 added the observation regimes of card
+X1 to `.cobound` and the optional `do` of an observable to the bound result. Version 1.2 adds symbolic sensitivity
+parameter solving and parameterized bound results. Writers use earlier result versions when those features are absent.
+Parameter declarations and parameterized constraint syntax were already accepted as reserved features in 1.0;
+older engines could reject solving such constraints with Q121.
 
 * **Minor** versions only add optional fields, new `observation` regimes or new bound `kind`s. A reader implementing
   `1.m` accepts files `1.m'.x` with `m' ≤ m`, and rejects newer minor versions with an "upgrade" diagnostic.
@@ -56,7 +58,7 @@ observable has `do`).
 * Unknown fields are rejected, except inside `metadata`, `layout` and `extensions` (namespaced `x-…` keys, preserved by
   writers).
 
-Planned extensions: `parameters` in constraints (X2); `sharpness` reason codes (X3); per-term `active` regions (P3);
+Planned extensions: `sharpness` reason codes (X3); per-term `active` regions (P3);
 bound kind `support_function` (future project, proposal §10.5). `certificates` is final (card C1,
 `crates/co-cert/README.md`). The observation regimes `selection`, `marginal`, `missing_cells` and `experimental` (with
 experimental `arms`) are in schema 1.1 (card X1, [`observation-regimes.md`](observation-regimes.md)).

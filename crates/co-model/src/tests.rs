@@ -95,7 +95,9 @@ fn schema_versions() {
     load(base("1.0.0"));
     load(base("1.0.7"));
     load(base("1.1.0"));
-    let e = load_err(base("1.2.0"));
+    load(base("1.2.0"));
+    load(base("1.2.7"));
+    let e = load_err(base("1.3.0"));
     assert_eq!(e.codes(), [codes::SCHEMA_VERSION]);
     assert!(e.diagnostics[0].message.contains("Upgrade causaloptim2"));
     assert_eq!(load_err(base("2.0.0")).codes(), [codes::SCHEMA_VERSION]);
@@ -350,7 +352,7 @@ fn observation_regimes() {
         [codes::UNSUPPORTED_REGIME]
     );
     assert_eq!(
-        load_err(base_v("1.2.0", json!({"regime": "joint"}))).codes(),
+        load_err(base_v("1.3.0", json!({"regime": "joint"}))).codes(),
         [codes::SCHEMA_VERSION]
     );
     assert_eq!(

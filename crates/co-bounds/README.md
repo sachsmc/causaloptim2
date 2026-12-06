@@ -74,14 +74,17 @@ used (e.g. `sort`) cannot be redefined in `Main`; include the file into a module
 * **Terms are printed in canonical form.** They read like the 1.x terms when cddlib's representative is the canonical
   one (e.g. Balke–Pearl) and differ only by identities of the domain otherwise; values on the model are identical.
 * **Constraint rows.** 1.x supports only response-type constraints (its `iqR`/`iqb` are never set). Constant
-  probability constraints are solved; ones with symbolic parameters are rejected with `Q121` until card X2.
+  and parameterized probability constraints are solved. Parameterized results use schema 1.2 with separate parameter
+  coefficients, ranges and joint observable–parameter feasibility constraints. Use `evaluate_with_parameters` or
+  `evaluate_parameter_grid`; the legacy evaluator rejects these results. JSON export preserves the full domain;
+  other exporters and certificates currently reject parameterized results.
   Contradictory constraints are rejected with `B305` (1.x would print bounds for an empty model).
 
 ## Diagnostics
 
 Model (`M…`), query (`Q…`, `W…`) and construction (`L…`) codes come from co-model, co-query and co-lp. co-bounds adds
 `B301` (backend failure), `B302` (a dual polyhedron without vertices), `B303` (no query), `B304` (canonical model not
-buildable) and `B305` (contradictory constraints), and reports `Q121` for parameterised probability constraints. (`B306`,
+buildable) and `B305` (contradictory constraints). (`B306`,
 an invalid hidden variable of the provisional `extensions."x-hidden"`, is gone: card X1 replaced that extension by the
 `.cobound` 1.1 observation regimes, whose diagnostics are `M060`–`M063` and `L209`/`L210`;
 `spec/observation-regimes.md`.)
@@ -102,7 +105,7 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
   (`CO_X1_INSTANCES=<n>`), the semantics of the observation map against the joint model, experimental-arm testable
   implications, pooled tables (`L207`/`L209`) and `L210`.
 * `tests/solve.rs`: tightness against the exact primal LP with `≤`, `≥` and `=` constraint rows, validity for random
-  response-type distributions, `Q121`/`B305`, merged vs unmerged, serde round trip and the normative checks,
+  response-type distributions, parameterized solve/`B305`, merged vs unmerged, serde round trip and the normative checks,
   evaluation from counts/JSON/CSV, the intermediates dump.
 * `tests/export.rs`: for 10 corpus cases the generated R, Python (NumPy), JavaScript and Julia code, run with
   `Rscript`, `python3` (`<repo>/.venv` with numpy), node ≥ 24 and `julia`, equals exact evaluation at every sample

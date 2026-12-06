@@ -288,6 +288,14 @@ pub fn export(
     format: Format,
     opts: &ExportOptions,
 ) -> Result<Exported, ExportError> {
+    if format == Format::Text
+        && opts.style == TextStyle::Causaloptim1x
+        && (b.joint_domain.is_some() || !b.parameters.is_empty())
+    {
+        return Err(ExportError(
+            "text style 1x does not support parameterized results".into(),
+        ));
+    }
     let base = if format.is_code() {
         code::check_name(&opts.name, format)?;
         opts.name.clone()
@@ -365,8 +373,37 @@ pub(crate) fn atoms<'a>(
 pub(crate) fn term_atoms(t: &Term) -> Vec<Atom<'_>> {
     atoms(
         &t.constant.0,
-        t.coefficients.iter().map(|(s, c)| (s.as_str(), &c.0)),
+        t.coefficients
+            .iter()
+            .chain(&t.parameter_coefficients)
+            .map(|(s, c)| (s.as_str(), &c.0)),
     )
+}
+
+/// Human-readable complete joint domain, also used in document exports.
+pub(crate) fn joint_lines(b: &BoundResult) -> Vec<String> {
+    let mut lines = Vec::new();
+    for (name, range) in &b.parameters {
+        lines.push(format!("{} <= {} <= {}", range.lower, name, range.upper));
+    }
+    if let Some(domain) = &b.joint_domain {
+        for c in domain {
+            let t = Term {
+                constant: c.constant.clone(),
+                coefficients: c.coefficients.clone(),
+                parameter_coefficients: c.parameter_coefficients.clone(),
+                label: None,
+                active: None,
+            };
+            let relation = if c.relation == Relation::Ge {
+                ">="
+            } else {
+                "=="
+            };
+            lines.push(format!("{} {relation} 0", t.to_text(&|s| s.to_string())));
+        }
+    }
+    lines
 }
 
 pub(crate) fn constraint_atoms(c: &ObservableConstraint) -> Vec<Atom<'_>> {
@@ -546,6 +583,7 @@ pub(crate) fn constraint_text(c: &ObservableConstraint, name: &dyn Fn(&str) -> S
     let t = Term {
         constant: c.constant.clone(),
         coefficients: c.coefficients.clone(),
+        parameter_coefficients: Default::default(),
         label: None,
         active: None,
     };

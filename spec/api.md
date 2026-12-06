@@ -42,6 +42,18 @@ implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
   dual polyhedron without vertices, `B303` no query, `B304` canonical model not buildable, `B305` contradictory
   constraints) and the certificate code `C401` (a certificate could not be produced or does not verify; CLI).
 
+### Sensitivity grid implementation (X2)
+
+The Rust engine exposes `co_bounds::evaluate_with_parameters(bounds, probabilities, parameters)`
+for an exact point and `co_bounds::evaluate_parameter_grid(bounds, probabilities, points)` for
+an ordered sequence of parameter maps. Each grid point has its own success or error: a point outside
+the declared ranges or the joint observable–parameter feasibility domain is not a bound. All declared
+parameters and observables must be supplied. The R package currently exposes
+`evaluate_bounds(bounds, probs, parameters)` and `evaluate_parameter_grid(bounds, probs, points)`;
+see its documentation for the per-point return shape. The Python package and WASM bridge have not yet
+been implemented; their future bindings should expose this same engine API rather than substitute
+parameter defaults or evaluate infeasible points as bounds.
+
 ## 1. Graph and model construction
 
 **Graph strings.** Statements are separated by `;` or newlines:

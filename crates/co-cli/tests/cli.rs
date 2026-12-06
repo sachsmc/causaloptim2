@@ -43,6 +43,95 @@ fn solve_json_is_a_valid_bound_result() {
 }
 
 #[test]
+fn sensitivity_solve_and_evaluate_json() {
+    let data_dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../co-bounds/tests/data");
+    let dir = tempfile::tempdir().unwrap();
+    let bounds = dir.path().join("bounds.json");
+    cli()
+        .arg("solve")
+        .arg(data_dir.join("iv_sensitivity.cobound"))
+        .arg("--out")
+        .arg(&bounds)
+        .assert()
+        .success();
+    let out = cli()
+        .arg("eval")
+        .arg(&bounds)
+        .arg("--data")
+        .arg(data_dir.join("iv_sensitivity.data.json"))
+        .args(["--exact", "--format", "json"])
+        .output()
+        .unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["rows"][0]["lower"], "-1/2");
+    assert_eq!(v["rows"][0]["upper"], "1/2");
+
+    let result =
+        co_bounds::BoundResult::from_json_str(&std::fs::read_to_string(&bounds).unwrap()).unwrap();
+    let reasons = &result.sharpness.reasons;
+    assert!(reasons.iter().any(|r| r.code == "parameters_pointwise"
+        && r.theorem.is_none()
+        && r.message.contains("not formalized")));
+    assert!(reasons
+        .iter()
+        .filter(|r| r.theorem.is_some())
+        .all(|r| r.message.contains("does not formalize")));
+
+    let data = std::fs::read_to_string(data_dir.join("iv_sensitivity.data.json")).unwrap();
+    let input = dir.path().join("input.json");
+    for (delta, success) in [
+        ("1", true),
+        ("1e0", true),
+        ("0.5", true),
+        ("1.00000000000000001", false),
+        ("\"1.00000000000000001\"", false),
+    ] {
+        std::fs::write(
+            &input,
+            data.replace("\"delta\": \"1\"", &format!("\"delta\": {delta}")),
+        )
+        .unwrap();
+        let out = cli()
+            .arg("eval")
+            .arg(&bounds)
+            .arg("--data")
+            .arg(&input)
+            .output()
+            .unwrap();
+        assert_eq!(
+            out.status.success(),
+            success,
+            "delta {delta}: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+        if !success {
+            assert!(String::from_utf8_lossy(&out.stderr).contains("infeasible joint point"));
+        }
+    }
+    let precise = data.replace("\"1/4\"", "0.25000000000000001");
+    let parsed: Value = serde_json::from_str(&precise).unwrap();
+    let distributions = co_bounds::eval::distributions_from_json(&result, &parsed).unwrap();
+    assert_eq!(
+        co_bounds::num::to_string(&distributions[0]["p_X_0_Y_0__Z_0"]),
+        "25000000000000001/100000000000000000"
+    );
+    std::fs::write(&input, precise).unwrap();
+    cli()
+        .arg("eval")
+        .arg(&bounds)
+        .arg("--data")
+        .arg(&input)
+        .assert()
+        .code(3)
+        .stderr(predicate::str::contains("infeasible joint point"));
+}
+
+#[test]
 fn solve_text_and_out_file() {
     cli()
         .args(["solve", "--format", "text"])

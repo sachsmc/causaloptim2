@@ -87,7 +87,7 @@ fn bound_1x(bound: &Bound, name: &dyn Fn(&str) -> String) -> String {
 
 /// The text export.
 pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
-    match o.style {
+    let mut result = match o.style {
         TextStyle::Report => crate::text::render_with(b, o.uppercase),
         TextStyle::Causaloptim1x => {
             let names = name_1x(b, &o.order);
@@ -99,5 +99,16 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
             };
             format!("{}{}", bound_1x(&b.lower, &name), bound_1x(&b.upper, &name))
         }
+    };
+    if b.joint_domain.is_some() {
+        result = result.replace(
+            "Feasibility: see joint_domain in the JSON result; bounds require parameter values.\n",
+            "Feasibility: bounds require parameter values.\n",
+        );
+        result.push_str("\nJoint feasibility and parameter ranges:\n");
+        for line in super::joint_lines(b) {
+            result.push_str(&format!("  {line}\n"));
+        }
     }
+    result
 }
