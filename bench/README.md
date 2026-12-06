@@ -105,7 +105,12 @@ CO_BENCH_SUBSET=fast CO_BENCH_INJECT="e2e/iv_ate=30,enum_upper/two_ivs=2" \
 bench/compare --subset fast --criterion target/crit-inject --out target/inject.md; echo "exit $?"   # exit 1
 ```
 
-The recorded output of this command is in `results/2026-12-05-injected.md`.
+The recorded output of this command is in `results/2026-12-05-injected.md`. That was a single run on the shared
+machine under heavy load, so besides the two injected checks (`e2e/iv_ate` 4.6×, `enum_upper/two_ivs` 2.6×) many
+uninjected enumeration checks also came out above 1.1. This is the contention effect described above, not a property
+of the code: the same benchmarks pass in the repeated-run results (`results/2026-12-05.md`). The deterministic
+demonstration is `crates/co-bench/tests/gate.rs`, which injects slowdowns into synthetic criterion output and checks
+that only the injected checks fail.
 
 ## CI
 
