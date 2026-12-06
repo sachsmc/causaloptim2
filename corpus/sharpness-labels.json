@@ -1,0 +1,441 @@
+{
+ "description": "Expected guarantee labels (card X3) for every model of the corpus: corpus/cases, the fixtures in crates/co-bounds/tests/data, corpus/sensitivity and corpus/relaxation. Rule (JCGS Corollary 2, checked against Sachs et al. 2023 section 5 and Lean CausalOptim.Bound.proposition4_tight): 'valid_not_guaranteed_sharp' exactly when the right side used has at least two variables and no drawn latent set contains all of it; missing left-side confounding is a note only. 'relaxed' says whether the bound result carries a relaxation report (confounding added on either side, or the right side enlarged). 'error' marks models 2.0 rejects (the two 1.x expected errors with a non-linear objective). Derived independently of the engine from the .cobound files and the partitions; checked by `cargo test -p co-bounds --test sharpness_labels`.",
+ "cases": {
+  "corpus/cases/confounded_x3_1v0.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/confounded_x3_2v0.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/confounded_x3_2v1.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/confounded_xy.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/hyperarc_iv.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_ate.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_bivariate.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_complier_defier.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_contaminated.cobound": {
+   "label": "error"
+  },
+  "corpus/cases/iv_experimental_arm.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_med_explicit.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_med_implicit.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_missing_cell.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_missing_x1_z1.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_monotone.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_single_z1.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_treated_nonlinear.cobound": {
+   "label": "error"
+  },
+  "corpus/cases/iv_y3_eff1.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_y3_eff2.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_y3_true.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_yx_order.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/iv_z4.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_cde.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_cde_mono.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_nde.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_nde_arvid.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_nde_mono.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_total.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_total_alt.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_xleft_explicit.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/med_xleft_implicit.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/mr_ternary_iv.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/ods_case_control.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/ods_iv.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/rj_med_cde0.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/rj_med_cde1.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/rj_med_nde0.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/rj_med_nde1.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/two_ivs.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/cases/unconfounded_xy.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "crates/co-bounds/tests/data/interventional_direct.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "crates/co-bounds/tests/data/interventional_direct_explicit.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "crates/co-bounds/tests/data/iv_sensitivity.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "crates/co-bounds/tests/data/meas_error_outcome.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/sensitivity/iv_defiers.cobound": {
+   "label": "sharp",
+   "relaxed": false
+  },
+  "corpus/relaxation/bellot_iv_zx.cobound": {
+   "label": "valid_not_guaranteed_sharp",
+   "relaxed": true,
+   "sides": {
+    "left": [],
+    "right": [
+     "X",
+     "Y",
+     "Z"
+    ]
+   },
+   "enlarged_by": [],
+   "added_confounding": [
+    [
+     "right",
+     [
+      "Y",
+      "Z"
+     ]
+    ]
+   ],
+   "dropped_assumptions": [
+    [
+     "right",
+     "no_common_cause",
+     [
+      "Y",
+      "Z"
+     ]
+    ],
+    [
+     "right",
+     "independent_latents",
+     [
+      "X",
+      "Y",
+      "Z"
+     ]
+    ]
+   ],
+   "notes": []
+  },
+  "corpus/relaxation/bellot_iv_zx_joint.cobound": {
+   "label": "valid_not_guaranteed_sharp",
+   "relaxed": true,
+   "sides": {
+    "left": [],
+    "right": [
+     "X",
+     "Y",
+     "Z"
+    ]
+   },
+   "enlarged_by": [],
+   "added_confounding": [
+    [
+     "right",
+     [
+      "Y",
+      "Z"
+     ]
+    ]
+   ],
+   "dropped_assumptions": [
+    [
+     "right",
+     "no_common_cause",
+     [
+      "Y",
+      "Z"
+     ]
+    ],
+    [
+     "right",
+     "independent_latents",
+     [
+      "X",
+      "Y",
+      "Z"
+     ]
+    ]
+   ],
+   "notes": []
+  },
+  "corpus/relaxation/bellot_mediated_chain.cobound": {
+   "label": "valid_not_guaranteed_sharp",
+   "relaxed": true,
+   "sides": {
+    "left": [],
+    "right": [
+     "W",
+     "X",
+     "Y"
+    ]
+   },
+   "enlarged_by": [
+    "W",
+    "X"
+   ],
+   "added_confounding": [
+    [
+     "right",
+     [
+      "W",
+      "Y"
+     ]
+    ],
+    [
+     "right",
+     [
+      "X",
+      "Y"
+     ]
+    ]
+   ],
+   "dropped_assumptions": [
+    [
+     "right",
+     "no_common_cause",
+     [
+      "W",
+      "Y"
+     ]
+    ],
+    [
+     "right",
+     "no_common_cause",
+     [
+      "X",
+      "Y"
+     ]
+    ]
+   ],
+   "notes": [
+    "right_side_enlarged"
+   ]
+  },
+  "corpus/relaxation/bellot_pair_chain_pns.cobound": {
+   "label": "valid_not_guaranteed_sharp",
+   "relaxed": true,
+   "sides": {
+    "left": [],
+    "right": [
+     "W",
+     "X",
+     "Y"
+    ]
+   },
+   "enlarged_by": [],
+   "added_confounding": [
+    [
+     "right",
+     [
+      "X",
+      "Y"
+     ]
+    ]
+   ],
+   "dropped_assumptions": [
+    [
+     "right",
+     "no_common_cause",
+     [
+      "X",
+      "Y"
+     ]
+    ],
+    [
+     "right",
+     "independent_latents",
+     [
+      "W",
+      "X",
+      "Y"
+     ]
+    ]
+   ],
+   "notes": []
+  },
+  "corpus/relaxation/bellot_pair_chain_py1.cobound": {
+   "label": "valid_not_guaranteed_sharp",
+   "relaxed": true,
+   "sides": {
+    "left": [],
+    "right": [
+     "W",
+     "X",
+     "Y"
+    ]
+   },
+   "enlarged_by": [],
+   "added_confounding": [
+    [
+     "right",
+     [
+      "X",
+      "Y"
+     ]
+    ]
+   ],
+   "dropped_assumptions": [
+    [
+     "right",
+     "no_common_cause",
+     [
+      "X",
+      "Y"
+     ]
+    ],
+    [
+     "right",
+     "independent_latents",
+     [
+      "W",
+      "X",
+      "Y"
+     ]
+    ]
+   ],
+   "notes": []
+  },
+  "corpus/relaxation/bellot_two_ivs.cobound": {
+   "label": "sharp",
+   "relaxed": true,
+   "sides": {
+    "left": [
+     "Z1",
+     "Z2"
+    ],
+    "right": [
+     "X",
+     "Y"
+    ]
+   },
+   "enlarged_by": [],
+   "added_confounding": [
+    [
+     "left",
+     [
+      "Z1",
+      "Z2"
+     ]
+    ]
+   ],
+   "dropped_assumptions": [
+    [
+     "left",
+     "no_common_cause",
+     [
+      "Z1",
+      "Z2"
+     ]
+    ]
+   ],
+   "notes": [
+    "l_confounding_added"
+   ]
+  }
+ }
+}

@@ -28,10 +28,15 @@ distributions of a side's response variables, so a model that asserts less confo
 * **Only Condition 4 is covered by the published corollary.** It says nothing about failures of Conditions 1, 2, 5 or 6. For those the
   guarantee is not available and the engine does not claim validity: it assigns different sides or reports the problem
   (@sec-admissible).
-* **Conditions 3 and 4 differ in their effect on sharpness.** The proposal's reading of Corollary 2 and of the Lean tightness
-  theorem (which fixes one left-side distribution) is that missing confounding on the *left* side does not affect the
-  conditional bounds, because they are conditional on $W_L$. The engine records it as the reason `l_confounding_added` ("no effect on sharpness").
-  This is the planner's reading; it is to be verified by card X3 and is **not** a published statement.
+* **Conditions 3 and 4 differ in their effect on sharpness.** Missing confounding on the *left* side changes neither the
+  conditional bounds nor their sharpness. The bounds are conditional on $W_L$, and the Lean tightness theorem
+  `Bound.proposition4_tight` attains them with the model built by `Bound.compatible_of_feasible`, whose left-side
+  response-function distribution is *uniform on the product* of the left-side response-function spaces: the left-side
+  response functions are independent, which every drawn left-side structure allows. A drawn model with less left-side
+  confounding only implies testable constraints on $P(W_L)$ (for two independent instruments, $P(Z_1, Z_2) = P(Z_1)P(Z_2)$),
+  and the bounds do not use $P(W_L)$. The engine reports it as the note `l_confounding_added`. This reading of
+  Corollary 2 (which the paper states for Condition 4 only) was checked against @sachs2023jcgs §5 and the Lean proofs by
+  card X3; it is not a separately published statement.
 
 ## What the engine does (Tier A4)
 
@@ -41,7 +46,18 @@ Instead of silently relaxing, the engine reports the relaxation.
    sharpness consequence. The app shows the added confounding as "assumptions not used" on the graph.
 2. **A guarantee label** with reasons: `sharp`, or `valid_not_guaranteed_sharp` with a reason such as `r_confounding_added` (Corollary 2).
    Each reason names the theorem it rests on (`spec/bound-result.schema.json`).
-3. **No silent upgrade.** A bound produced from a relaxation is never labelled `sharp`, even if it happens to be.
+3. **A relaxation report** (bound-result schema 1.3, member `relaxation`; also in `causaloptim2 check`), present whenever the
+   model used differs from the drawn one. It lists the added confounding, the **assumptions not used** (`no_common_cause` for
+   each newly confounded pair, `independent_latents` when several drawn latent sets on one side are merged into one), any
+   enlargement of the right side, and the label as text, **"sharp (Prop. 4)"** or **"valid; sharpness not guaranteed
+   (Corollary 2)"**, with its reason (`r_confounding_added` or `r_confounding_as_drawn`) and notes (`l_confounding_added`,
+   `right_side_enlarged`). Only the right side decides the label.
+4. **No silent upgrade.** A bound produced from a relaxation of the right side is never labelled `sharp`, even if it happens to be.
+
+The corpus has Bellot's four graphs outside the class as cases (`corpus/relaxation/`, with causaloptim 1.1.0 on the merged model as
+reference): the mediated chain, the pair chain and the instrument confounded with the treatment are labelled "valid; sharpness not
+guaranteed"; two independent instruments are labelled sharp, because only their left-side latent is missing. The labels of every
+corpus model are in `corpus/sharpness-labels.json`.
 
 An example shows why it matters: for the mediated chain used as an example in @bellot2026, relaxing to one worst-case latent gives
 $[-0.48, 0.52]$ for the average effect, while the sharp bound that uses the unconfounded outcome is $[-0.08, 0.12]$, about five times

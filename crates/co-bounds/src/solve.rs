@@ -12,8 +12,9 @@ use co_query::Severity;
 use serde_json::{json, Map, Value};
 
 use crate::ast::{
-    Bound, BoundKind, BoundResult, ModelUsed, Observable, ObservableDict, Provenance, Sharpness,
-    SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION, SCHEMA_VERSION_1_1, SCHEMA_VERSION_1_2,
+    Bound, BoundKind, BoundResult, ModelUsed, Observable, ObservableDict, Provenance, Relaxation,
+    Sharpness, SharpnessLabel, SharpnessReason, Term, SCHEMA_VERSION, SCHEMA_VERSION_1_1,
+    SCHEMA_VERSION_1_2, SCHEMA_VERSION_1_3,
 };
 use crate::backend::{Generators, HMatrix, PolyBackend, Redundancy};
 use crate::dual::{DualProblem, Side};
@@ -247,7 +248,7 @@ fn sharpness(compiled: &Compiled, mu: &co_model::ModelUsed, regime: co_model::Re
                 join(&added(co_model::Side::Right))
             ),
             "l_confounding_added" => format!(
-                "{sides} The per-side merge adds left-side confounding the drawn model does not assert ({}); this does not affect sharpness.",
+                "{sides} The per-side merge adds left-side confounding the drawn model does not assert ({}); this changes neither the bounds nor their sharpness: the bounds are conditional on the left side, Prop. 4 attains them with independent (uniform) left-side response functions, and the missing confounding only implies testable constraints on the distribution of the left side, which the bounds do not use.",
                 join(&added(co_model::Side::Left))
             ),
             other => format!("{sides} {other}."),
@@ -655,9 +656,38 @@ pub fn solve(
     options.insert("backend".into(), json!(backend.name()));
     options.insert("redundancy".into(), json!(opts.redundancy.as_str()));
     let libraries: Vec<&str> = libraries.into_iter().collect();
+    let sharpness_value = {
+        let mut s = sharpness(&compiled, &compiled.model_used, model.observation().regime);
+        if sensitivity.is_some() {
+            for reason in &mut s.reasons {
+                if reason.theorem.is_some() {
+                    reason.message.push_str(" This theorem reference concerns the underlying model. Weak duality for parameterized rows is covered separately by the pointwise certificate theorems, not by verification of engine enumeration or serialization.");
+                }
+            }
+            s.reasons.push(SharpnessReason {
+                code: "parameters_pointwise".into(),
+                message: "For each fixed parameter value θ with a nonempty feasible set, Lean's dual_certificate_le_lowerBound and upperBound_le_dual_certificate validate any feasible dual certificate using d(θ); ≤ rows are negated to the Lean ≥ convention and equalities encoded as opposite inequalities. Engine enumeration, its completeness, joint-domain projection and Rust certificate serialization are not verified. Sharpness additionally depends on enumeration and the other reasons above.".into(),
+                theorem: Some("CausalOptim.Bound.dual_certificate_le_lowerBound".into()),
+                details: None,
+            });
+        }
+        s
+    };
+    // The relaxation report (schema 1.3, card X3), only when the model used differs from the
+    // drawn one; its label is the sharpness label (both decided by Condition 4 alone).
+    let relaxation: Option<Relaxation> = compiled.relaxation.relaxed().then(|| {
+        serde_json::to_value(&compiled.relaxation)
+            .and_then(serde_json::from_value::<Relaxation>)
+            .expect("the co-model relaxation report has the bound-result shape")
+    });
+    if let Some(r) = &relaxation {
+        debug_assert_eq!(r.label, sharpness_value.label, "relaxation label");
+    }
     let result = BoundResult {
         schema: None,
-        schema_version: if parameterized {
+        schema_version: if relaxation.is_some() {
+            SCHEMA_VERSION_1_3
+        } else if parameterized {
             SCHEMA_VERSION_1_2
         } else if problem.p.rows.iter().any(|o| !o.intervention.is_empty()) {
             SCHEMA_VERSION_1_1
@@ -724,24 +754,9 @@ pub fn solve(
                 .collect()
         }),
         observables,
-        sharpness: {
-            let mut s = sharpness(&compiled, &compiled.model_used, model.observation().regime);
-            if sensitivity.is_some() {
-                for reason in &mut s.reasons {
-                    if reason.theorem.is_some() {
-                        reason.message.push_str(" This theorem reference concerns the underlying model. Weak duality for parameterized rows is covered separately by the pointwise certificate theorems, not by verification of engine enumeration or serialization.");
-                    }
-                }
-                s.reasons.push(SharpnessReason {
-                    code: "parameters_pointwise".into(),
-                    message: "For each fixed parameter value θ with a nonempty feasible set, Lean's dual_certificate_le_lowerBound and upperBound_le_dual_certificate validate any feasible dual certificate using d(θ); ≤ rows are negated to the Lean ≥ convention and equalities encoded as opposite inequalities. Engine enumeration, its completeness, joint-domain projection and Rust certificate serialization are not verified. Sharpness additionally depends on enumeration and the other reasons above.".into(),
-                    theorem: Some("CausalOptim.Bound.dual_certificate_le_lowerBound".into()),
-                    details: None,
-                });
-            }
-            s
-        },
+        sharpness: sharpness_value,
         model_used: Some(model_used),
+        relaxation,
         certificates: None,
         provenance: Provenance {
             engine: "causaloptim2".into(),
