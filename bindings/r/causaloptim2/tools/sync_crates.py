@@ -15,7 +15,7 @@ import re
 import pathlib
 
 WORK = pathlib.Path(__file__).resolve().parents[4]  # monorepo root
-CRATES = ["co-model", "co-query", "co-lp", "co-bounds", "co-poly"]
+CRATES = ["co-model", "co-query", "co-lp", "co-bounds", "co-poly", "co-cert"]
 VALS = {
     "version": '"0.1.0"',
     "edition": '"2021"',

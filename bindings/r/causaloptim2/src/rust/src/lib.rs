@@ -1,73 +1,1014 @@
+//! R glue for causaloptim2: one JSON-in/JSON-out entry point (`co_api`) that mirrors the
+//! engine API of `spec/api.md` §12.
+//!
+//! Every call returns an envelope
+//!
+//! ```json
+//! {"ok": true,  "result": ..., "diagnostics": [...]}
+//! {"ok": false, "diagnostics": [...]}
+//! ```
+//!
+//! where a diagnostic is `{code, severity, message, span, path, fix, nodes}` (the engine's
+//! shape). Errors are never returned as Rust `Err`: extendr would turn them into a panic (with
+//! a `thread '<unnamed>' panicked` line on stderr) and lose the diagnostics. The R side turns
+//! `ok: false` into a `co_error` condition carrying the diagnostics data frame.
+//!
+//! Operations (`request.op`):
+//!
+//! | op | request | result |
+//! |---|---|---|
+//! | `model` | `model` (object or JSON text) | `{document, model_hash, variables, edges, ...}` |
+//! | `compile` | `model`, `options` | sides, Conditions, OnlyR, sizes, response types |
+//! | `solve` | `model`, `options` | bound-result JSON (+ `certificates` if asked) |
+//! | `solve_at` | `model`, `at` | exact lower/upper values at `p` (no enumeration) |
+//! | `evaluate` | `bounds`, `data`, `exact` | `{rows: [{lower, upper, ...}]}` |
+//! | `check_constraints` | `bounds`, `data`, `tol` | residuals of the observable constraints |
+//! | `export` | `bounds`, `format`, `options` | `{text, mime, filename}` |
+//! | `lp` | `model` | the primal LP of the bounds (symbolic in `p`) |
+//! | `export_lp` | `model`, `format`, `side`, `at` | `{text, mime, filename}` |
+//! | `matrices` | `model`, `options` | every intermediate (co-bounds `matrices`) |
+//! | `certificates` | `model` or `bounds`, `at`, `side` | certificates JSON |
+//! | `verify` | `bounds`, `model` | re-check of the certificates (no LP) |
+//! | `parse` | `text`, `start`, `model` | canonical text, AST, diagnostics |
+//! | `check` | `model` | graph/model diagnostics only |
+//! | `version` | — | engine and schema versions |
+
 use std::collections::BTreeMap;
 
-use co_bounds::num::parse_lenient;
-use co_bounds::{evaluate, solve, BoundResult, CddBackend, SolveOptions};
+use co_bounds::eval::{distributions_from_json, evaluate};
+use co_bounds::num::{self, Q};
+use co_bounds::{
+    export, matrices, solve, text, BoundResult, CddBackend, DualProblem, Side, SolveOptions,
+};
+use co_lp::{compile, CompileOptions, Diagnostic};
 use co_model::Model;
 use extendr_api::prelude::*;
+use serde_json::{json, Value};
 
-/// Solve a .cobound model given as a file path or as JSON text.
-///
-/// Returns the bound result as pretty-printed JSON (bound-result schema
-/// version 1.0.0). The file-path check looks for an existing path;
-/// otherwise the input is treated as JSON text.
-///
-/// @export
-#[extendr]
-fn solve_cobound_rs(path_or_json: String) -> Result<String, String> {
-    let model = if std::path::Path::new(&path_or_json).exists() {
-        Model::from_path(&path_or_json).map_err(|e| format!("{e}"))?
-    } else {
-        Model::from_json_str(&path_or_json).map_err(|e| format!("{e}"))?
-    };
-    let solved =
-        solve(&model, &SolveOptions::default(), &CddBackend).map_err(|e| e.to_string())?;
-    Ok(solved.result.to_json_pretty())
+/// Diagnostic code of a certificate failure (`spec/api.md` §0).
+const CERT_FAILED: &str = "C401";
+
+// ---------------------------------------------------------------------------- envelopes
+
+fn diag_values(ds: impl IntoIterator<Item = Diagnostic>) -> Vec<Value> {
+    ds.into_iter()
+        .map(|d| serde_json::to_value(&d).unwrap_or_else(|_| json!({"code": "X000", "message": d.message})))
+        .collect()
 }
 
-/// Evaluate bounds at a probability distribution.
-///
-/// `bounds_json` is the JSON output of `solve_cobound_rs`; `probs` is a named
-/// numeric vector in R (observable symbol -> probability). Returns JSON with
-/// exact rationals as "p/q" strings.
+fn model_diag_values(e: co_model::LoadError) -> Vec<Value> {
+    diag_values(e.diagnostics.into_iter().map(Diagnostic::from_model))
+}
+
+fn err_value(code: &str, message: impl Into<String>) -> Value {
+    json!({
+        "code": code,
+        "severity": "error",
+        "message": message.into(),
+        "span": null,
+        "path": null,
+        "fix": null,
+    })
+}
+
+fn cert_diag(e: co_cert::CertError) -> Value {
+    err_value(CERT_FAILED, e.to_string())
+}
+
+fn ok(result: Value, diagnostics: Vec<Value>) -> String {
+    json!({"ok": true, "result": result, "diagnostics": diagnostics}).to_string()
+}
+
+fn fail(diagnostics: Vec<Value>) -> String {
+    json!({"ok": false, "diagnostics": diagnostics}).to_string()
+}
+
+// ---------------------------------------------------------------------------- helpers
+
+fn parse_model(v: &Value) -> Result<Model, Vec<Value>> {
+    let text = match v {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    Model::from_json_str(&text).map_err(model_diag_values)
+}
+
+fn parse_bounds(v: &Value) -> Result<BoundResult, Vec<Value>> {
+    let text = match v {
+        Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    BoundResult::from_json_str(&text).map_err(|e| vec![err_value("M001", format!("invalid bound result: {e}"))])
+}
+
+fn side_of(name: &str) -> Result<Side, Vec<Value>> {
+    match name {
+        "lower" => Ok(Side::Lower),
+        "upper" => Ok(Side::Upper),
+        other => Err(vec![err_value(
+            "X001",
+            format!("unknown side {other:?} (expected \"lower\" or \"upper\")"),
+        )]),
+    }
+}
+
+/// `p` as a map from observable symbol to exact rational (lenient: decimals are read exactly).
+fn p_map(m: &Value) -> Result<BTreeMap<String, Q>, Vec<Value>> {
+    let obj = m
+        .as_object()
+        .ok_or_else(|| vec![err_value("X001", "expected an object {observable: value}")])?;
+    let mut out = BTreeMap::new();
+    for (k, v) in obj {
+        let q = match v {
+            Value::String(s) => num::parse_lenient(s),
+            Value::Number(n) => num::parse_lenient(&n.to_string()),
+            other => Err(format!("value {other} is not a number or a rational string")),
+        }
+        .map_err(|e| vec![err_value("X001", format!("{k}: {e}"))])?;
+        out.insert(k.clone(), q);
+    }
+    Ok(out)
+}
+
+fn compile_opts(options: &Value) -> CompileOptions {
+    let mut o = CompileOptions::default();
+    if let Some(b) = options.get("merge_columns").and_then(Value::as_bool) {
+        o.merge_columns = b;
+    }
+    if let Some(b) = options.get("relax_sides").and_then(Value::as_bool) {
+        o.relax_sides = b;
+    }
+    o
+}
+
+fn format_q(q: &Q) -> String {
+    num::to_string(q)
+}
+
+/// `P` (rows: observables, columns: response types) as a sparse 0/1 matrix.
+fn p_json(prob: &co_lp::LinearProblem) -> Value {
+    let rows: Vec<String> = prob.p.rows.iter().map(|o| o.symbol.clone()).collect();
+    let display: Vec<String> = prob.p.rows.iter().map(|o| o.display.clone()).collect();
+    let mut entries: Vec<[usize; 2]> = prob
+        .p
+        .columns
+        .iter()
+        .enumerate()
+        .flat_map(|(j, col)| col.iter().map(move |&i| [i as usize, j]))
+        .collect();
+    entries.sort_unstable();
+    json!({
+        "rows": rows,
+        "rows_display": display,
+        "columns": prob.column_names,
+        "entries": entries,
+        "n_rows": prob.p.n_rows(),
+        "n_cols": prob.p.n_cols(),
+    })
+}
+
+fn objective_json(prob: &co_lp::LinearProblem) -> Value {
+    match &prob.objective {
+        None => Value::Null,
+        Some(o) => json!({
+            "constant": o.constant.to_string(),
+            "alpha": o.alpha.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "terms": o.terms.iter().map(|t| json!({
+                "coefficient": t.coefficient.to_string(),
+                "probability": t.text,
+                "indicator": t.indicator.iter().map(|&b| u8::from(b)).collect::<Vec<_>>(),
+            })).collect::<Vec<_>>(),
+        }),
+    }
+}
+
+fn constraint_rows_json(prob: &co_lp::LinearProblem) -> Value {
+    json!(prob
+        .constraint_rows
+        .iter()
+        .map(|r| json!({
+            "constraint": r.constraint,
+            "text": r.text,
+            "relation": r.rel,
+            "b": r.b.iter().map(ToString::to_string).collect::<Vec<_>>(),
+            "d": r.d.constant.to_string(),
+            "parameters": r.d.parameters.iter().map(|(n, v)| json!({"name": n, "coefficient": v.to_string()})).collect::<Vec<_>>(),
+        }))
+        .collect::<Vec<_>>())
+}
+
+fn q_vec(v: &[Q]) -> Vec<String> {
+    v.iter().map(format_q).collect()
+}
+
+// ---------------------------------------------------------------------------- ops
+
+fn op_model(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let doc = serde_json::to_value(model.document())
+        .map_err(|e| vec![err_value("M001", e.to_string())])?;
+    let hash = co_bounds::model_hash(model.document())
+        .map_err(|e| vec![err_value("M001", e.to_string())])?;
+    let variables: Vec<Value> = model
+        .variables()
+        .iter()
+        .map(|v| {
+            json!({
+                "name": v.name,
+                "levels": v.levels,
+                "labels": v.labels,
+                "role": v.role,
+            })
+        })
+        .collect();
+    let edges: Vec<Value> = model
+        .edges()
+        .iter()
+        .map(|&(a, b)| json!([model.name(a), model.name(b)]))
+        .collect();
+    let latent: Vec<Value> = model
+        .latent_sets()
+        .iter()
+        .map(|s| {
+            let names: Vec<&str> = s.members.iter().map(|&v| model.name(v)).collect();
+            json!(names)
+        })
+        .collect();
+    let monotone: Vec<Value> = model
+        .monotone_edges()
+        .iter()
+        .map(|&(a, b)| json!(format!("{} -> {}", model.name(a), model.name(b))))
+        .collect();
+    let rat = |r: (i128, i128)| format!("{}/{}", r.0, r.1);
+    let parameters: Vec<Value> = model
+        .parameters()
+        .iter()
+        .map(|p| {
+            json!({"name": p.name, "lower": rat(p.lower), "upper": rat(p.upper),
+                   "default": rat(p.default)})
+        })
+        .collect();
+    Ok((
+        json!({
+            "document": doc,
+            "document_json": serde_json::to_string_pretty(&doc).unwrap_or_default(),
+            "model_hash": hash,
+            "variables": variables,
+            "edges": edges,
+            "latent_sets": latent,
+            "monotone_edges": monotone,
+            "parameters": parameters,
+            "query": model.query(),
+            "constraints": model.constraints(),
+        }),
+        vec![],
+    ))
+}
+
+fn op_compile(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let opts = compile_opts(&req["options"]);
+    let c = compile(&model, &opts).map_err(|e| diag_values(e.diagnostics))?;
+    let hash = co_bounds::model_hash(model.document())
+        .map_err(|e| vec![err_value("M001", e.to_string())])?;
+    let size = model.size_estimate(&c.sides.right);
+    let problem = c.problem();
+    let mut result = json!({
+        "model_hash": hash,
+        "sides": {"left": c.sides.left_names(&model), "right": c.sides.right_names(&model)},
+        "side_origin": c.sides.origin,
+        "model_used": c.model_used,
+        "query": model.query(),
+        "query_expanded": c.query_expanded,
+        "constraints": model.constraints(),
+        "constraints_expanded": c.constraints_expanded,
+        "only_r": c.only_r,
+        "sharpness_reasons": c.sharpness_reasons,
+        "size": size,
+        "sizes": {
+            "n_response_types": c.types.n_types,
+            "n_columns_merged": problem.n_cols(),
+            "n_columns_full": c.full.n_cols(),
+            "n_observables": problem.p.n_rows(),
+            "n_structural_zeros": c.structural_zeros.len(),
+        },
+        "response_types": c.response_type_table(),
+        "P": p_json(problem),
+        "P_full": p_json(&c.full),
+        "objective": objective_json(problem),
+        "objective_full": objective_json(&c.full),
+        "constraint_rows": constraint_rows_json(problem),
+        "Lambda": {
+            "left_marginals": problem.p.left_marginals.iter().map(|o| o.symbol.clone()).collect::<Vec<_>>(),
+            "left_marginals_display": problem.p.left_marginals.iter().map(|o| o.display.clone()).collect::<Vec<_>>(),
+            "row_block": problem.p.row_block.iter().map(|b| match b { Some(b) => json!(b), None => Value::Null }).collect::<Vec<_>>(),
+        },
+        "observables": problem.p.rows.iter().map(|o| o.symbol.clone()).collect::<Vec<_>>(),
+        "observables_display": problem.p.rows.iter().map(|o| o.display.clone()).collect::<Vec<_>>(),
+        "column_names": problem.column_names.clone(),
+        "structural_zeros": c.structural_zeros.iter().map(|o| o.symbol.clone()).collect::<Vec<_>>(),
+        "variables": model.variables().iter().map(|v| json!({"name": v.name, "levels": v.levels, "labels": v.labels})).collect::<Vec<_>>(),
+    });
+    if req["options"]["alternatives"].as_bool().unwrap_or(false) {
+        let outcomes = model.role_outcomes();
+        let alts: Vec<Value> = model
+            .alternative_right_sides(&outcomes, 64)
+            .iter()
+            .map(|r| {
+                json!({
+                    "left": model.names(&{
+                        let mut l = co_model::VarSet::new();
+                        for v in 0..model.n_vars() {
+                            if !r.contains(&v) { l.insert(v); }
+                        }
+                        l
+                    }),
+                    "right": model.names(r),
+                })
+            })
+            .collect();
+        result["alternatives"] = json!(alts);
+    }
+    let diagnostics = diag_values(c.diagnostics);
+    Ok((result, diagnostics))
+}
+
+fn op_check(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let opts = compile_opts(&req["options"]);
+    let c = compile(&model, &opts).map_err(|e| diag_values(e.diagnostics))?;
+    let size = model.size_estimate(&c.sides.right);
+    let hash = co_bounds::model_hash(model.document())
+        .map_err(|e| vec![err_value("M001", e.to_string())])?;
+    let result = json!({
+        "model_hash": hash,
+        "sides": {"left": c.sides.left_names(&model), "right": c.sides.right_names(&model)},
+        "side_origin": c.sides.origin,
+        "model_used": c.model_used,
+        "size": size,
+        "only_r": c.only_r,
+        "diagnostics": diag_values(c.diagnostics.clone()),
+    });
+    Ok((result, diag_values(c.diagnostics)))
+}
+
+fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let opts = SolveOptions {
+        compile: compile_opts(&req["options"]),
+        observable_constraints: req["options"]["observable_constraints"]
+            .as_bool()
+            .unwrap_or(true),
+        created: None,
+    };
+    let mut solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
+    let diagnostics = diag_values(solved.diagnostics.clone());
+    if req["options"]["certificates"].as_bool().unwrap_or(false) {
+        co_cert::attach_certificates(&mut solved, &CddBackend).map_err(|e| vec![cert_diag(e)])?;
+    }
+    let result = serde_json::to_value(&solved.result)
+        .map_err(|e| vec![err_value("X001", e.to_string())])?;
+    Ok((result, diagnostics))
+}
+
+fn op_solve_at(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let opts = compile_opts(&req["options"]);
+    let c = compile(&model, &opts).map_err(|e| diag_values(e.diagnostics))?;
+    let lp = co_cert::BoundsLp::from_problem(c.problem()).map_err(|e| vec![cert_diag(e)])?;
+    let pm = p_map(&req["at"])?;
+    let p: Vec<Q> = lp
+        .symbols
+        .iter()
+        .map(|s| {
+            pm.get(s).cloned().ok_or_else(|| {
+                vec![err_value(
+                    "X001",
+                    format!("the distribution has no entry for observable {s}"),
+                )]
+            })
+        })
+        .collect::<Result<_, _>>()?;
+    let mut out = json!({});
+    for side in [Side::Lower, Side::Upper] {
+        let m = co_cert::mint_at(&lp, side, &p, &CddBackend).map_err(|e| vec![cert_diag(e)])?;
+        out[side.as_str()] = json!({
+            "value": format_q(&m.value),
+            "q": m.q.iter().zip(&lp.column_names).map(|(v, n)| (n.clone(), json!(format_q(v)))).collect::<serde_json::Map<String, Value>>(),
+        });
+    }
+    let diagnostics = diag_values(c.diagnostics);
+    Ok((out, diagnostics))
+}
+
+fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let b = parse_bounds(&req["bounds"])?;
+    let exact = req["exact"].as_bool().unwrap_or(false);
+    let dists = distributions_from_json(&b, &req["data"]).map_err(|e| vec![err_value("E001", e)])?;
+    let mut rows = Vec::with_capacity(dists.len());
+    for p in &dists {
+        let row = evaluate(&b, p).map_err(|e| vec![err_value("E002", e)])?;
+        let mut v = row.to_json(exact);
+        // The probability vector actually used (after counts/rows were normalised).
+        if let Some(o) = v.as_object_mut() {
+            o.insert(
+                "p".into(),
+                json!(p.iter()
+                    .map(|(k, q)| {
+                        (
+                            k.clone(),
+                            if exact {
+                                json!(format_q(q))
+                            } else {
+                                json!(num::to_f64(q))
+                            },
+                        )
+                    })
+                    .collect::<serde_json::Map<String, Value>>()),
+            );
+        }
+        rows.push(v);
+    }
+    Ok((json!({"rows": rows}), vec![]))
+}
+
+fn op_check_constraints(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let b = parse_bounds(&req["bounds"])?;
+    let tol = req["tol"].as_f64().unwrap_or(0.0);
+    let dists = distributions_from_json(&b, &req["data"]).map_err(|e| vec![err_value("E001", e)])?;
+    let mut rows = Vec::with_capacity(dists.len());
+    for p in &dists {
+        let get = |s: &str| p.get(s).cloned();
+        let mut residual = Vec::with_capacity(b.observable_constraints.len());
+        let mut holds = Vec::with_capacity(b.observable_constraints.len());
+        for c in &b.observable_constraints {
+            let t = co_bounds::Term {
+                constant: c.constant.clone(),
+                coefficients: c.coefficients.clone(),
+                label: None,
+                active: None,
+            };
+            let v = t.eval(&get).map_err(|e| vec![err_value("E002", e)])?;
+            let ok = match c.relation {
+                co_bounds::Relation::Ge => {
+                    if tol == 0.0 {
+                        !num_traits::Signed::is_negative(&v)
+                    } else {
+                        num::to_f64(&v) >= -tol
+                    }
+                }
+                co_bounds::Relation::Eq => {
+                    if tol == 0.0 {
+                        num_traits::Zero::is_zero(&v)
+                    } else {
+                        num::to_f64(&v).abs() <= tol
+                    }
+                }
+            };
+            residual.push(format_q(&v));
+            holds.push(ok);
+        }
+        rows.push(json!({"residual": residual, "holds": holds,
+            "violations": holds.iter().enumerate().filter(|(_, &h)| !h).map(|(i, _)| i).collect::<Vec<_>>()}));
+    }
+    Ok((json!({"rows": rows}), vec![]))
+}
+
+fn op_export(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let b = parse_bounds(&req["bounds"])?;
+    let format: export::Format = req["format"]
+        .as_str()
+        .unwrap_or("latex")
+        .parse()
+        .map_err(|e: export::ExportError| vec![err_value("X001", e.to_string())])?;
+    let opts = export::ExportOptions::from_json(&req["options"])
+        .map_err(|e| vec![err_value("X001", e.to_string())])?;
+    let ex = export::export(&b, format, &opts).map_err(|e| vec![err_value("X001", e.to_string())])?;
+    Ok((
+        json!({"text": ex.text, "mime": ex.mime, "filename": ex.filename}),
+        vec![],
+    ))
+}
+
+fn op_matrices(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let opts = SolveOptions {
+        compile: compile_opts(&req["options"]),
+        observable_constraints: true,
+        created: None,
+    };
+    let solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
+    let diagnostics = diag_values(solved.diagnostics.clone());
+    Ok((matrices::to_json(&solved), diagnostics))
+}
+
+/// The primal bounds LP (`q >= 0`, `1'q = 1`, `P q = p`, constraint rows), symbolic in `p`.
+fn lp_json(lp: &co_cert::BoundsLp, side: Side) -> Value {
+    let n = lp.n_cols();
+    let mut a_eq: Vec<Vec<String>> = Vec::new();
+    let mut b_eq: Vec<String> = Vec::new();
+    let mut b_eq_kind: Vec<&str> = Vec::new();
+    let mut row_names: Vec<String> = Vec::new();
+    a_eq.push(vec!["1".to_string(); n]);
+    b_eq.push("1".to_string());
+    b_eq_kind.push("constant");
+    row_names.push("normalisation".to_string());
+    for (i, s) in lp.symbols.iter().enumerate() {
+        let mut row = vec!["0".to_string(); n];
+        for (j, col) in lp.columns.iter().enumerate() {
+            if col.contains(&(i as u32)) {
+                row[j] = "1".to_string();
+            }
+        }
+        a_eq.push(row);
+        b_eq.push(s.clone());
+        b_eq_kind.push("observable");
+        row_names.push(s.clone());
+    }
+    let mut a_ineq: Vec<Vec<String>> = Vec::new();
+    let mut b_ineq: Vec<String> = Vec::new();
+    for r in &lp.rows {
+        match r.rel {
+            co_lp::RowRel::Eq => {
+                a_eq.push(q_vec(&r.b));
+                b_eq.push(format_q(&r.d));
+                b_eq_kind.push("constant");
+                row_names.push(r.label.clone());
+            }
+            _ => {
+                a_ineq.push(q_vec(&r.b));
+                b_ineq.push(format_q(&r.d));
+                row_names.push(r.label.clone());
+            }
+        }
+    }
+    let constraint_names: Vec<String> = lp.rows.iter().map(|r| r.label.clone()).collect();
+    json!({
+        "sense": if side == Side::Lower { "minimize" } else { "maximize" },
+        "side": side.as_str(),
+        "variable_names": lp.column_names,
+        "row_names": row_names,
+        "A_eq": a_eq,
+        "b_eq": b_eq,
+        "b_eq_kind": b_eq_kind,
+        "A_ineq": a_ineq,
+        "b_ineq": b_ineq,
+        "objective": q_vec(&lp.alpha),
+        "constraint_rows": constraint_names,
+        "observables": lp.symbols,
+        "note": "q >= 0; 1'q = 1; P q = p (b_eq entries of kind 'observable'); constraint rows follow. Rationals are exact strings.",
+    })
+}
+
+fn op_lp(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let c = compile(&model, &compile_opts(&req["options"]))
+        .map_err(|e| diag_values(e.diagnostics))?;
+    let lp = co_cert::BoundsLp::from_problem(c.problem()).map_err(|e| vec![cert_diag(e)])?;
+    let side = match req["side"].as_str() {
+        None => Side::Lower,
+        Some(s) => side_of(s)?,
+    };
+    let diagnostics = diag_values(c.diagnostics);
+    Ok((lp_json(&lp, side), diagnostics))
+}
+
+/// `H-representation` in cddlib's `.ine` format.
+fn cdd_ine(h: &co_bounds::HMatrix, name: &str) -> String {
+    let mut s = String::new();
+    s.push_str(&format!("* {name}\n"));
+    s.push_str("H-representation\n");
+    if !h.linearity.is_empty() {
+        let idx: Vec<String> = h.linearity.iter().map(|i| (i + 1).to_string()).collect();
+        s.push_str(&format!("linearity {} {}\n", h.linearity.len(), idx.join(" ")));
+    }
+    s.push_str("begin\n");
+    s.push_str(&format!("{} {} rational\n", h.rows.len(), h.dim + 1));
+    for r in &h.rows {
+        let entries: Vec<String> = r.iter().map(format_q).collect();
+        s.push_str(&entries.join(" "));
+        s.push('\n');
+    }
+    s.push_str("end\n");
+    s
+}
+
+/// `H-representation` in lrslib's format.
+fn lrs(h: &co_bounds::HMatrix, name: &str) -> String {
+    let mut s = String::new();
+    s.push_str(&format!("{name}\n"));
+    s.push_str("H-representation\n");
+    s.push_str("begin\n");
+    s.push_str(&format!("{} {} rational\n", h.rows.len(), h.dim + 1));
+    if !h.linearity.is_empty() {
+        let idx: Vec<String> = h.linearity.iter().map(|i| (i + 1).to_string()).collect();
+        s.push_str(&format!("linearity {} {}\n", h.linearity.len(), idx.join(" ")));
+    }
+    for r in &h.rows {
+        let entries: Vec<String> = r.iter().map(format_q).collect();
+        s.push_str(&entries.join(" "));
+        s.push('\n');
+    }
+    s.push_str("end\n");
+    s
+}
+
+/// Free-format MPS of the primal bounds LP at `p` (numbers as doubles).
+fn mps(lp: &co_cert::BoundsLp, side: Side, p: &[Q]) -> String {
+    let mut s = String::new();
+    let sense = if side == Side::Lower { "MINIMIZE" } else { "MAXIMIZE" };
+    s.push_str(&format!(
+        "* causaloptim2 bounds LP, {} side, objective sense {sense}\n",
+        side.as_str()
+    ));
+    s.push_str("* variables: response types (columns of P); rows: normalisation, observables, constraints\n");
+    s.push_str("NAME          BOUNDS\nROWS\n N  OBJ\n");
+    s.push_str(" E  NORM\n");
+    for (i, _) in lp.symbols.iter().enumerate() {
+        s.push_str(&format!(" E  OBS{i:07}\n"));
+    }
+    for (k, r) in lp.rows.iter().enumerate() {
+        let c = match r.rel {
+            co_lp::RowRel::Eq => "E",
+            co_lp::RowRel::Le => "L",
+            _ => "G",
+        };
+        s.push_str(&format!(" {c}  CON{k:07}\n"));
+    }
+    s.push_str("COLUMNS\n");
+    for (j, name) in lp.column_names.iter().enumerate() {
+        if !num_traits::Zero::is_zero(&lp.alpha[j]) {
+            s.push_str(&format!("    {name}  OBJ  {}\n", num::to_f64(&lp.alpha[j])));
+        }
+        s.push_str(&format!("    {name}  NORM  1\n"));
+        for (i, col) in lp.columns.iter().enumerate() {
+            if col.contains(&(j as u32)) {
+                s.push_str(&format!("    {name}  OBS{i:07}  1\n"));
+            }
+        }
+        for (k, r) in lp.rows.iter().enumerate() {
+            let v = &r.b[j];
+            if !num_traits::Zero::is_zero(v) {
+                s.push_str(&format!("    {name}  CON{k:07}  {}\n", num::to_f64(v)));
+            }
+        }
+    }
+    s.push_str("RHS\n    RHS  NORM  1\n");
+    for (i, v) in p.iter().enumerate() {
+        s.push_str(&format!("    RHS  OBS{i:07}  {}\n", num::to_f64(v)));
+    }
+    for (k, r) in lp.rows.iter().enumerate() {
+        s.push_str(&format!("    RHS  CON{k:07}  {}\n", num::to_f64(&r.d)));
+    }
+    s.push_str("BOUNDS\n");
+    for name in &lp.column_names {
+        s.push_str(&format!(" LO BND  {name}  0\n"));
+    }
+    s.push_str("ENDATA\n");
+    s
+}
+
+/// CPLEX LP format of the primal bounds LP at `p` (numbers as doubles).
+fn cplex_lp(lp: &co_cert::BoundsLp, side: Side, p: &[Q]) -> String {
+    let mut s = String::new();
+    let obj = if side == Side::Lower { "Minimize" } else { "Maximize" };
+    s.push_str(&format!("\\ causaloptim2 bounds LP, {} side\n{obj}\n obj:", side.as_str()));
+    for (j, name) in lp.column_names.iter().enumerate() {
+        if num_traits::Zero::is_zero(&lp.alpha[j]) {
+            continue;
+        }
+        let v = num::to_f64(&lp.alpha[j]);
+        s.push_str(&format!(" {}{}", if v < 0.0 { "- " } else { "+ " }, fmt_num(v.abs())));
+        s.push_str(&format!(" {name}"));
+    }
+    s.push_str("\nSubject To\n");
+    s.push_str(" norm: ");
+    s.push_str(&lp.column_names.join(" + "));
+    s.push_str(" = 1\n");
+    for (i, sym) in lp.symbols.iter().enumerate() {
+        s.push_str(&format!(" {sym}: "));
+        let mut first = true;
+        for (j, name) in lp.column_names.iter().enumerate() {
+            if lp.columns[j].contains(&(i as u32)) {
+                if !first {
+                    s.push_str(" + ");
+                }
+                s.push_str(name);
+                first = false;
+            }
+        }
+        if first {
+            s.push_str("0");
+        }
+        s.push_str(&format!(" = {}\n", fmt_num(num::to_f64(&p[i]))));
+    }
+    for (k, r) in lp.rows.iter().enumerate() {
+        let rel = match r.rel {
+            co_lp::RowRel::Eq => "=",
+            co_lp::RowRel::Le => "<=",
+        };
+        s.push_str(&format!(" {}{k}: ", r.label));
+        let mut first = true;
+        for (j, name) in lp.column_names.iter().enumerate() {
+            let v = &r.b[j];
+            if num_traits::Zero::is_zero(v) {
+                continue;
+            }
+            let x = num::to_f64(v);
+            if !first {
+                s.push_str(if x < 0.0 { " - " } else { " + " });
+            } else if x < 0.0 {
+                s.push('-');
+            }
+            s.push_str(&format!("{}{}", if first && x < 0.0 { "" } else { "" }, ""));
+            s.push_str(&format!("{} {}", fmt_num(x.abs()), name));
+            first = false;
+        }
+        if first {
+            s.push('0');
+        }
+        s.push_str(&format!(" {rel} {}\n", fmt_num(num::to_f64(&r.d))));
+    }
+    s.push_str("Bounds\n");
+    for name in &lp.column_names {
+        s.push_str(&format!(" {name} >= 0\n"));
+    }
+    s.push_str("End\n");
+    s
+}
+
+fn fmt_num(x: f64) -> String {
+    if x == x.trunc() && x.abs() < 1e15 {
+        format!("{}", x as i64)
+    } else {
+        format!("{x}")
+    }
+}
+
+fn op_export_lp(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let model = parse_model(&req["model"])?;
+    let c = compile(&model, &compile_opts(&req["options"]))
+        .map_err(|e| diag_values(e.diagnostics))?;
+    let problem = c.problem();
+    let side = match req["side"].as_str() {
+        None => Side::Lower,
+        Some(s) => side_of(s)?,
+    };
+    let format = req["format"].as_str().unwrap_or("cdd_ine");
+    let name = format!(
+        "causaloptim2 {} {}",
+        side.as_str(),
+        c.query_expanded.clone().unwrap_or_default()
+    );
+    let diagnostics = diag_values(c.diagnostics.clone());
+    let text_and_mime = |text: String, mime: &str, ext: &str| {
+        json!({"text": text, "mime": mime,
+               "filename": format!("bounds-{}.{ext}", side.as_str())})
+    };
+    let out = match format {
+        "cdd_ine" | "cdd" | "ine" => {
+            let d = DualProblem::new(problem, side);
+            text_and_mime(cdd_ine(&d.h, &name), "text/plain", "ine")
+        }
+        "lrs" => {
+            let d = DualProblem::new(problem, side);
+            text_and_mime(lrs(&d.h, &name), "text/plain", "lrs")
+        }
+        "mps" | "lp" | "json" => {
+            let lp = co_cert::BoundsLp::from_problem(problem).map_err(|e| vec![cert_diag(e)])?;
+            if format == "json" {
+                text_and_mime(
+                    serde_json::to_string_pretty(&lp_json(&lp, side)).expect("json"),
+                    "application/json",
+                    "json",
+                )
+            } else {
+                let at = req.get("at").filter(|v| !v.is_null());
+                let Some(at) = at else {
+                    return Err(vec![err_value(
+                        "X002",
+                        format!(
+                            "format {format:?} is numeric: pass `at` (a distribution over the observables) to fix the right-hand side of P q = p"
+                        ),
+                    )]);
+                };
+                let pm = p_map(at)?;
+                let p: Vec<Q> = lp
+                    .symbols
+                    .iter()
+                    .map(|s| {
+                        pm.get(s).cloned().ok_or_else(|| {
+                            vec![err_value(
+                                "X001",
+                                format!("the distribution has no entry for observable {s}"),
+                            )]
+                        })
+                    })
+                    .collect::<Result<_, _>>()?;
+                if format == "mps" {
+                    text_and_mime(mps(&lp, side, &p), "text/plain", "mps")
+                } else {
+                    text_and_mime(cplex_lp(&lp, side, &p), "text/plain", "lp")
+                }
+            }
+        }
+        other => {
+            return Err(vec![err_value(
+                "X001",
+                format!(
+                    "unknown LP format {other:?} (expected cdd_ine, lrs, mps, lp or json)"
+                ),
+            )])
+        }
+    };
+    Ok((out, diagnostics))
+}
+
+fn op_certificates(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    // The model is required: certificates are checked against the LP the model compiles to.
+    if req.get("model").is_none_or(Value::is_null) {
+        return Err(vec![err_value(
+            "X003",
+            "certificates: pass the model (certificates are checked against the LP it compiles to)",
+        )]);
+    }
+    let model = parse_model(&req["model"])?;
+    let opts = SolveOptions {
+        compile: compile_opts(&req["options"]),
+        observable_constraints: true,
+        created: None,
+    };
+    let solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
+    let mut diagnostics = diag_values(solved.diagnostics.clone());
+    let lp = co_cert::BoundsLp::from_problem(solved.compiled.problem())
+        .map_err(|e| vec![cert_diag(e)])?;
+    let sides: Vec<Side> = match req.get("side") {
+        Some(Value::String(s)) => vec![side_of(s)?],
+        Some(Value::Array(a)) => a
+            .iter()
+            .map(|v| side_of(v.as_str().unwrap_or("")))
+            .collect::<Result<_, _>>()?,
+        _ => vec![Side::Lower, Side::Upper],
+    };
+    let at = req.get("at").filter(|v| !v.is_null());
+    if let Some(at) = at {
+        let pm = p_map(at)?;
+        let p: Vec<Q> = lp
+            .symbols
+            .iter()
+            .map(|s| {
+                pm.get(s).cloned().ok_or_else(|| {
+                    vec![err_value(
+                        "X001",
+                        format!("the distribution has no entry for observable {s}"),
+                    )]
+                })
+            })
+            .collect::<Result<_, _>>()?;
+        let mut out = Vec::new();
+        for side in sides {
+            let w = co_cert::certify_at(&lp, &solved.result, &p, &CddBackend)
+                .map_err(|e| vec![cert_diag(e)])?;
+            for t in w.into_iter().filter(|t| t.side == side) {
+                out.push(json!({
+                    "side": side.as_str(),
+                    "term": t.term,
+                    "at": lp.symbols.iter().zip(&t.at).map(|(s, v)| (s.clone(), json!(format_q(v)))).collect::<serde_json::Map<String, Value>>(),
+                    "q": lp.column_names.iter().zip(&t.q).filter(|(_, v)| !num_traits::Zero::is_zero(*v)).map(|(n, v)| (n.clone(), json!(format_q(v)))).collect::<serde_json::Map<String, Value>>(),
+                }));
+            }
+        }
+        return Ok((json!({"witnesses": out}), diagnostics));
+    }
+    let opts = co_cert::CertifyOptions {
+        witnesses: req["witnesses"].as_bool().unwrap_or(true),
+    };
+    let mut certs = co_cert::certify(&solved, &opts, &CddBackend).map_err(|e| vec![cert_diag(e)])?;
+    if sides.len() == 1 {
+        certs.validity.retain(|c| c.side == sides[0]);
+        certs.sharpness.retain(|c| c.side == sides[0]);
+        certs.unattained.retain(|c| c.0 == sides[0]);
+    }
+    let value = certs.to_json(&lp);
+    diagnostics.extend(diag_values(solved.diagnostics.clone()));
+    Ok((value, diagnostics))
+}
+
+fn op_verify(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let b = parse_bounds(&req["bounds"])?;
+    let model = parse_model(&req["model"])?;
+    let lp = co_cert::lp_of_result(&model, &b).map_err(|e| vec![cert_diag(e)])?;
+    match co_cert::verify_bound_result(&b, &lp) {
+        Ok(r) => Ok((
+            json!({"ok": true, "terms": r.terms, "validity": r.validity,
+                   "sharpness": r.sharpness, "unattained": r.unattained}),
+            vec![],
+        )),
+        Err(problems) => {
+            let ds: Vec<Value> = problems
+                .into_iter()
+                .map(|p| err_value(CERT_FAILED, p))
+                .collect();
+            Ok((json!({"ok": false, "problems": ds}), ds))
+        }
+    }
+}
+
+fn op_parse(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let text = req["text"]
+        .as_str()
+        .ok_or_else(|| vec![err_value("X001", "parse: `text` must be a string")])?;
+    let start = req["start"].as_str().unwrap_or("query");
+    let vocab = match req.get("model").filter(|v| !v.is_null()) {
+        Some(m) => {
+            let model = parse_model(m)?;
+            Some(co_lp::vocabulary(&model))
+        }
+        None => None,
+    };
+    let value = match start {
+        "query" => {
+            let a = co_query::analyze_query(text, vocab.as_ref());
+            serde_json::to_value(&a).map_err(|e| vec![err_value("X001", e.to_string())])?
+        }
+        "constraint" => {
+            let a = co_query::analyze_constraint(text, vocab.as_ref());
+            serde_json::to_value(&a).map_err(|e| vec![err_value("X001", e.to_string())])?
+        }
+        other => {
+            return Err(vec![err_value(
+                "X001",
+                format!("parse: unknown start symbol {other:?} (expected \"query\" or \"constraint\")"),
+            )])
+        }
+    };
+    Ok((value, vec![]))
+}
+
+fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    Ok((
+        json!({
+            "engine_version": env!("CARGO_PKG_VERSION"),
+            "schema_versions": {"cobound": "1.1.0", "bound_result": "1.0.0"},
+            "backends": ["cddlib"],
+            "api_version": "1",
+            "r_package": env!("CARGO_PKG_VERSION"),
+        }),
+        vec![],
+    ))
+}
+
+// ---------------------------------------------------------------------------- entry point
+
+fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let op = req["op"].as_str().unwrap_or("");
+    match op {
+        "model" => op_model(req),
+        "compile" => op_compile(req),
+        "check" => op_check(req),
+        "solve" => op_solve(req),
+        "solve_at" => op_solve_at(req),
+        "evaluate" => op_evaluate(req),
+        "check_constraints" => op_check_constraints(req),
+        "export" => op_export(req),
+        "lp" => op_lp(req),
+        "export_lp" => op_export_lp(req),
+        "matrices" => op_matrices(req),
+        "certificates" => op_certificates(req),
+        "verify" => op_verify(req),
+        "parse" => op_parse(req),
+        "version" => op_version(req),
+        other => Err(vec![err_value(
+            "X001",
+            format!("unknown op {other:?}"),
+        )]),
+    }
+}
+
+/// The single R entry point: a JSON request in, a JSON envelope out.
 ///
 /// @export
 #[extendr]
-fn evaluate_bounds_rs(bounds_json: String, probs: Robj) -> Result<String, String> {
-    let b =
-        BoundResult::from_json_str(&bounds_json).map_err(|e| format!("invalid bounds: {e}"))?;
-    let list = probs
-        .as_list()
-        .ok_or_else(|| "probs must be a named numeric vector or list".to_string())?;
-    let mut p = BTreeMap::new();
-    for (name, v) in list.iter() {
-        if name.is_empty() {
-            return Err("probs must be fully named".to_string());
-        }
-        // Character rationals ("p/q" or decimal) are parsed exactly;
-        // numerics are read as exact decimals (0.1 -> 1/10).
-        let q = if let Some(s) = v.as_str() {
-            parse_lenient(s).map_err(|e| format!("probs entry {name:?}: {e}"))?
-        } else if let Some(r) = v.as_real_vector() {
-            if r.len() != 1 {
-                return Err(format!("probs entry {name:?} must have length 1"));
-            }
-            parse_lenient(&format!("{}", r[0]))
-                .map_err(|e| format!("probs entry {name:?}: {e}"))?
-        } else if let Some(i) = v.as_integer_vector() {
-            if i.len() != 1 {
-                return Err(format!("probs entry {name:?} must have length 1"));
-            }
-            parse_lenient(&format!("{}", i[0]))
-                .map_err(|e| format!("probs entry {name:?}: {e}"))?
-        } else {
-            return Err(format!(
-                "probs entry {name:?} must be numeric or a rational string"
-            ));
-        };
-        p.insert(name.to_string(), q);
+fn co_api(request: String) -> String {
+    let req: Value = match serde_json::from_str(&request) {
+        Ok(v) => v,
+        Err(e) => return fail(vec![err_value("X001", format!("invalid request JSON: {e}"))]),
+    };
+    match dispatch(&req) {
+        Ok((result, diagnostics)) => ok(result, diagnostics),
+        Err(diagnostics) => fail(diagnostics),
     }
-    let row = evaluate(&b, &p)?;
-    Ok(serde_json::to_string(&row.to_json(true)).map_err(|e| e.to_string())?)
+}
+
+/// The engine's bound result rendered as text (used by `print`/`format`).
+///
+/// @export
+#[extendr]
+fn co_bounds_text(bounds_json: String) -> String {
+    match BoundResult::from_json_str(&bounds_json) {
+        Ok(b) => text::render(&b),
+        Err(e) => format!("invalid bound result: {e}"),
+    }
 }
 
 // Macro to generate exports.
@@ -75,6 +1016,6 @@ fn evaluate_bounds_rs(bounds_json: String, probs: Robj) -> Result<String, String
 // See corresponding C code in `entrypoint.c`.
 extendr_module! {
     mod causaloptim2;
-    fn solve_cobound_rs;
-    fn evaluate_bounds_rs;
+    fn co_api;
+    fn co_bounds_text;
 }

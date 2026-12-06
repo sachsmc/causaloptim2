@@ -77,8 +77,12 @@ name = "causaloptim2-ffi"
 version = "0.1.0"
 dependencies = [
  "co-bounds",
+ "co-cert",
+ "co-lp",
  "co-model",
+ "co-query",
  "extendr-api",
+ "num-traits",
  "serde_json",
 ]
 
@@ -132,6 +136,17 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+]
+
+[[package]]
+name = "co-cert"
+version = "0.1.0"
+dependencies = [
+ "co-bounds",
+ "co-lp",
+ "co-model",
+ "num-traits",
+ "serde_json",
 ]
 
 [[package]]
