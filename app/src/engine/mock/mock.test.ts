@@ -5,6 +5,7 @@ import boundSchema from '../../../../spec/bound-result.schema.json';
 import { EXAMPLES, createMockEngine } from './index';
 import type { Cobound } from '../../model/types';
 import type { ProgressMessage } from '../types';
+import { symbolText } from '../../results/formatTerm';
 
 const engine = createMockEngine({ stepDelayMs: 0 });
 const balkePearl = EXAMPLES.find((e) => e.id === 'balke-pearl');
@@ -218,6 +219,34 @@ describe('mock engine: evaluate', () => {
 describe('mock engine: export, parse, check, explain', () => {
   const result = balkePearl?.result;
   if (!result) throw new Error('missing result');
+
+  it('preserves interventions in result terms and textual exports without display', async () => {
+    const mixed = {
+      ...result,
+      schema_version: '1.1.0',
+      observables: {
+        p_Y_0__do_X_1: { event: { Y: 0 }, given: {}, do: { X: 1 } },
+        p_Y_1__Z_0__do_X_1: { event: { Y: 1 }, given: { Z: 0 }, do: { X: 1 } },
+      },
+      lower: {
+        kind: 'max' as const,
+        terms: [{ constant: '0', coefficients: { p_Y_0__do_X_1: '1', p_Y_1__Z_0__do_X_1: '1' } }],
+      },
+    };
+    expect(symbolText(mixed, 'p_Y_0__do_X_1', 'latex')).toBe('P(Y=0 \\mid \\mathrm{do}(X=1))');
+    expect(symbolText(mixed, 'p_Y_1__Z_0__do_X_1', 'text')).toBe('p[Y=1|Z=0,do(X=1)]');
+    for (const format of ['latex', 'markdown', 'text'] as const) {
+      const exported = await engine.export({ bounds: mixed }, format);
+      expect(exported.ok).toBe(true);
+      const text = exported.result?.text ?? '';
+      expect(text).toContain(
+        format === 'text' ? 'p[Y=0|do(X=1)]' : 'P(Y=0 \\mid \\mathrm{do}(X=1))',
+      );
+      expect(text).toContain(
+        format === 'text' ? 'p[Y=1|Z=0,do(X=1)]' : 'P(Y=1 \\mid Z=0,\\mathrm{do}(X=1))',
+      );
+    }
+  });
 
   it('exports latex, markdown, text and json; rejects other formats', async () => {
     const tex = await engine.export({ bounds: result }, 'latex');

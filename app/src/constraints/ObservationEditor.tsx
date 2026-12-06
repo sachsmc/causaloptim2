@@ -6,10 +6,10 @@ import { validateCobound } from '../project/validate';
 /** A deliberately small JSON editor, preserving all observation fields unless applied. */
 export function ObservationEditor() {
   const doc = useProject((s) => s.doc);
-  const target = useProject((s) => s.target);
+  const loadGeneration = useProject((s) => s.loadGeneration);
   if (!doc) return null;
   const current = JSON.stringify(doc.observation ?? { regime: 'joint' }, null, 2);
-  return <Editor key={`${target?.name ?? ''}:${target?.path ?? ''}:${current}`} current={current} />;
+  return <Editor key={`${loadGeneration}:${current}`} current={current} />;
 }
 
 function Editor({ current }: { current: string }) {

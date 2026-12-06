@@ -42,6 +42,8 @@ export interface ProjectState {
   doc: Cobound | null;
   /** Bumped on every change to `doc`, so effects can depend on it cheaply. */
   revision: number;
+  /** Changes only when a project is successfully loaded, not on edits or saves. */
+  loadGeneration: number;
   target: FileTarget | null;
   dirty: boolean;
   /** Validation problems of the last file that failed to open. */
@@ -73,6 +75,7 @@ export const useProject = create<ProjectState>((set, get) => {
       target,
       dirty,
       revision: s.revision + 1,
+      loadGeneration: s.loadGeneration + 1,
       openErrors: null,
       openErrorName: null,
       notice: null,
@@ -117,6 +120,7 @@ export const useProject = create<ProjectState>((set, get) => {
   return {
     doc: null,
     revision: 0,
+    loadGeneration: 0,
     target: null,
     dirty: false,
     openErrors: null,
