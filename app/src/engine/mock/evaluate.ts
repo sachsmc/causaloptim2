@@ -2,12 +2,29 @@ import type { BoundResult, LinearForm, ObservableInfo } from '../../model/types'
 import type { EvaluateInput, EvaluateResult, EvaluateRow, Probabilities } from '../types';
 import { add, cmp, formatQ, mul, parseQ, q, toNumber, type Q } from '../../model/rational';
 
+// Keep this local until ObservableInfo gains the schema 1.1 optional intervention field.
+type InterventionalObservable = ObservableInfo & { do?: Record<string, number> };
+
+/** Canonical display spelling, including an optional intervention (spec/observable-naming.md). */
+function observableDisplay(o: InterventionalObservable): string {
+  const items = (part: Record<string, number>) =>
+    Object.keys(part)
+      .sort()
+      .map((name) => `${name}=${part[name]}`)
+      .join(',');
+  const given = items(o.given);
+  const intervention = items(o.do ?? {});
+  const condition = [given, intervention ? `do(${intervention})` : ''].filter(Boolean).join(',');
+  return `p[${items(o.event)}${condition ? `|${condition}` : ''}]`;
+}
+
 /** Resolves a user key (identifier or display form) to the identifier of an observable. */
 function resolveSymbol(bounds: BoundResult, key: string): string | undefined {
   if (key in bounds.observables) return key;
   const compact = key.replace(/\s+/g, '');
   for (const [sym, info] of Object.entries(bounds.observables)) {
-    if (info.display && info.display.replace(/\s+/g, '') === compact) return sym;
+    if (observableDisplay(info) === compact || info.display?.replace(/\s+/g, '') === compact)
+      return sym;
   }
   return undefined;
 }
@@ -28,6 +45,15 @@ function probsFromCounts(
   variables: string[],
   rows: number[][],
 ): Map<string, Q> {
+  // A single table has no arm assignment: conditioning on X=x is not do(X=x).
+  // Refuse to derive experimental probabilities from observational rows or counts.
+  for (const [sym, o] of Object.entries(observables)) {
+    if (Object.keys((o as InterventionalObservable).do ?? {}).length > 0) {
+      throw new Error(
+        `cannot evaluate interventional observable ${sym} from counts or rows; provide probabilities by arm`,
+      );
+    }
+  }
   const total = (cond: Record<string, number>): bigint => {
     let n = 0n;
     for (const row of rows) {
