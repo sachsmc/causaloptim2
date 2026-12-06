@@ -2,15 +2,23 @@
 //!
 //! Groups (criterion ids `<group>/<case>`):
 //!
-//! * `e2e/<case>`: parse the `.cobound` text (already in memory) and solve it with the cddlib
-//!   backend: construction, both vertex enumerations, canonical terms and the observable
-//!   constraints, i.e. one `causaloptim2 solve` without file I/O. 1.1.0 counterpart: `total_s` =
+//! * `e2e/<case>`: parse the `.cobound` text (already in memory) and solve it with the default
+//!   backend (`co_bounds::AutoBackend::default()`: cddlib or lrslib per dual polyhedron, card
+//!   P2) and the default options (duplicate-row removal): construction, both vertex
+//!   enumerations, canonical terms and the observable constraints, i.e. one `causaloptim2
+//!   solve` without file I/O. 1.1.0 counterpart: `total_s` =
 //!   `create_causalmodel + create_linearcausalproblem + optimize_effect_2`. Expected-error
 //!   cases are timed to the diagnostic (1.1.0: to the error).
-//! * `enum_lower/<case>`, `enum_upper/<case>`: `co_poly::h_to_v` on the dual H-representation
-//!   stored in `corpus/cases/<case>.expected.json` (`dual.min` gives the lower bound, `dual.max`
-//!   the upper). 1.1.0 counterpart: `scdd_min_s` / `scdd_max_s` (rcdd `scdd` on the same matrix,
+//! * `enum_lower/<case>`, `enum_upper/<case>`: the production enumeration path
+//!   `co_poly::h_to_v_with(h, BackendChoice::Auto, Redundancy::Duplicates)` (duplicate-row
+//!   removal, backend selection, enumeration) on the dual H-representation stored in
+//!   `corpus/cases/<case>.expected.json` (`dual.min` gives the lower bound, `dual.max` the
+//!   upper). 1.1.0 counterpart: `scdd_min_s` / `scdd_max_s` (rcdd `scdd` on the same matrix,
 //!   with the options `opt_effect()` passes).
+//! * With `CO_BENCH_BACKENDS=1` only (card P2 evidence, not gated): `enum_cdd_<side>/<case>`
+//!   (plain `co_poly::h_to_v`, i.e. cddlib on the matrix as stored: the P1 measurement) and,
+//!   in a build with the `lrs` feature, `enum_lrs_<side>/<case>` (lrslib on the matrix as
+//!   stored).
 //! * `calibration/bigint`: a fixed exact-integer workload that uses no workspace code;
 //!   `bench/compare --scale auto` uses it to rescale the reference-machine baseline on other
 //!   machines (CI).
@@ -30,9 +38,9 @@ use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use co_bench::{repo_root, Subset};
-use co_bounds::{solve, CddBackend, SolveOptions};
+use co_bounds::{solve, AutoBackend, SolveOptions};
 use co_model::Model;
-use co_poly::{h_to_v, HRep};
+use co_poly::{h_to_v_with, BackendChoice, BackendKind, HRep, Redundancy};
 use criterion::measurement::Measurement;
 use criterion::{criterion_group, criterion_main, BenchmarkGroup, Criterion};
 use num_bigint::BigInt;
@@ -44,6 +52,8 @@ struct Case {
     cobound: Option<String>,
     /// Stored dual H-representations (rcdd rows): (lower, upper).
     hreps: Option<(HRep, HRep)>,
+    /// The 2.0 solve must succeed even on the two path-completion fixtures where 1.x failed.
+    expect_solve: bool,
 }
 
 fn rcdd_rows(v: &Value) -> Vec<Vec<String>> {
@@ -90,7 +100,14 @@ fn load_cases(subset: Subset) -> Vec<Case> {
                 };
                 (side("min"), side("max"))
             });
-            Some(Case { id, cobound, hreps })
+            let expect_solve = exp["status"] == "ok"
+                || matches!(id.as_str(), "iv_med_implicit" | "med_xleft_implicit");
+            Some(Case {
+                id,
+                cobound,
+                hreps,
+                expect_solve,
+            })
         })
         .collect();
     assert!(!cases.is_empty(), "no corpus cases selected");
@@ -170,7 +187,7 @@ fn benches(c: &mut Criterion) {
     let quick = subset == Subset::Fast;
     let inject = injections();
     let cases = load_cases(subset);
-    let backend = CddBackend;
+    let backend = AutoBackend::default();
 
     {
         let mut g = c.benchmark_group("calibration");
@@ -184,6 +201,20 @@ fn benches(c: &mut Criterion) {
         configure(&mut g, quick);
         for case in &cases {
             let Some(text) = &case.cobound else { continue };
+            // Never reward an accidental early diagnostic with a better time.
+            let model = Model::from_json_str(text).expect("valid benchmark fixture");
+            let opts = SolveOptions {
+                hidden: co_bounds::hidden::from_extensions(&model),
+                ..SolveOptions::default()
+            };
+            let sanity = solve(&model, &opts, &backend);
+            assert_eq!(
+                sanity.is_ok(),
+                case.expect_solve,
+                "{}: {:?}",
+                case.id,
+                sanity.err()
+            );
             let factor = inject.get(&format!("e2e/{}", case.id)).copied();
             g.bench_function(&case.id, |b| {
                 b.iter(|| {
@@ -214,10 +245,44 @@ fn benches(c: &mut Criterion) {
             let h = if lower { lo } else { up };
             let factor = inject.get(&format!("{group}/{}", case.id)).copied();
             g.bench_function(&case.id, |b| {
-                b.iter(|| slowed(factor, || black_box(h_to_v(black_box(h)).unwrap())))
+                b.iter(|| {
+                    slowed(factor, || {
+                        black_box(
+                            h_to_v_with(black_box(h), BackendChoice::Auto, Redundancy::Duplicates)
+                                .unwrap(),
+                        )
+                    })
+                })
             });
         }
         g.finish();
+    }
+
+    if std::env::var("CO_BENCH_BACKENDS").is_ok_and(|v| v == "1") {
+        let mut groups: Vec<(&str, bool, BackendChoice)> = vec![
+            ("enum_cdd_lower", true, BackendChoice::Cdd),
+            ("enum_cdd_upper", false, BackendChoice::Cdd),
+        ];
+        if BackendKind::Lrs.available() {
+            groups.push(("enum_lrs_lower", true, BackendChoice::Lrs));
+            groups.push(("enum_lrs_upper", false, BackendChoice::Lrs));
+        }
+        for (group, lower, choice) in groups {
+            let mut g = c.benchmark_group(group);
+            configure(&mut g, quick);
+            for case in &cases {
+                let Some((lo, up)) = &case.hreps else {
+                    continue;
+                };
+                let h = if lower { lo } else { up };
+                g.bench_function(&case.id, |b| {
+                    b.iter(|| {
+                        black_box(h_to_v_with(black_box(h), choice, Redundancy::None).unwrap())
+                    })
+                });
+            }
+            g.finish();
+        }
     }
 }
 

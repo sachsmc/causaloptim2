@@ -18,6 +18,12 @@ env:
 jobs:
   gate:
     runs-on: ubuntu-latest
+    # Both builds are gated: cddlib only (the default), and with the vendored lrslib and the
+    # per-problem backend selection (feature `lrs`, card P2, spec/decisions/backend-selection.md).
+    strategy:
+      fail-fast: false
+      matrix:
+        features: ["", "--features lrs"]
     steps:
       - uses: actions/checkout@v4
       # The channel comes from rust-toolchain.toml.
@@ -25,14 +31,14 @@ jobs:
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
       - name: Build the benchmarks
-        run: cargo bench -p co-bench --bench corpus --no-run
+        run: cargo bench -p co-bench ${{ matrix.features }} --bench corpus --no-run
       # Two runs in separate directories: compare takes each benchmark's minimum of the
       # per-run medians, so a window of contention on the shared runner does not fail the gate
       # on its own (bench/README.md, "Shared machines").
       - name: Fast benchmark subset (2 runs)
         run: |
           for r in 1 2; do
-            CO_BENCH_SUBSET=fast CRITERION_HOME="$PWD/target/criterion-run$r" cargo bench -p co-bench --bench corpus
+            CO_BENCH_SUBSET=fast CRITERION_HOME="$PWD/target/criterion-run$r" cargo bench -p co-bench ${{ matrix.features }} --bench corpus
           done
       - name: Gate against causaloptim 1.1.0
         run: >-
@@ -45,7 +51,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: bench-results
+          name: bench-results${{ matrix.features && '-lrs' || '' }}
           path: |
             bench-results.md
             bench-results.json

@@ -21,7 +21,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use co_bounds::num::{self, Q};
-use co_bounds::{solve, BoundResult, CddBackend, Side, SolveOptions};
+use co_bounds::{solve, AutoBackend, BoundResult, Side, SolveOptions};
 use co_cert::{
     active_vertex, attach_certificates, cell_certificate_at_p, certify, certify_at, lp_of_result,
     mint_at, prepare_certificates, verify, verify_bound_result, verify_witness, BoundsLp,
@@ -111,7 +111,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
             hidden: co_bounds::hidden::from_extensions(&model),
             ..SolveOptions::default()
         };
-        let mut s = match solve(&model, &opts, &CddBackend) {
+        let mut s = match solve(&model, &opts, &AutoBackend::default()) {
             Ok(s) => s,
             Err(e) => {
                 assert_eq!(exp["status"], "expected_error", "{id}: {e}");
@@ -123,7 +123,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
         let lp = BoundsLp::from_problem(s.compiled.problem()).unwrap();
 
         // ---- validity and per-term witnesses ----
-        let c = certify(&s, &CertifyOptions::default(), &CddBackend)
+        let c = certify(&s, &CertifyOptions::default(), &AutoBackend::default())
             .unwrap_or_else(|e| panic!("{id}: {e}"));
         let terms = s.result.lower.terms.len() + s.result.upper.terms.len();
         n_terms += terms;
@@ -135,7 +135,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
         );
 
         // ---- JSON round trip and re-verification from the JSON alone ----
-        attach_certificates(&mut s, &CddBackend).unwrap();
+        attach_certificates(&mut s, &AutoBackend::default()).unwrap();
         let text = s.result.to_json_pretty();
         let back = BoundResult::from_json_str(&text).unwrap_or_else(|e| panic!("{id}: {e}"));
         // the LP is rebuilt from the model and the provenance options alone
@@ -185,7 +185,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
                 n_outside += 1;
                 assert!(
                     matches!(
-                        certify_at(&lp, &s.result, &p, &CddBackend),
+                        certify_at(&lp, &s.result, &p, &AutoBackend::default()),
                         Err(CertError::NoWitness(_))
                     ),
                     "{id} point {k}: a witness outside the model"
@@ -193,7 +193,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
                 for side in [Side::Lower, Side::Upper] {
                     assert!(
                         matches!(
-                            mint_at(&lp, side, &p, &CddBackend),
+                            mint_at(&lp, side, &p, &AutoBackend::default()),
                             Err(CertError::Infeasible(_))
                         ),
                         "{id} point {k}: mint_at outside the model"
@@ -202,7 +202,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
                 continue;
             }
             n_points += 1;
-            let ws = match certify_at(&lp, &s.result, &p, &CddBackend) {
+            let ws = match certify_at(&lp, &s.result, &p, &AutoBackend::default()) {
                 Ok(w) => w,
                 Err(e) => {
                     failures.push(format!("{id} point {k}: {e}"));
@@ -220,7 +220,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
                 let value = lp.eval_term(&t, &p);
                 let get = |sym: &str| pmap.get(sym).cloned();
                 assert_eq!(b.eval(&get).unwrap().value, value, "{id} point {k}");
-                let mint = mint_at(&lp, w.side, &p, &CddBackend).unwrap();
+                let mint = mint_at(&lp, w.side, &p, &AutoBackend::default()).unwrap();
                 assert_eq!(mint.value, value, "{id} point {k}: mint_at");
                 if stored {
                     let one_x = if w.side == Side::Lower { lo1x } else { up1x };
@@ -246,7 +246,7 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
                         b.eval(&|sym: &str| pmap.get(sym).cloned()).unwrap().value,
                         v
                     );
-                    let pc = cell_certificate_at_p(ctx, active, &p, &CddBackend)
+                    let pc = cell_certificate_at_p(ctx, active, &p, &AutoBackend::default())
                         .unwrap_or_else(|e| panic!("{id}: {e}"));
                     let checks = verify(&lp, &pc, &p);
                     assert!(checks.all(), "{id}: point certificate {checks:?}");

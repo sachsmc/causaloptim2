@@ -1,6 +1,7 @@
 //! `causaloptim2`: command line interface.
 //!
-//! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates]`: symbolic bounds
+//! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full]`: symbolic bounds
 //!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
 //!   exact validity and sharpness certificates (co-cert).
 //! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
@@ -18,7 +19,9 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use clap::{Parser, Subcommand, ValueEnum};
-use co_bounds::{eval, matrices, solve, text, BoundResult, CddBackend, SolveOptions};
+use co_bounds::{
+    eval, matrices, solve, text, AutoBackend, BackendChoice, BoundResult, Redundancy, SolveOptions,
+};
 use co_lp::{CompileOptions, Diagnostic};
 use co_model::Model;
 use serde_json::{json, Value};
@@ -47,6 +50,50 @@ enum MatrixFormat {
     Csv,
 }
 
+/// `--backend`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum BackendArg {
+    /// Pick per problem (the heuristic).
+    Auto,
+    /// cddlib (double description).
+    #[value(alias = "cddlib")]
+    Cdd,
+    /// lrslib (reverse search).
+    #[value(alias = "lrslib")]
+    Lrs,
+}
+
+impl BackendArg {
+    fn backend(self) -> AutoBackend {
+        AutoBackend::new(match self {
+            BackendArg::Auto => BackendChoice::Auto,
+            BackendArg::Cdd => BackendChoice::Cdd,
+            BackendArg::Lrs => BackendChoice::Lrs,
+        })
+    }
+}
+
+/// `--redundancy`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
+enum RedundancyArg {
+    /// No redundancy removal.
+    None,
+    /// Drop duplicate rows (exact, no LP).
+    Duplicates,
+    /// Full redundancy removal with LPs (1.x `redundant = TRUE`).
+    Full,
+}
+
+impl RedundancyArg {
+    fn redundancy(self) -> Redundancy {
+        match self {
+            RedundancyArg::None => Redundancy::None,
+            RedundancyArg::Duplicates => Redundancy::Duplicates,
+            RedundancyArg::Full => Redundancy::Full,
+        }
+    }
+}
+
 #[derive(Subcommand, Debug)]
 enum Command {
     /// Compute symbolic lower and upper bounds for a .cobound model.
@@ -68,6 +115,13 @@ enum Command {
         /// Add exact validity and sharpness certificates (the `certificates` member).
         #[arg(long)]
         certificates: bool,
+        /// Vertex-enumeration backend: `auto` picks cddlib or lrslib per dual polyhedron
+        /// (spec/decisions/backend-selection.md); `lrs` needs a build with the `lrs` feature.
+        #[arg(long, value_enum, default_value_t = BackendArg::Auto)]
+        backend: BackendArg,
+        /// Redundancy removal before vertex enumeration (`full` = 1.x `redundant = TRUE`).
+        #[arg(long, value_enum, default_value_t = RedundancyArg::Duplicates)]
+        redundancy: RedundancyArg,
     },
     /// Re-check the certificates of a bound result exactly against its model (no LP solved).
     Verify {
@@ -181,6 +235,7 @@ fn write_out(out: Option<&Path>, text: &str) -> Result<(), Failure> {
     }
 }
 
+#[allow(clippy::too_many_arguments)]
 fn cmd_solve(
     file: &Path,
     format: Format,
@@ -188,6 +243,8 @@ fn cmd_solve(
     no_merge: bool,
     no_obs: bool,
     certificates: bool,
+    backend: BackendArg,
+    redundancy: RedundancyArg,
 ) -> Result<(), Failure> {
     let model = load_model(file, format)?;
     let opts = SolveOptions {
@@ -198,12 +255,14 @@ fn cmd_solve(
         observable_constraints: !no_obs,
         created: None,
         hidden: co_bounds::hidden::from_extensions(&model),
+        redundancy: redundancy.redundancy(),
     };
+    let backend = backend.backend();
     let mut s =
-        solve(&model, &opts, &CddBackend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
+        solve(&model, &opts, &backend).map_err(|e| Failure::Rejected(e.diagnostics, format))?;
     print_warnings(&s.diagnostics);
     if certificates {
-        co_cert::attach_certificates(&mut s, &CddBackend).map_err(|e| {
+        co_cert::attach_certificates(&mut s, &backend).map_err(|e| {
             Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
         })?;
     }
@@ -384,7 +443,7 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
 
 fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result<(), Failure> {
     let model = load_model(file, Format::Text)?;
-    let s = solve(&model, &SolveOptions::default(), &CddBackend)
+    let s = solve(&model, &SolveOptions::default(), &AutoBackend::default())
         .map_err(|e| Failure::Rejected(e.diagnostics, Format::Text))?;
     match format {
         MatrixFormat::Json => {
@@ -416,6 +475,8 @@ fn run(cli: Cli) -> Result<(), Failure> {
             no_merge,
             no_observable_constraints,
             certificates,
+            backend,
+            redundancy,
         } => cmd_solve(
             &file,
             format,
@@ -423,6 +484,8 @@ fn run(cli: Cli) -> Result<(), Failure> {
             no_merge,
             no_observable_constraints,
             certificates,
+            backend,
+            redundancy,
         ),
         Command::Verify {
             bounds,

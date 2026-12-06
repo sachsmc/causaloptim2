@@ -26,5 +26,26 @@ Everything here is compiled by `../build.rs` with the `cc` crate; nothing is dow
 * Only compiled with the `mini-gmp` feature, a fallback for targets without GMP: exact, about 8× slower than GMP.
   `../csrc/mini/gmp.h` lets the unmodified cddlib sources include it as `<gmp.h>`.
 
+## lrslib (`lrslib/`, feature `lrs`)
+
+* Upstream: lrslib 7.3a by David Avis, `lrslib-073a.tar.gz` from
+  <http://cgm.cs.mcgill.ca/~avis/C/lrslib/archive/> (sha256
+  `7fb16ad5c2b7380ef8deaecbfaf53599eef074fd225012aa431b76ee0bded6a6`; 7.3 plus the 2025-10-10 gcc 15 patch).
+* Licence: GPL-2.0-or-later (`lrslib/COPYING`).
+* Contents: `lrslib.c`, `lrslib.h`, `lrsdriver.c`, `lrsdriver.h`, `lrsrestart.h`, `README`, `COPYING`, and from
+  `lrsarith-011/` the files `lrslong.{c,h}`, `lrsgmp.{c,h}`, `README`, `COPYING`. All are unmodified except
+  `lrslib.c`: an overflow check after the backtracking pivot exits `lrs_getnextbasis` before updating a damaged
+  dictionary, so the shim can restart in wider arithmetic; a second patch nulls the linearity-matrix pointer after
+  upstream frees it, allowing the shim to clean up that matrix on other failure paths without a double free.
+  Reapply and test both patches when updating.
+* Only compiled with the `lrs` feature (native targets only). `build.rs` compiles `../csrc/shim_lrs.c`, which
+  `#include`s `lrslib.c`, three times as upstream's hybrid `lrs` binary does: 64-bit and 128-bit integers with
+  overflow checks (`-DMA -DSAFE -DLRSLONG [-DB128]`) and GMP (`-DGMP`, the same GMP as cddlib, or mini-gmp with
+  the `mini-gmp` feature). No OpenMP, no signal handlers, no timing.
+
+To update lrslib: replace the files above from the new tarball, update the version and checksum here and in
+`src/lrs.rs`, and re-run `cargo test -p co-poly --features lrs` (`tests/lrs.rs` checks lrslib against cddlib on the
+whole corpus).
+
 To update cddlib: replace the files from the new commit, update the commit above and the one in `src/lib.rs`, and
 re-run `cargo test -p co-poly` (the corpus and rcdd-parity tests pin the expected output).

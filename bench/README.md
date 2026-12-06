@@ -77,6 +77,20 @@ Options (see `bench/compare --help`):
 * `--subset all|fast`, `--tolerance 0.10`;
 * `--scale <factor>|auto`, `--machine-reference`, `--update-machine-reference`.
 
+### Backend selection (card P2)
+
+`e2e` solves with `co_bounds::AutoBackend::default()` and the default `SolveOptions` (duplicate-row removal), and the
+`enum_*` groups time the production enumeration path `co_poly::h_to_v_with(h, BackendChoice::Auto,
+Redundancy::Duplicates)`. In the default build `Auto` is always cddlib. Build with `--features lrs` to include the
+vendored lrslib and the per-problem selection (`spec/decisions/backend-selection.md`); CI gates both builds.
+`CO_BENCH_BACKENDS=1` adds the ungated groups `enum_cdd_*` (plain cddlib on the stored matrix, the P1 measurement)
+and, with `--features lrs`, `enum_lrs_*` (plain lrslib).
+
+```sh
+for r in 1 2 3; do CRITERION_HOME="$PWD/target/crit-lrs$r" cargo bench -p co-bench --features lrs --bench corpus; done
+bench/compare --criterion target/crit-lrs1 --criterion target/crit-lrs2 --criterion target/crit-lrs3
+```
+
 ### Shared machines: use repeated runs
 
 Other processes inflate individual criterion medians.
