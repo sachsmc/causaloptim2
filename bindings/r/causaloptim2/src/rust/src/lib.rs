@@ -22,6 +22,7 @@
 //! | `solve` | `model`, `options` | bound-result JSON (+ `certificates` if asked) |
 //! | `solve_at` | `model`, `at` | exact lower/upper values at `p` (no enumeration) |
 //! | `evaluate` | `bounds`, `data`, `exact` | `{rows: [{lower, upper, ...}]}` |
+//! | `simulate` | `model`, `bounds`, `draws` (unmerged weights) | exact coverage, numeric summaries |
 //! | `check_constraints` | `bounds`, `data`, `tol` | residuals of the observable constraints |
 //! | `export` | `bounds`, `format`, `options` | `{text, mime, filename}` |
 //! | `lp` | `model` | the primal LP of the bounds (symbolic in `p`) |
@@ -427,6 +428,77 @@ fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             );
         }
         rows.push(v);
+    }
+    Ok((json!({"rows": rows}), vec![]))
+}
+
+/// Evaluate both the true effect and the bounds against the same exact draw.
+fn op_simulate(req: &Value) -> Reply {
+    let b = parse_bounds(&req["bounds"])?;
+    let model = parse_model(&req["model"])?;
+    let c = compile(&model, &CompileOptions::default()).map_err(|e| diag_values(e.diagnostics))?;
+    let lp = &c.full;
+    let objective = lp
+        .objective
+        .as_ref()
+        .ok_or_else(|| vec![err_value("B303", "the model has no query")])?;
+    if !lp.constraint_rows.is_empty() {
+        return Err(vec![err_value(
+            "X105",
+            "simulation does not support additional linear probability constraints",
+        )]);
+    }
+    let draws = req["draws"]
+        .as_array()
+        .ok_or_else(|| vec![err_value("X001", "draws must be an array")])?;
+    let mut rows = Vec::with_capacity(draws.len());
+    for draw in draws {
+        let weights = draw
+            .as_array()
+            .filter(|w| w.len() == lp.n_cols())
+            .ok_or_else(|| {
+                vec![err_value(
+                    "X001",
+                    "draw must have one weight per response type",
+                )]
+            })?;
+        let mut p = vec![num::zero(); lp.p.n_rows()];
+        let mut truth = num::zero();
+        let mut total = num::zero();
+        for ((w, column), alpha) in weights.iter().zip(&lp.p.columns).zip(&objective.alpha) {
+            let w = w
+                .as_f64()
+                .filter(|x| *x >= 0.0)
+                .and_then(num::from_f64)
+                .ok_or_else(|| vec![err_value("X001", "invalid simulation weight")])?;
+            if w == num::zero() {
+                continue;
+            }
+            total += &w;
+            // alpha includes the objective constant, using sum(q) = 1.
+            truth += &alpha.0 * &w;
+            for &i in column {
+                p[i as usize] += &w;
+            }
+        }
+        if total == num::zero() {
+            return Err(vec![err_value("X001", "draw has zero total weight")]);
+        }
+        truth /= &total;
+        let p =
+            lp.p.rows
+                .iter()
+                .zip(p)
+                .map(|(o, w)| (o.symbol.clone(), w / &total))
+                .collect();
+        let e = evaluate(&b, &p).map_err(|e| vec![err_value("E002", e)])?;
+        rows.push(json!({
+            "truth": num::to_f64(&truth),
+            "lower": num::to_f64(&e.lower),
+            "upper": num::to_f64(&e.upper),
+            "width": num::to_f64(&(&e.upper - &e.lower)),
+            "covered": e.lower <= truth && truth <= e.upper,
+        }));
     }
     Ok((json!({"rows": rows}), vec![]))
 }
@@ -1097,6 +1169,7 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         "solve" => op_solve(req),
         "solve_at" => op_solve_at(req),
         "evaluate" => op_evaluate(req),
+        "simulate" => op_simulate(req),
         "check_constraints" => op_check_constraints(req),
         "export" => op_export(req),
         "lp" => op_lp(req),

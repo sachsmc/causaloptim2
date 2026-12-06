@@ -11,11 +11,13 @@ dual_vertices(problem, side = c("lower", "upper"), exact = TRUE)
 
 \item{side}{\code{"lower"} or \code{"upper"}.}
 
-\item{exact}{Return \code{gmp::bigq} matrices instead of doubles.}
+\item{exact}{Return a \code{gmp::bigq} matrix instead of doubles. Column names are accessible
+via \code{colnames()} in both cases (see \code{\link[=p_matrix]{p_matrix()}} for exact indexing).}
 }
 \value{
 A list with \code{coordinates} (the dual coordinate names: \code{"1"}, the observables and
-\code{"constraint <i>"}), \code{vertices} (a matrix, one row per vertex), \code{term_of_vertex} and
+\code{"constraint <i>"}), \code{vertices} (a matrix, one row per vertex), \code{term_of_vertex}
+(one-based IDs indexing \code{\link[=lower_terms]{lower_terms()}} or \code{\link[=upper_terms]{upper_terms()}} for the same problem), and
 \code{hrep} (the H-representation in rcdd layout).
 }
 \description{

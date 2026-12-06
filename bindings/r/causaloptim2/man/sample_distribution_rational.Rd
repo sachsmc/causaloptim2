@@ -21,5 +21,6 @@ A data frame of character rationals with \code{n} rows.
 \description{
 The exact counterpart of \code{\link[=sample_distribution]{sample_distribution()}}: \code{q} is drawn on the grid \code{1/denominator},
 normalised, and \verb{p = P q} is returned as reduced \code{"num/den"} strings (the scheme the corpus
-generator uses).
+generator uses). If rounding down removes all mass, a single type is drawn with the
+original weights, so a custom sampler's zero weights remain zero.
 }

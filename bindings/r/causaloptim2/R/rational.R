@@ -17,6 +17,18 @@ NULL
   invisible(TRUE)
 }
 
+# GMP represents matrices using an nrow attribute on a packed vector, not
+# base R dim/dimnames. Keep the labels without changing the GMP storage.
+.co_bigq_matrix <- function(x) {
+  if (!length(x)) return(x)
+  .co_need_gmp()
+  out <- gmp::as.bigq(x)
+  structure(out, class = c("co_bigq_matrix", "bigq"), co_dimnames = dimnames(x))
+}
+
+#' @export
+dimnames.co_bigq_matrix <- function(x) attr(x, "co_dimnames", exact = TRUE)
+
 #' Convert to an exact rational string
 #'
 #' @param x A numeric, integer, or character vector of rationals.

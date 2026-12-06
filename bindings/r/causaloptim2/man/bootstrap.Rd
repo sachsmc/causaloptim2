@@ -34,7 +34,8 @@ bootstrap(
 
 \item{counts}{A table of cell counts (see \code{\link[=evaluate]{evaluate()}}); alternative to \code{data}.}
 
-\item{exact}{Return \code{gmp::bigq} values for the point bounds.}
+\item{exact}{Return the two point bounds as a named list of scalar \code{gmp::bigq} values
+(rather than a named numeric vector). Confidence intervals and replicates remain numeric.}
 
 \item{missing_strata}{For a replicate with no observations in a required conditioning
 stratum, \code{"error"} (default) reports the first undefined replicate; \code{"na"} retains all

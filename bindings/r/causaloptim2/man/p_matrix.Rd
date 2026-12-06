@@ -11,8 +11,9 @@ p_matrix(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE)
 
 \item{type}{\code{"P"}, \code{"Pstar"} or \code{"Lambda"}.}
 
-\item{exact}{Return \code{gmp::bigq}/character rationals instead of doubles (\code{"Pstar"} and
-\code{"Lambda"} are symbolic and always character).}
+\item{exact}{Return a \code{gmp::bigq} matrix instead of doubles (\code{"Pstar"} and \code{"Lambda"} are
+symbolic and always character). Exact matrices retain their labels via \code{dimnames()};
+use \code{match()} on these labels for positional indexing into the GMP matrix.}
 }
 \value{
 A matrix: numeric for \code{"P"}, character for \code{"Pstar"}, and the diagonal matrix \code{Lambda}

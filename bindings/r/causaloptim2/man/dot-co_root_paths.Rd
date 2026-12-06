@@ -2,11 +2,11 @@
 % Please edit documentation in R/from_causaloptim.R
 \name{.co_root_paths}
 \alias{.co_root_paths}
-\title{All root-to-outcome directed paths, as "a -> b -> c" strings}
+\title{All directed paths starting at roots (or a specified node) and ending at the outcome}
 \usage{
-.co_root_paths(parents, outcome)
+.co_root_paths(parents, outcome, from = NULL)
 }
 \description{
-All root-to-outcome directed paths, as "a -> b -> c" strings
+All directed paths starting at roots (or a specified node) and ending at the outcome
 }
 \keyword{internal}

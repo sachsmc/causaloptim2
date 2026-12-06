@@ -24,6 +24,6 @@ The primal bounds LP in exact rationals: minimise (lower) or maximise (upper) \v
 rationals and observable symbols (see \code{b_eq_kind}). The objective coefficients include the
 query's constant, folded into each coefficient using \verb{1'q = 1}. The \code{b_eq_parameters} and
 \code{b_ineq_parameters} lists carry the named parameter coefficients to add to each RHS constant.
-Empty exact matrices remain character matrices
-to preserve their zero-row dimensions (gmp cannot represent a 0-by-n matrix).
+Exact matrices retain their labels via \code{dimnames()}, as in \code{\link[=p_matrix]{p_matrix()}}. Empty exact matrices
+remain character matrices to preserve their zero-row dimensions (gmp cannot represent a 0-by-n matrix).
 }

@@ -16,7 +16,8 @@
 #' @param strata Optional vector of column names in `data` or `counts` defining the strata.
 #' @param seed Optional seed for reproducibility.
 #' @param counts A table of cell counts (see [evaluate()]); alternative to `data`.
-#' @param exact Return `gmp::bigq` values for the point bounds.
+#' @param exact Return the two point bounds as a named list of scalar `gmp::bigq` values
+#'   (rather than a named numeric vector). Confidence intervals and replicates remain numeric.
 #' @param missing_strata For a replicate with no observations in a required conditioning
 #'   stratum, `"error"` (default) reports the first undefined replicate; `"na"` retains all
 #'   draws with `NA` endpoints for undefined draws. The latter returns `NA` confidence
@@ -48,7 +49,8 @@ bootstrap <- function(b, data = NULL, n_boot = 1000, level = 0.95,
     stop("`level` must be between 0 and 1", call. = FALSE)
   }
   tab <- .co_boot_table(b, data, counts, strata)
-  point <- .co_evaluate_request(b, list(counts = tab$cells), exact)
+  ev <- .co_evaluate_request(b, list(counts = tab$cells), exact)
+  point <- list(lower = ev$lower[[1L]], upper = ev$upper[[1L]])
   reps <- .co_boot_draws(b, tab, n_boot, missing_strata)
   lo <- reps$lower
   up <- reps$upper
@@ -58,17 +60,14 @@ bootstrap <- function(b, data = NULL, n_boot = 1000, level = 0.95,
     qs <- stats::quantile(lo, probs = c(a, 1 - a), names = FALSE)
     qu <- stats::quantile(up, probs = c(a, 1 - a), names = FALSE)
   }
-  ci <- if (method == "percentile") {
-    list(lower = c(lo = qs[1], hi = qs[2]), upper = c(lo = qu[1], hi = qu[2]))
-  } else {
-    list(
-      lower = c(lo = 2 * as.numeric(point$lower[[1]]) - qs[2], hi = 2 * as.numeric(point$lower[[1]]) - qs[1]),
-      upper = c(lo = 2 * as.numeric(point$upper[[1]]) - qu[2], hi = 2 * as.numeric(point$upper[[1]]) - qu[1])
-    )
+  if (method == "basic") {
+    qs <- 2 * as.numeric(point$lower) - rev(qs)
+    qu <- 2 * as.numeric(point$upper) - rev(qu)
   }
+  ci <- list(lower = c(lo = qs[1L], hi = qs[2L]), upper = c(lo = qu[1L], hi = qu[2L]))
   structure(
     list(
-      point = c(lower = point$lower[[1]], upper = point$upper[[1]]),
+      point = if (isTRUE(exact)) point else unlist(point),
       ci = ci, level = level, method = method, n_boot = n_boot, strata = strata,
       missing_strata = missing_strata, replicates = reps
     ),
@@ -92,7 +91,7 @@ print.co_bootstrap <- function(x, ...) {
   invisible(x)
 }
 
-fmt <- function(x) format(x, digits = 6)
+fmt <- function(x) if (inherits(x, "bigq")) as.character(x) else format(x, digits = 6)
 
 .co_boot_table <- function(b, data, counts, strata) {
   tab <- if (is.null(counts)) data else .co_counts_frame(counts, b)

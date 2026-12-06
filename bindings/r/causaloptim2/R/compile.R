@@ -204,8 +204,9 @@ response_types <- function(problem, full = FALSE) {
 #'
 #' @param problem A `co_problem`.
 #' @param type `"P"`, `"Pstar"` or `"Lambda"`.
-#' @param exact Return `gmp::bigq`/character rationals instead of doubles (`"Pstar"` and
-#'   `"Lambda"` are symbolic and always character).
+#' @param exact Return a `gmp::bigq` matrix instead of doubles (`"Pstar"` and `"Lambda"` are
+#'   symbolic and always character). Exact matrices retain their labels via `dimnames()`;
+#'   use `match()` on these labels for positional indexing into the GMP matrix.
 #' @return A matrix: numeric for `"P"`, character for `"Pstar"`, and the diagonal matrix `Lambda`
 #'   (left-side marginals on the diagonal, named by observable) for `"Lambda"`.
 #' @export
@@ -225,11 +226,7 @@ p_matrix <- function(problem, type = c("P", "Pstar", "Lambda"), exact = FALSE) {
     }
   }
   if (type == "P") {
-    if (isTRUE(exact)) {
-      .co_need_gmp()
-      return(gmp::as.bigq(m))
-    }
-    return(m)
+    return(if (isTRUE(exact)) .co_bigq_matrix(m) else m)
   }
   lam <- c$Lambda
   blocks <- lam$row_block
@@ -293,8 +290,8 @@ objective <- function(problem, exact = FALSE, full = FALSE) {
 #' rationals and observable symbols (see `b_eq_kind`). The objective coefficients include the
 #' query's constant, folded into each coefficient using `1'q = 1`. The `b_eq_parameters` and
 #' `b_ineq_parameters` lists carry the named parameter coefficients to add to each RHS constant.
-#' Empty exact matrices remain character matrices
-#' to preserve their zero-row dimensions (gmp cannot represent a 0-by-n matrix).
+#' Exact matrices retain their labels via `dimnames()`, as in [p_matrix()]. Empty exact matrices
+#' remain character matrices to preserve their zero-row dimensions (gmp cannot represent a 0-by-n matrix).
 #'
 #' @param problem A `co_problem`.
 #' @param exact Return `gmp::bigq` matrices instead of double matrices.
@@ -308,14 +305,14 @@ lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
   out <- .co_call("lp", model = problem$model$json, side = side,
                   options = problem$options[c("merge_columns")])
   var_names <- as.character(unlist(out$variable_names))
+  row_names <- as.character(unlist(out$row_names))
   out$A_eq <- .co_char_matrix(out$A_eq, var_names)
   out$A_ineq <- .co_char_matrix(out$A_ineq, var_names)
+  rownames(out$A_eq) <- row_names[seq_len(nrow(out$A_eq))]
+  rownames(out$A_ineq) <- row_names[nrow(out$A_eq) + seq_len(nrow(out$A_ineq))]
   if (isTRUE(exact)) {
-    .co_need_gmp()
-    # gmp drops the column dimension on a 0-row matrix; keep that case as
-    # an empty character matrix rather than returning a wrongly shaped 0x0.
-    if (nrow(out$A_eq)) out$A_eq <- gmp::as.bigq(out$A_eq)
-    if (nrow(out$A_ineq)) out$A_ineq <- gmp::as.bigq(out$A_ineq)
+    out$A_eq <- .co_bigq_matrix(out$A_eq)
+    out$A_ineq <- .co_bigq_matrix(out$A_ineq)
   } else {
     to_numeric <- function(a) matrix(.co_rat_to_double(a), nrow(a), ncol(a), dimnames = dimnames(a))
     out$A_eq <- to_numeric(out$A_eq)
@@ -328,7 +325,7 @@ lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
   out$b_ineq_parameters <- lapply(out$b_ineq_parameters, .co_num_map, exact = exact)
   out$objective <- .co_num_map(stats::setNames(as.list(unlist(out$objective)), var_names), exact = exact)
   out$variable_names <- var_names
-  out$row_names <- as.character(unlist(out$row_names))
+  out$row_names <- row_names
   out$observables <- as.character(unlist(out$observables))
   out
 }
@@ -350,9 +347,11 @@ lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
 #'
 #' @param problem A `co_problem`.
 #' @param side `"lower"` or `"upper"`.
-#' @param exact Return `gmp::bigq` matrices instead of doubles.
+#' @param exact Return a `gmp::bigq` matrix instead of doubles. Column names are accessible
+#'   via `colnames()` in both cases (see [p_matrix()] for exact indexing).
 #' @return A list with `coordinates` (the dual coordinate names: `"1"`, the observables and
-#'   `"constraint <i>"`), `vertices` (a matrix, one row per vertex), `term_of_vertex` and
+#'   `"constraint <i>"`), `vertices` (a matrix, one row per vertex), `term_of_vertex`
+#'   (one-based IDs indexing [lower_terms()] or [upper_terms()] for the same problem), and
 #'   `hrep` (the H-representation in rcdd layout).
 #' @export
 dual_vertices <- function(problem, side = c("lower", "upper"), exact = TRUE) {
@@ -369,15 +368,14 @@ dual_vertices <- function(problem, side = c("lower", "upper"), exact = TRUE) {
     matrix(character(), 0, length(coords), dimnames = list(NULL, coords))
   }
   if (isTRUE(exact)) {
-    .co_need_gmp()
-    mat <- gmp::as.bigq(mat)
+    mat <- .co_bigq_matrix(mat)
   } else {
-    mat <- matrix(.co_rat_to_double(mat), nrow = nrow(mat), dimnames = dimnames(mat))
+    mat <- matrix(.co_rat_to_double(mat), nrow = nrow(mat), ncol = ncol(mat), dimnames = dimnames(mat))
   }
   list(
     coordinates = coords,
     vertices = mat,
-    term_of_vertex = as.integer(unlist(d$term_of_vertex)),
+    term_of_vertex = as.integer(unlist(d$term_of_vertex)) + 1L,
     hrep = d$hrep,
     rays = d$rays,
     lines = d$lines

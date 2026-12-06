@@ -30,7 +30,8 @@
 #' * Legacy variable-valued constraint arguments expand over binary levels on each side
 #'   independently, rather than pairing the levels as a new 2.0 constraint would. They use
 #'   flat potential outcomes and single-letter bound variable names, as in the 1.x parser.
-#' * The query is rewritten so that 2.0's Rule P reproduces 1.1.0's completion. A query whose
+#' * The query is rewritten so that 2.0's Rule P reproduces 1.1.0's completion. Only paths
+#'   starting at a variable set by the query are completed. A query whose
 #'   1.x meaning depends on the left side (the D4 case of `spec/query-language.md` §5.7, where
 #'   1.1.0 silently accepts a query it should reject) is **not** converted: an error is raised
 #'   instead, because no 2.0 query reproduces its `c0`.
@@ -466,6 +467,12 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     ))
     for (b in bases) {
       if (length(parents[[b]] %||% character(0))) {
+        # A non-root with all its reachable paths already set is not D4. In
+        # particular, fixing a mediator is valid and cuts the paths through it.
+        missing <- setdiff(.co_root_paths(parents, outcome, from = b), names(paths))
+        if (!any(vapply(missing, function(p) {
+          !.co_1x_path_cut(strsplit(p, " -> ", fixed = TRUE)[[1L]], paths)
+        }, logical(1)))) next
         .co_abort(list(list(
           code = "X101", severity = "error",
           message = sprintf(
@@ -481,13 +488,32 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
     }
   }
   args <- term$args %||% list()
+  completed <- character()
   for (p in names(paths)) {
     nodes <- strsplit(p, " -> ", fixed = TRUE)[[1]]
-    if (length(nodes) < 2L) next
+    n <- length(nodes)
+    if (n < 2L || !all(vapply(seq_len(n - 1L), function(j) {
+      nodes[j] %in% parents[[nodes[j + 1L]]]
+    }, logical(1)))) next
+    # A shorter assignment on the same path prevents 1.x from reaching this node.
+    if (.co_1x_path_cut(nodes, paths)) next
     args <- .co_insert_path(args, nodes, paths[[p]])
+    if (n > 2L) completed <- c(completed, nodes[1L])
   }
-  term$args <- args
+  # Remove shortcuts now written explicitly, without removing direct assignments
+  # or nested contexts (which can override a root's level on one path).
+  term$args <- Filter(function(a) {
+    v <- as.character(a$var$name)
+    !identical(a$type, "set") || !v %in% completed || v %in% parents[[outcome]]
+  }, args)
   term
+}
+
+.co_1x_path_cut <- function(nodes, paths) {
+  n <- length(nodes)
+  n > 2L && any(vapply(2L:(n - 1L), function(j) {
+    paste(nodes[j:n], collapse = " -> ") %in% names(paths)
+  }, logical(1)))
 }
 
 #' All arguments of a counterfactual term, at any depth
@@ -508,7 +534,8 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   walk <- function(t, name) {
     for (a in t$args %||% list()) {
       if (identical(a$type, "set")) {
-        paths[[paste(as.character(a$var$name), "->", name)]] <<- as.integer(a$level$value)
+        path <- paste(as.character(a$var$name), "->", name)
+        if (is.null(paths[[path]])) paths[[path]] <<- as.integer(a$level$value)
       } else if (identical(a$type, "nested")) {
         walk(a, paste(as.character(a$var$name), "->", name))
       }
@@ -518,31 +545,25 @@ from_causaloptim <- function(x, effectt = NULL, constraints = NULL) {
   walk(term, outcome)
   top <- vapply(term$args %||% list(), function(a) as.character(a$var$name), character(1))
   if (length(setdiff(parents[[outcome]] %||% character(0), top)) > 0) {
-    all_paths <- .co_root_paths(parents, outcome)
-    bases <- unique(vapply(Filter(function(a) identical(a$type, "set"), .co_flat_args(term)),
-      function(a) as.character(a$var$name), character(1)
-    ))
-    for (b in bases) {
-      missing <- setdiff(all_paths, names(paths))
-      hit <- which(vapply(names(paths), function(p) {
-        identical(strsplit(p, " -> ", fixed = TRUE)[[1]][1], b)
-      }, logical(1)))[1]
-      addval <- if (!is.na(hit)) paths[[hit]] else NA_integer_
-      for (mp in missing) {
-        if (is.null(paths[[mp]])) paths[[mp]] <- addval
-      }
+    root <- function(path) sub(" -> .*$", "", path)
+    missing <- setdiff(.co_root_paths(parents, outcome), names(paths))
+    first <- match(root(missing), root(names(paths) %||% character()))
+    for (i in which(!is.na(first))) {
+      # Only complete paths starting at this explicitly set root, using the
+      # level of its first occurrence, as in 1.1.0's create_effect_vector.
+      paths[[missing[[i]]]] <- paths[[first[[i]]]]
     }
   }
   paths
 }
 
-#' All root-to-outcome directed paths, as "a -> b -> c" strings
+#' All directed paths starting at roots (or a specified node) and ending at the outcome
 #' @keywords internal
-.co_root_paths <- function(parents, outcome) {
+.co_root_paths <- function(parents, outcome, from = NULL) {
   acc <- character(0)
   rec <- function(node, prefix) {
     pa <- parents[[node]] %||% character(0)
-    if (!length(pa)) {
+    if (identical(node, from) || (is.null(from) && !length(pa))) {
       acc <<- c(acc, paste(c(node, prefix), collapse = " -> "))
       return(invisible(NULL))
     }

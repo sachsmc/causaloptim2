@@ -149,6 +149,38 @@ test_that("from_causaloptim rejects a D4 query (left-side-dependent completion)"
   expect_equal(err$diagnostics$code[1], "X101")
 })
 
+test_that("legacy completion leaves untouched roots natural and preserves each set level", {
+  skip_if_not_installed("causaloptim", minimum_version = "1.1.0")
+  compare <- function(g, q, d, explicit) {
+    g <- causaloptim::initialize_graph(g)
+    old <- causaloptim::analyze_graph(g, constraints = NULL, effectt = q)
+    oracle <- causaloptim::interpret_bounds(causaloptim::optimize_effect_2(old)$bounds, old$parameters)
+    b <- solve(from_causaloptim(g, q))
+    aliases <- parameter_names_1x(b)[old$parameters]
+    e <- evaluate(b, data = d)
+    expect_true(e$valid)
+    p <- attr(e, "p")[[1L]]
+    expected <- do.call(oracle, as.list(stats::setNames(p[unname(aliases)], old$parameters)))
+    within_1e12(endpoints(e), endpoints(expected))
+    paths <- function(x) with(intervention_paths(x), paste(path, level))
+    expect_setequal(paths(b$model), paths(set_query(b$model, explicit)))
+    endpoints(e)
+  }
+  g <- igraph::graph_from_literal(X -+ M, M -+ Y, Z -+ Y, Ur -+ X:M:Z:Y)
+  expect_equal(compare(g, "p{Y(X = 1) = 1}", data.frame(X = 1L, M = 0L, Y = 0L, Z = 0L),
+    "p{Y(M(X = 1)) = 1}"), c(0, 0))
+
+  g <- igraph::graph_from_literal(X -+ M, A -+ M, M -+ Y, Ur -+ X:A:M:Y)
+  expect_equal(compare(g, "p{Y(X = 1, A = 0) = 1}", data.frame(X = 1L, A = 0L, M = 0L, Y = 0L),
+    "p{Y(M(X = 1, A = 0)) = 1}"), c(0, 0))
+})
+
+test_that("legacy completion does not cross a fixed mediator", {
+  g <- igraph::graph_from_literal(X -+ M, M -+ Y, X -+ N, N -+ Y, Z -+ Y, Ur -+ X:M:N:Z:Y)
+  m <- from_causaloptim(g, "p{Y(M = 0, N(X = 1)) = 1}")
+  expect_setequal(intervention_paths(m)$path, c("M -> Y", "X -> N -> Y"))
+})
+
 test_that("the 1.x text export is readable by causaloptim 1.x interpret_bounds()", {
   skip_if_not_installed("causaloptim", minimum_version = "1.1.0")
   case <- cases[["certification-iv"]]

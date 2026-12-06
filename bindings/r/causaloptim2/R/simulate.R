@@ -40,7 +40,8 @@ sample_distribution <- function(m, n = 1, sampler = NULL) {
 #'
 #' The exact counterpart of [sample_distribution()]: `q` is drawn on the grid `1/denominator`,
 #' normalised, and `p = P q` is returned as reduced `"num/den"` strings (the scheme the corpus
-#' generator uses).
+#' generator uses). If rounding down removes all mass, a single type is drawn with the
+#' original weights, so a custom sampler's zero weights remain zero.
 #'
 #' @param m A `co_model`.
 #' @param n Number of draws.
@@ -58,7 +59,7 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
   for (r in seq_len(n)) {
     u <- .co_simplex_draw(k, sampler)
     q <- floor(denominator * u)
-    if (sum(q) == 0) q[sample.int(k, 1)] <- 1
+    if (sum(q) == 0) q[sample.int(k, 1L, prob = u)] <- 1
     tot <- sum(q)
     for (j in seq_len(nrow(P))) {
       num <- sum(q[P[j, ] != 0])
@@ -143,7 +144,9 @@ sample_distribution_rational <- function(m, n = 1, denominator = 1000L, sampler 
 #'
 #' For each replicate: a random response-type distribution `q`, the true query value `alpha'q + c0`,
 #' and the bounds at `p = P q`. Reports the width of the interval and whether it covers the
-#' truth. Like [sample_distribution()], it does not support linear probability constraints.
+#' truth. The sampled weights are normalised as exact rationals, and coverage is checked before
+#' rounding the truth and endpoints to doubles. Like [sample_distribution()], it does not
+#' support additional linear probability constraints.
 #'
 #' @param m A `co_model`.
 #' @param b A `co_bounds` for `m`; computed when `NULL`.
@@ -161,21 +164,18 @@ simulate_bounds <- function(m, b = NULL, n_sim = 1000, sampler = NULL) {
   if (!identical(provenance(b)$model_hash, model_hash(m))) {
     stop("`b` was not solved for `m`", call. = FALSE)
   }
-  P <- .co_full_p(prob)
-  obj <- objective(prob, full = TRUE)
-  if (is.null(obj)) {
+  if (is.null(prob$compile$objective_full)) {
     stop("the model has no query, so there is nothing to simulate", call. = FALSE)
   }
-  q <- .co_draw_simplex(n_sim, ncol(P), sampler)
-  p <- q %*% t(P)
-  colnames(p) <- rownames(P)
-  truth <- as.vector(q %*% obj$total)
-  ev <- evaluate(b, probs = as.data.frame(p))
+  q <- .co_draw_simplex(n_sim, prob$compile$P_full$n_cols, sampler)
+  draws <- lapply(seq_len(n_sim), function(i) as.list(q[i, ]))
+  rows <- .co_call("simulate", model = m$json, bounds = b$json, draws = draws)$rows
   data.frame(
-    truth = truth, lower = ev$lower, upper = ev$upper,
-    width = ev$upper - ev$lower,
-    covered = truth >= ev$lower & truth <= ev$upper,
-    stringsAsFactors = FALSE
+    truth = vapply(rows, `[[`, numeric(1), "truth"),
+    lower = vapply(rows, `[[`, numeric(1), "lower"),
+    upper = vapply(rows, `[[`, numeric(1), "upper"),
+    width = vapply(rows, `[[`, numeric(1), "width"),
+    covered = vapply(rows, `[[`, logical(1), "covered")
   )
 }
 

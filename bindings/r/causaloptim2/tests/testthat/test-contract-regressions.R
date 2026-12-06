@@ -96,6 +96,109 @@ test_that("simulators refuse extra linear rows for both equalities and inequalit
   expect_error(sample_distribution(m, sampler = function(k) rep(0, k)), "positive finite sum")
 })
 
+test_that("simulation compares the true value and endpoints on the same exact draw", {
+  for (q in c("p{Y=1}", "2*p{Y=1}", "p{Y=1} + p{Y=0}", "p{Y=1} - p{Y=0}")) {
+    set.seed(64)
+    s <- simulate_bounds(model("X -> Y; X <-> Y", query = q), n_sim = 100L)
+    expect_true(all(s$covered))
+    expect_identical(s$truth, s$lower)
+    expect_identical(s$truth, s$upper)
+    expect_true(all(s$width == 0))
+  }
+
+  m <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  pr <- compile_model(m, merge_columns = FALSE)
+  P <- p_matrix(pr)
+  w <- rep(1, ncol(P))
+  w[1L] <- w[1L] + sum(w)
+  p <- stats::setNames(paste0(as.vector(P %*% w), "/", sum(w)), rownames(P))
+  ev <- evaluate(solve(m), probs = p)
+  s <- simulate_bounds(m, n_sim = 1L, sampler = function(k) w)
+  expect_equal(c(s$lower, s$upper), c(ev$lower, ev$upper))
+  expect_equal(s$truth, sum(objective(pr)$total * w) / sum(w))
+  expect_gt(s$width, 0)
+  expect_true(s$covered && ev$valid)
+})
+
+test_that("grid rounding never introduces an unsupported response type", {
+  m <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  P <- p_matrix(compile_model(m, merge_columns = FALSE))
+  # Choose two response types with different observable cells.
+  support <- c(1L, which(colSums(P != P[, 1L]) > 0)[1L])
+  vertex <- t(P[, support, drop = FALSE])
+  sampler <- function(k) replace(numeric(k), support, 0.5)
+  set.seed(64)
+  draws <- sample_distribution_rational(m, n = 40L, denominator = 1L, sampler = sampler)
+  expect_identical(names(draws), rownames(P))
+  # At denominator 1, all counts round down to zero before the support-only fallback.
+  expect_true(all(as.matrix(draws) %in% c("0", "1/1")))
+  observed <- apply(draws == "1/1", 1L, paste0, collapse = "-")
+  expect_setequal(observed, apply(vertex == 1, 1L, paste0, collapse = "-"))
+})
+
+test_that("exact bootstrap endpoints are addressable and print with both CIs", {
+  skip_if_not_installed("gmp")
+  b <- solve(model("X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+  d <- data.frame(X = c(0L, 0L, 1L), Y = c(0L, 1L, 1L))
+  for (method in c("percentile", "basic")) {
+    x <- bootstrap(b, data = d, n_boot = 40L, seed = 1L, exact = TRUE, method = method)
+    numeric <- bootstrap(b, data = d, n_boot = 40L, seed = 1L, method = method)
+    expect_s3_class(x$point[["lower"]], "bigq")
+    expect_s3_class(x$point[["upper"]], "bigq")
+    expect_identical(as.character(x$point[["lower"]]), "-1/3")
+    expect_identical(as.character(x$point[["upper"]]), "2/3")
+    expect_identical(x$replicates, numeric$replicates)
+    expect_equal(x$ci, numeric$ci)
+    expect_true(all(vapply(x$ci, function(ci) diff(ci) > 0, logical(1))))
+    output <- capture.output(print(x))
+    expect_length(output, 3L)
+    for (side in c("lower", "upper")) {
+      expected <- sprintf("%s bound: %s  CI [%s, %s]", side,
+        as.character(x$point[[side]]), format(x$ci[[side]][["lo"]], digits = 6),
+        format(x$ci[[side]][["hi"]], digits = 6))
+      expect_true(any(grepl(expected, output, fixed = TRUE)))
+    }
+  }
+})
+
+test_that("exact intermediate labels recover matrix coordinates and dual term IDs", {
+  skip_if_not_installed("gmp")
+  m <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  pr <- compile_model(m)
+  b <- solve(m)
+  P <- p_matrix(pr)
+  Pq <- p_matrix(pr, exact = TRUE)
+  expect_s3_class(Pq, "bigq")
+  expect_identical(dimnames(Pq), dimnames(P))
+  expect_identical(colnames(Pq), response_types(pr)$name)
+  row_name <- "p_X_1_Y_0__Z_0"
+  j <- which(P[row_name, ] != 0)[1L]
+  col_name <- colnames(P)[j]
+  cell <- Pq[match(row_name, rownames(Pq)), match(col_name, colnames(Pq))]
+  expect_true(all(cell == gmp::as.bigq(P[row_name, col_name])))
+  L <- lp(pr, exact = TRUE)
+  expect_identical(dimnames(L$A_eq), list(c("normalisation", rownames(P)), colnames(P)))
+  expect_identical(dim(L$A_ineq), c(0L, ncol(P)))
+  expect_identical(colnames(L$A_ineq), colnames(P))
+
+  p <- unlist(sample_distribution_rational(m, n = 1L)[1L, ])
+  p <- stats::setNames(as.numeric(gmp::as.bigq(p)), names(p))
+  for (side in c("lower", "upper")) {
+    d <- dual_vertices(pr, side)
+    terms <- if (side == "lower") lower_terms(b) else upper_terms(b)
+    expect_s3_class(d$vertices, "bigq")
+    expect_identical(d$coordinates, colnames(d$vertices))
+    expect_setequal(d$term_of_vertex, terms$term)
+    d_numeric <- dual_vertices(pr, side, exact = FALSE)
+    vertex_values <- as.vector(d_numeric$vertices %*% c(1, p[d$coordinates[-1L]]))
+    term_values <- vapply(d$term_of_vertex, function(i) {
+      a <- terms$coefficients[[i]]
+      terms$constant[i] + sum(a * p[names(a)])
+    }, numeric(1L))
+    expect_equal(vertex_values, term_values, tolerance = 1e-12)
+  }
+})
+
 test_that("igraph latent names cannot shadow substantive U names", {
   skip_if_not_installed("igraph")
   m <- model("U1[3] -> Y; U1 <-> Y; U2 -> Y; U2 <-> Y")
