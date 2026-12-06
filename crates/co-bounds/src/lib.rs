@@ -33,6 +33,7 @@
 
 pub mod ast;
 pub mod backend;
+pub mod dominance;
 pub mod dual;
 pub mod eval;
 pub mod export;

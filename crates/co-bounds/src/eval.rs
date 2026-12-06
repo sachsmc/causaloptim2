@@ -23,13 +23,13 @@ pub struct EvalRow {
     pub lower: Q,
     /// Upper bound.
     pub upper: Q,
-    /// Index of the first active lower term.
+    /// Zero-based index of the first active term in `BoundResult::lower.terms`.
     pub lower_term: usize,
-    /// Index of the first active upper term.
+    /// Zero-based index of the first active term in `BoundResult::upper.terms`.
     pub upper_term: usize,
-    /// All active lower terms (ties).
+    /// All active lower term indices in ascending order, including exact ties.
     pub lower_active: Vec<usize>,
-    /// All active upper terms (ties).
+    /// All active upper term indices in ascending order, including exact ties.
     pub upper_active: Vec<usize>,
     /// True if every observable constraint holds (and no probability is negative).
     pub valid: bool,

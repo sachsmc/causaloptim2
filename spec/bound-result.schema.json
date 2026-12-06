@@ -355,7 +355,7 @@
           }
         },
         "unattained": {
-          "description": "Terms attained nowhere on the model (dominated terms, possible with constraint rows, whose terms are not pruned). Computed exactly but not certified.",
+          "description": "Terms attained nowhere on the model (dominated terms). With pruning on (the default) such terms are removed from the bound, so this list is empty; it only reports dominated terms of an unpruned bound. Computed exactly but not certified.",
           "type": "array",
           "items": {
             "type": "object",

@@ -264,12 +264,25 @@ fn monotonicity_as_an_inequality_row_matches_the_response_function_constraint() 
     .unwrap();
     let lp = BoundsLp::from_problem(s.compiled.problem()).unwrap();
     let c = certify(&s, &CertifyOptions::default(), &CddBackend).unwrap();
-    // the constraint-row path does not prune: more terms, the same values on the model
+    // Card P3: dominance pruning (default) now applies to the constraint-row path too,
+    // so the pruned inequality version has the same term count as the response-function
+    // version; the unpruned inequality version has strictly more terms, with the same
+    // values on the model.
+    assert_eq!(s.result.lower.terms.len(), mono.result.lower.terms.len());
+    let unpruned = solve(
+        &model(IV, &["p{X(Z = 1) = 0; X(Z = 0) = 1} <= 0"]),
+        &SolveOptions {
+            prune: false,
+            ..SolveOptions::default()
+        },
+        &CddBackend,
+    )
+    .unwrap();
+    assert!(unpruned.result.lower.terms.len() > mono.result.lower.terms.len());
     assert_eq!(
         c.sharpness.len() + c.unattained.len(),
         s.result.lower.terms.len() + s.result.upper.terms.len()
     );
-    assert!(s.result.lower.terms.len() > mono.result.lower.terms.len());
     for q in feasible_qs(&lp) {
         let p = lp.p_of(&q);
         let get = |k: &str| lp.symbols.iter().position(|x| x == k).map(|i| p[i].clone());
