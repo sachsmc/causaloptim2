@@ -12,7 +12,7 @@
       "type": "string"
     },
     "schema_version": {
-      "description": "Semantic version of the .cobound format; this schema is 1.1.0 (1.1 added the observation regimes 'marginal', 'missing_cells', 'experimental' and experimental `arms`; every 1.0 file is a valid 1.1 file with the same meaning). Minor versions only add optional fields or `observation` regimes; a reader implementing 1.m accepts 1.m'.x for m' <= m and rejects newer minor versions with an 'upgrade causaloptim2' diagnostic (it would not know their fields: unknown fields are rejected except inside `metadata`, `layout` and `extensions`). A major version change is a breaking change.",
+      "description": "Semantic version of the .cobound format; this schema is 1.2.0. Version 1.1 added observation regimes 'marginal', 'missing_cells', 'experimental' and experimental `arms`; 1.2 adds support for solving symbolic parameter constraints. Parameter declarations and their constraint syntax existed in 1.0 as reserved features. A reader implementing 1.m accepts 1.m'.x for m' <= m and rejects newer minor versions with an 'upgrade causaloptim2' diagnostic (unknown fields are rejected except inside `metadata`, `layout` and `extensions`). A major version change is a breaking change.",
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
     },
@@ -83,7 +83,7 @@
       "minLength": 1
     },
     "parameters": {
-      "description": "Named symbolic sensitivity parameters with their ranges (Tier A3; placeholder until card X2). They may appear only in `prob_constraint` constraints, linearly. Names must be unique, must not clash with variable names or reserved words, and lower <= default <= upper (checked by validate.py).",
+      "description": "Named symbolic sensitivity parameters with closed exact rational ranges (Tier A3, X2). They may appear only in probability constraints, linearly, and become affine right-hand sides of LP rows. A parameterized bound requires explicit values for all declared parameters and is valid only on its joint observable/parameter feasibility domain. Names must be unique, must not clash with variable names or reserved words, and lower <= default <= upper when default is present (checked by validate.py).",
       "type": "array",
       "items": {"$ref": "#/$defs/parameter"},
       "default": []

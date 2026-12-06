@@ -91,6 +91,45 @@ fn conditional_bound_rewrites_every_observable() {
 }
 
 #[test]
+fn parameterized_and_average_paths_fail_closed() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../co-bounds/tests/data/iv_sensitivity.cobound");
+    let model = Model::from_path(path).unwrap();
+    let param = solve(&model, &SolveOptions::default(), &CddBackend)
+        .unwrap()
+        .result;
+    assert!(condition_bounds(&param, "S", 0)
+        .unwrap_err()
+        .to_string()
+        .contains("parameterized"));
+    assert!(average_bounds(&param, "S", 2)
+        .unwrap_err()
+        .to_string()
+        .contains("parameterized"));
+    let any = AnyBoundResult::from_json_any(&param.to_json_pretty()).unwrap();
+    assert_eq!(any.clone().into_affine().unwrap(), param);
+    assert!(evaluate_any(&any, &BTreeMap::new())
+        .unwrap_err()
+        .contains("parameterized"));
+    let mut mixed = average_bounds(&base(), "S", 2).unwrap();
+    mixed.schema_version = "1.2.0".into();
+    mixed.parameters = param.parameters.clone();
+    mixed.joint_domain = param.joint_domain.clone();
+    assert!(mixed
+        .validate()
+        .iter()
+        .any(|e| e.contains("not supported together")));
+    assert!(AnyBoundResult::from_json_any(&mixed.to_json_pretty()).is_err());
+    assert!(evaluate_any(&mixed, &BTreeMap::new()).is_err());
+    assert!(co_bounds::export::export_any(
+        &mixed,
+        co_bounds::export::Format::Python,
+        &Default::default()
+    )
+    .is_err());
+}
+
+#[test]
 fn symbolic_average_equals_numeric_averaging() {
     let b = base();
     for levels in [2u32, 3] {
@@ -159,7 +198,7 @@ fn normative_checks_reject_malformed_averages() {
     let p = tampered(|v| v["schema_version"] = "1.0.0".into());
     assert!(p.iter().any(|m| m.contains("1.1")), "{p:?}");
     // a newer minor version is rejected
-    let p = tampered(|v| v["schema_version"] = "1.2.0".into());
+    let p = tampered(|v| v["schema_version"] = "1.3.0".into());
     assert!(p.iter().any(|m| m.contains("newer")), "{p:?}");
     // the weight must be p(S = level)
     let p = tampered(|v| {

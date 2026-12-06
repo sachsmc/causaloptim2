@@ -160,7 +160,8 @@ rt_nested       ::= rt_term
 forall_arg      ::= IDENT "=" IDENT
 
 /* Linear constraint on counterfactual probabilities (Tier A3, card X2),
-   e.g. p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta. */
+   e.g. p{X(Z = 1) = 0; X(Z = 0) = 1} <= delta. REL is shared with
+   response restrictions; strict probability relations are semantic errors. */
 prob_constraint ::= lin_expr REL lin_expr
 
 /* ------------------------------------------------------------------ */

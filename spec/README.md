@@ -46,9 +46,13 @@ Rscript spec/tools/causaloptim1x_result.R iv_med_implicit   # 1.1.0 evidence for
 
 ## 3. Versioning
 
-Both formats carry `schema_version` (semver, currently `1.1.0`). Version 1.1 added observation regimes to
-`.cobound`, optional `do` observables to bound results, and covariate-averaged bound kind `average`. Writers emit
-`1.0.0` bound results when neither `do` observables nor averaged bounds are present.
+Both formats carry `schema_version` (semver, currently `1.2.0`). Version 1.1 added the observation regimes of card
+X1 to `.cobound`, the optional `do` of an observable to the bound result, and covariate-averaged bound kind
+`average` (card V1). Version 1.2 adds symbolic sensitivity parameter solving and parameterized bound results
+(card X2). Writers use the oldest applicable version: `1.0.0` bound results when neither `do` observables,
+averaged bounds, nor parameter fields are present.
+Parameter declarations and parameterized constraint syntax were already accepted as reserved features in 1.0;
+older engines could reject solving such constraints with Q121.
 
 * **Minor** versions only add optional fields, new `observation` regimes or new bound `kind`s. A reader implementing
   `1.m` accepts files `1.m'.x` with `m' ≤ m`, and rejects newer minor versions with an "upgrade" diagnostic.
@@ -56,7 +60,7 @@ Both formats carry `schema_version` (semver, currently `1.1.0`). Version 1.1 add
 * Unknown fields are rejected, except inside `metadata`, `layout` and `extensions` (namespaced `x-…` keys, preserved by
   writers).
 
-Planned extensions: `parameters` in constraints (X2); `sharpness` reason codes (X3); per-term `active` regions (P3);
+Planned extensions: `sharpness` reason codes (X3); per-term `active` regions (P3);
 bound kind `support_function` (future project, proposal §10.5). `certificates` is final (card C1,
 `crates/co-cert/README.md`). The observation regimes `selection`, `marginal`, `missing_cells` and `experimental` (with
 experimental `arms`) are in schema 1.1 (card X1, [`observation-regimes.md`](observation-regimes.md)).
@@ -115,6 +119,14 @@ them and the engine (E2) must enforce them.
   * each observable key equals the identifier form of its `event`/`given`/`do`, and `display` (if present) equals the
     display form; `do` needs bound-result `schema_version` ≥ 1.1.0;
   * every symbol used is in `observables`;
+  * `average` bounds (schema 1.1, card V1): levels distinct, each stratum's weight is `p(S = level | enclosing strata)`,
+    every observable in a stratum's nested bound is conditioned on the enclosing strata, the affine leaves of `lower`
+    are `max` and those of `upper` are `min`, and `average` needs bound-result `schema_version` ≥ 1.1.0;
+  * parameterized results (schema 1.2, card X2): `parameters` carry reduced rationals with `lower ≤ upper`, every
+    `parameter_coefficients` entry in affine terms and `joint_domain` names a declared parameter with a reduced
+    rational, parameter fields need bound-result `schema_version` ≥ 1.2.0, and a parameterized result carries
+    `joint_domain`. Parameter fields cannot be combined with `average` bounds: the joint feasibility domain under
+    covariate conditioning has not been implemented; covariate conditioning/averaging of parameterized bounds errors;
   * the model hash and the observables match the companion `.cobound`, if one exists.
 
 ## 6. Acceptance status (card F2)

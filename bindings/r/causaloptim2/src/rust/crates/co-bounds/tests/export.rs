@@ -19,11 +19,249 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use co_bounds::export::{export, ExportOptions, Format, Layout, Notation, TextStyle};
+use co_bounds::export::{export, export_any, ExportOptions, Format, Layout, Notation, TextStyle};
 use co_bounds::num::{self, Q};
 use co_bounds::{solve, BoundResult, CddBackend, SolveOptions};
 use co_model::Model;
 use serde_json::Value;
+
+#[test]
+fn average_exports_and_executes_empty_stratum() {
+    let json = std::fs::read_to_string(
+        repo_root().join("spec/examples/balke-pearl-covariate-average.bound.json"),
+    )
+    .unwrap();
+    let b = co_bounds::AnyBoundResult::from_json_any(&json).unwrap();
+    let dir = work_dir("export_average");
+    let mut p = BTreeMap::new();
+    let mut csv = b.observables.symbols().collect::<Vec<_>>().join(",");
+    csv.push('\n');
+    let mut values = Vec::new();
+    for (s, o) in &b.observables.0 {
+        if o.given.get("S") == Some(&0) {
+            values.push("NaN".to_string());
+        } else {
+            let q = if s == "p_S_0" {
+                Q::from_integer(0.into())
+            } else if s == "p_S_1" {
+                Q::from_integer(1.into())
+            } else {
+                Q::new(1.into(), 4.into())
+            };
+            values.push(num::to_f64(&q).to_string());
+            p.insert(s.clone(), q);
+        }
+    }
+    csv.push_str(&values.join(","));
+    csv.push('\n');
+    let p2: BTreeMap<String, Q> = b
+        .observables
+        .symbols()
+        .map(|s| {
+            (
+                s.to_string(),
+                if s == "p_S_0" || s == "p_S_1" {
+                    Q::new(1.into(), 2.into())
+                } else {
+                    Q::new(1.into(), 4.into())
+                },
+            )
+        })
+        .collect();
+    csv.push_str(
+        &b.observables
+            .symbols()
+            .map(|s| num::to_f64(&p2[s]).to_string())
+            .collect::<Vec<_>>()
+            .join(","),
+    );
+    csv.push('\n');
+    std::fs::write(dir.join("bounds.csv"), csv).unwrap();
+    let exact = [
+        co_bounds::eval::evaluate_any(&b, &p).unwrap(),
+        co_bounds::eval::evaluate_any(&b, &p2).unwrap(),
+    ];
+    for f in Format::ALL {
+        let e = export_any(&b, f, &ExportOptions::default()).unwrap();
+        assert!(!e.text.contains("91827364"), "{f}: placeholder escaped");
+        let path = manifest().join(format!("tests/golden/export/average.{}", f.extension()));
+        let got = e.text.replace(
+            &format!("exported by causaloptim2 {}", env!("CARGO_PKG_VERSION")),
+            "exported by causaloptim2 VERSION",
+        );
+        if std::env::var("UPDATE_GOLDEN").is_ok_and(|v| v == "1") {
+            std::fs::write(&path, &got).unwrap();
+        } else {
+            assert_eq!(std::fs::read_to_string(path).unwrap(), got, "{f}");
+        }
+        std::fs::write(dir.join(e.filename), e.text).unwrap();
+    }
+    let entries = p
+        .iter()
+        .map(|(k, v)| (k, num::to_f64(v)))
+        .collect::<Vec<_>>();
+    let json_p = serde_json::to_string(
+        &entries
+            .iter()
+            .map(|(k, v)| (k.as_str(), *v))
+            .collect::<BTreeMap<_, _>>(),
+    )
+    .unwrap();
+    let lo = num::to_f64(&exact[0].lower.value);
+    let up = num::to_f64(&exact[0].upper.value);
+    if let Some(py) = python() {
+        let script = format!("import importlib.util,json,numpy as np; s=importlib.util.spec_from_file_location('b',r'{}/bounds.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); p=json.loads({:?}); r=m.bounds(p); assert abs(r['lower']-({lo}))<1e-12 and abs(r['upper']-({up}))<1e-12 and r['valid']", dir.display(), json_p);
+        run_ok(
+            Command::new(py).args(["-c", &script]),
+            "python omitted columns",
+        );
+    }
+    if let Some(js) = node() {
+        let script = format!("const m=require({:?}); const p={json_p}; for (const r of [m.bounds(p),m.bounds([p])[0],m.bounds(Object.fromEntries(Object.entries(p).map(([k,v])=>[k,[v]])))]) {{ let l=Array.isArray(r.lower)?r.lower[0]:r.lower, u=Array.isArray(r.upper)?r.upper[0]:r.upper, v=Array.isArray(r.valid)?r.valid[0]:r.valid; if(!Number.isFinite(l) || !Number.isFinite(u) || Math.abs(l-({lo}))>1e-12 || Math.abs(u-({up}))>1e-12 || !v) throw Error(JSON.stringify(r)); }}", dir.join("bounds.js").to_str().unwrap());
+        run_ok(Command::new(js).args(["-e", &script]), "js omitted columns");
+    }
+    if let Some(r) = tool("CO_RSCRIPT", vec!["Rscript".into()], &["--version"]) {
+        let items = entries
+            .iter()
+            .map(|(k, v)| format!("{k}={v}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let script = format!("source({:?}); p=list({items}); r=bounds(p); stopifnot(abs(r$lower-({lo}))<1e-12, abs(r$upper-({up}))<1e-12, r$valid)", dir.join("bounds.R").to_str().unwrap());
+        run_ok(Command::new(r).args(["-e", &script]), "R omitted columns");
+    }
+    if let Some(j) = julia() {
+        let items = entries
+            .iter()
+            .map(|(k, v)| format!("\"{k}\" => {v}"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let script = format!("include({:?}); p=Dict({items}); r=bounds(p); @assert abs(r.lower-({lo}))<1e-12 && abs(r.upper-({up}))<1e-12 && r.valid", dir.join("bounds.jl").to_str().unwrap());
+        run_ok(
+            Command::new(j).args(["--startup-file=no", "-e", &script]),
+            "Julia omitted columns",
+        );
+    }
+    let b_affine =
+        BoundResult::from_json_str(include_str!("data/export/iv_ate.bounds.json")).unwrap();
+    for f in Format::ALL {
+        assert_eq!(
+            export_any(&b_affine.to_any(), f, &ExportOptions::default()).unwrap(),
+            export(&b_affine, f, &ExportOptions::default()).unwrap()
+        );
+    }
+    let one_x = ExportOptions {
+        style: TextStyle::Causaloptim1x,
+        ..ExportOptions::default()
+    };
+    let err = export_any(&b, Format::Text, &one_x)
+        .unwrap_err()
+        .to_string();
+    assert!(
+        err.contains("cannot represent averaged bounds") && err.contains("--style report"),
+        "{err}"
+    );
+    assert_eq!(
+        export_any(&b_affine.to_any(), Format::Text, &one_x).unwrap(),
+        export(&b_affine, Format::Text, &one_x).unwrap()
+    );
+    // The text style option must not block other export formats.
+    assert!(export_any(&b, Format::Json, &one_x).is_ok());
+    let html = dir.join("standalone.html");
+    std::fs::write(
+        &html,
+        export_any(
+            &b,
+            Format::Mathml,
+            &ExportOptions {
+                standalone: true,
+                ..ExportOptions::default()
+            },
+        )
+        .unwrap()
+        .text,
+    )
+    .unwrap();
+    if let Some(py) = tool("CO_PYTHON3", vec!["python3".into()], &["--version"]) {
+        run_ok(
+            Command::new(py)
+                .arg(manifest().join("tests/codegen/check_xml.py"))
+                .arg(&html),
+            "average MathML",
+        );
+    }
+    if let Some(pdflatex) = tool("CO_PDFLATEX", vec!["pdflatex".into()], &["--version"]) {
+        let tex = dir.join("standalone.tex");
+        std::fs::write(
+            &tex,
+            export_any(
+                &b,
+                Format::Latex,
+                &ExportOptions {
+                    standalone: true,
+                    ..ExportOptions::default()
+                },
+            )
+            .unwrap()
+            .text,
+        )
+        .unwrap();
+        run_ok(
+            Command::new(pdflatex)
+                .args(["-interaction=nonstopmode", "-halt-on-error"])
+                .arg(format!("-output-directory={}", dir.display()))
+                .arg(tex),
+            "average LaTeX",
+        );
+    }
+    if let Ok(stanc) = std::env::var("CO_STANC") {
+        run_ok(
+            Command::new(stanc)
+                .args(["--warn-pedantic", "--o", "/dev/null"])
+                .arg(dir.join("bounds.stan")),
+            "average Stan",
+        );
+    }
+    for (ext, driver, prog) in [
+        (
+            "R",
+            "driver.R",
+            tool("CO_RSCRIPT", vec!["Rscript".into()], &["--version"]),
+        ),
+        ("py", "driver.py", python()),
+        ("js", "driver.js", node()),
+        ("jl", "driver.jl", julia()),
+    ] {
+        let Some(prog) = prog else {
+            missing(ext);
+            continue;
+        };
+        let mut cmd = Command::new(prog);
+        if ext == "jl" {
+            cmd.arg("--startup-file=no");
+        }
+        run_ok(
+            cmd.arg(manifest().join("tests/codegen").join(driver))
+                .arg(&dir)
+                .arg("bounds"),
+            ext,
+        );
+        let out = std::fs::read_to_string(dir.join(format!("bounds.{ext}.out"))).unwrap();
+        let rows: Vec<_> = out.lines().collect();
+        assert_eq!(rows.len(), exact.len());
+        for (row, exact) in rows.iter().zip(&exact) {
+            let row: Vec<_> = row.split(',').collect();
+            assert!(
+                (row[0].parse::<f64>().unwrap() - num::to_f64(&exact.lower.value)).abs() < 1e-12,
+                "{ext}: {out}"
+            );
+            assert!(
+                (row[1].parse::<f64>().unwrap() - num::to_f64(&exact.upper.value)).abs() < 1e-12,
+                "{ext}: {out}"
+            );
+            assert_eq!(row[2] == "1", exact.valid, "{ext}: {out}");
+        }
+    }
+}
 
 /// The 10 corpus cases: binary and ternary variables, 1–112 terms, conditional and joint
 /// observables, constraints, testable implications with and without equalities.

@@ -392,8 +392,29 @@ def check_bound(doc: dict, path: Path) -> list[str]:
             yield from out
         for i, c in enumerate(doc.get("observable_constraints", [])):
             yield f"observable_constraints[{i}]", c
+        for i, c in enumerate(doc.get("joint_domain", [])):
+            yield f"joint_domain[{i}]", c
 
-    for where, f in list(forms()):
+    # forms() recurses into 'average' and has side effects (it populates
+    # covariate_levels and appends nested-average errors), so materialize it
+    # exactly once and reuse the list for every check below; iterating it
+    # again would duplicate those errors.
+    all_forms = list(forms())
+    params = doc.get("parameters", {})
+    has_parameter_fields = bool(params) or "joint_domain" in doc or any(f.get("parameter_coefficients") for _, f in all_forms)
+    if covariate_levels and has_parameter_fields:
+        errs.append("parameter fields are not supported together with covariate-averaged bounds (average)")
+    if minor < 2 and has_parameter_fields:
+        errs.append("parameter fields need bound-result schema 1.2")
+    if params and "joint_domain" not in doc:
+        errs.append("parameterized result needs joint_domain")
+    for name, bounds in params.items():
+        for side in ("lower", "upper"):
+            if not rational_ok(bounds[side]):
+                errs.append(f"parameter {name}: {side} not reduced")
+        if rational_ok(bounds["lower"]) and rational_ok(bounds["upper"]) and Fraction(bounds["lower"]) > Fraction(bounds["upper"]):
+            errs.append(f"parameter {name}: lower exceeds upper")
+    for where, f in all_forms:
         if not rational_ok(f["constant"]):
             errs.append(f"{where}: constant {f['constant']} not reduced")
         for sym, c in f["coefficients"].items():
@@ -401,9 +422,19 @@ def check_bound(doc: dict, path: Path) -> list[str]:
                 errs.append(f"{where}: symbol {sym} not in observables")
             if not rational_ok(c):
                 errs.append(f"{where}: coefficient {c} not reduced")
+        # Parameter coefficients occur on affine terms (including terms
+        # nested recursively inside 'average' strata, via all_forms) and
+        # on joint_domain entries; validate both paths here.
+        for name, c in f.get("parameter_coefficients", {}).items():
+            if name not in params:
+                errs.append(f"{where}: undefined parameter {name}")
+            if not rational_ok(c):
+                errs.append(f"{where}: parameter coefficient {c} not reduced")
+            if "joint_domain" not in doc:
+                errs.append(f"{where}: parameter coefficient requires joint_domain")
     if covariate_levels:
-        major, minor = (int(x) for x in doc["schema_version"].split(".")[:2])
-        if (major, minor) < (1, 1):
+        major_v, minor_v = (int(x) for x in doc["schema_version"].split(".")[:2])
+        if (major_v, minor_v) < (1, 1):
             errs.append(f"schema_version {doc['schema_version']}: bound kind 'average' needs 1.1 or later")
     companion = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
     if companion.exists():

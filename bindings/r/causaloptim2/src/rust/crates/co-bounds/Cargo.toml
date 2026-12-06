@@ -14,6 +14,9 @@ license = "MIT"
 default = []
 # The cddlib backend (co-poly): `CddBackend`.
 cdd = ["dep:co-poly"]
+# The lrslib backend (`LrsBackend`, and lrslib in `AutoBackend`'s selection): co-poly with its
+# `lrs` feature (vendored lrslib, GPL-2.0-or-later, native only).
+lrs = ["cdd", "co-poly/lrs"]
 
 [dependencies]
 co-lp = { path = "../co-lp" }
@@ -25,7 +28,7 @@ num-integer = "0.1"
 num-rational = { version = "0.4", default-features = false, features = ["num-bigint-std", "std"] }
 num-traits = "0.2"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = { version = "1", features = ["arbitrary_precision"] }
 sha2 = "0.10"
 
 [dev-dependencies]

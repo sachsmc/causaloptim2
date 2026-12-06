@@ -69,6 +69,7 @@ fn rename_term(t: &Term, map: &BTreeMap<String, String>) -> Term {
             .iter()
             .map(|(s, c)| (map[s].clone(), c.clone()))
             .collect(),
+        parameter_coefficients: t.parameter_coefficients.clone(),
         label: t.label.clone(),
         active: t.active.clone(),
     }
@@ -98,6 +99,21 @@ fn rename_constraint(
 }
 
 fn check_base(base: &BoundResult, covariate: &str) -> Result<(), CovError> {
+    // Joint feasibility cannot be obtained by merely renaming the observable
+    // terms; reject instead of silently dropping parameterized constraints.
+    if !base.parameters.is_empty()
+        || base.joint_domain.is_some()
+        || base
+            .lower
+            .terms
+            .iter()
+            .chain(&base.upper.terms)
+            .any(|t| !t.parameter_coefficients.is_empty())
+    {
+        return Err(CovError::input(
+            "covariate conditioning and averaging do not support parameterized bounds",
+        ));
+    }
     if !co_model::model::is_valid_name(covariate) {
         return Err(CovError::input(format!(
             "{covariate:?} is not a valid variable name"
@@ -238,6 +254,8 @@ pub fn average_bounds(
         }),
         observables: ObservableDict(observables),
         observable_constraints: constraints,
+        parameters: BTreeMap::new(),
+        joint_domain: None,
         sharpness: Sharpness {
             label: SharpnessLabel::ValidNotGuaranteedSharp,
             reasons: vec![

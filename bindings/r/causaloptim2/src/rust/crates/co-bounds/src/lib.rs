@@ -5,7 +5,9 @@
 //!   canonical bound terms → observable constraints ([`observable`]) → [`BoundResult`], with
 //!   every intermediate in [`Solved`].
 //! * [`ast`]: the bound result of `spec/bound-result.schema.json` (serde both ways, normative
-//!   checks, canonical normalization, exact and `f64` evaluation).
+//!   checks, canonical normalization, exact and `f64` evaluation). [`BoundResult`] holds affine
+//!   bounds (schema 1.0); [`AnyBoundResult`] may also hold covariate-averaged bounds (bound
+//!   kind `average`, schema 1.1, built by co-cov).
 //! * [`normalize`]: canonical terms modulo the identities of the observable domain.
 //! * [`eval`]: evaluation on data (probabilities, counts or individual rows) with active terms
 //!   and the testable implications.
@@ -39,18 +41,22 @@ pub mod matrices;
 pub mod normalize;
 pub mod num;
 pub mod observable;
+pub mod sensitivity;
 pub mod solve;
 pub mod text;
 
 pub use ast::{
-    Bound, BoundKind, BoundResult, BoundValue, Observable, ObservableConstraint, ObservableDict,
-    Rat, ReadError, Relation, Sharpness, SharpnessLabel, Term,
+    AnyBoundResult, Average, Bound, BoundExpr, BoundKind, BoundResult, BoundValue, ExprValue,
+    Observable, ObservableConstraint, ObservableDict, Rat, ReadError, Relation, Sharpness,
+    SharpnessLabel, Stratum, StratumValue, Term, ValueDetail,
 };
+#[cfg(feature = "lrs")]
+pub use backend::LrsBackend;
 #[cfg(feature = "cdd")]
-pub use backend::CddBackend;
-pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend};
+pub use backend::{AutoBackend, BackendChoice, CddBackend};
+pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend, Redundancy};
 pub use dual::{DualProblem, Side};
-pub use eval::{evaluate, EvalRow};
+pub use eval::{evaluate, evaluate_parameter_grid, evaluate_with_parameters, EvalRow};
 pub use hash::{canonical_model, model_hash};
 pub use normalize::Domain;
 pub use solve::{codes, solve, DualSide, SolveError, SolveOptions, Solved, Timings};

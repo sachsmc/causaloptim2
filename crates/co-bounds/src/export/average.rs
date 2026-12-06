@@ -142,6 +142,7 @@ pub(crate) fn render(
                 .symbols()
                 .map(|s| (s.to_string(), Rat(crate::num::Q::from_integer(0.into()))))
                 .collect(),
+            parameter_coefficients: Default::default(),
             label: None,
             active: None,
         }],

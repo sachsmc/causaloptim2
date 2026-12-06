@@ -3,6 +3,9 @@
 //! terms, and the testable implications (observable constraints) that fail.
 //!
 //! All arithmetic is exact: decimal input such as `0.1` is read as the rational `1/10`.
+//! JSON numbers parsed with serde_json retain their decimal representation via its
+//! `arbitrary_precision` feature. Values already constructed from floats cannot recover
+//! precision lost before reaching this API; use JSON text or rational strings instead.
 //! Counts are turned into the observables of the bound result: `p[event | given] =
 //! n(event, given) / n(given)` (with `n(∅) = N`, the total count).
 
@@ -10,7 +13,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{json, Value};
 
-use crate::ast::BoundResult;
+use crate::ast::{AnyBoundResult, BoundNode, BoundResult, ExprValue, ObservableDict};
 use crate::num::{self, Q};
 
 /// The evaluation at one distribution of the observables.
@@ -36,6 +39,9 @@ pub struct EvalRow {
 
 /// Evaluate at `p` (symbol → probability; every symbol used by a term must be present).
 pub fn evaluate(b: &BoundResult, p: &BTreeMap<String, Q>) -> Result<EvalRow, String> {
+    if b.joint_domain.is_some() {
+        return Err("parameterized result requires evaluate_with_parameters".into());
+    }
     let get = |s: &str| p.get(s).cloned();
     let lo = b.lower.eval(&get)?;
     let up = b.upper.eval(&get)?;
@@ -56,6 +62,101 @@ pub fn evaluate(b: &BoundResult, p: &BTreeMap<String, Q>) -> Result<EvalRow, Str
         valid: violations.is_empty() && !negative,
         violations,
     })
+}
+
+/// Evaluate an exact joint point, rejecting missing coordinates and infeasible points.
+pub fn evaluate_with_parameters(
+    b: &BoundResult,
+    p: &BTreeMap<String, Q>,
+    theta: &BTreeMap<String, Q>,
+) -> Result<EvalRow, String> {
+    let domain = b
+        .joint_domain
+        .as_ref()
+        .ok_or("result has no joint domain")?;
+    if p.len() != b.observables.0.len() || b.observables.symbols().any(|k| !p.contains_key(k)) {
+        return Err("missing or unknown observable".into());
+    }
+    if theta.len() != b.parameters.len() || b.parameters.keys().any(|k| !theta.contains_key(k)) {
+        return Err("missing or unknown parameter".into());
+    }
+    let value = |constant: &crate::ast::Rat,
+                 obs: &BTreeMap<String, crate::ast::Rat>,
+                 params: &BTreeMap<String, crate::ast::Rat>|
+     -> Result<Q, String> {
+        let mut v = constant.0.clone();
+        for (k, c) in obs {
+            v += &c.0 * p.get(k).ok_or_else(|| format!("unknown observable {k}"))?;
+        }
+        for (k, c) in params {
+            v += &c.0
+                * theta
+                    .get(k)
+                    .ok_or_else(|| format!("unknown parameter {k}"))?;
+        }
+        Ok(v)
+    };
+    for (name, range) in &b.parameters {
+        let x = &theta[name];
+        if x < &range.lower.0 || x > &range.upper.0 {
+            return Err("infeasible joint point".into());
+        }
+    }
+    for c in domain {
+        let v = value(&c.constant, &c.coefficients, &c.parameter_coefficients)?;
+        let holds = match c.relation {
+            crate::ast::Relation::Eq => num_traits::Zero::is_zero(&v),
+            crate::ast::Relation::Ge => v >= num::zero(),
+        };
+        if !holds {
+            return Err("infeasible joint point".into());
+        }
+    }
+    let bound = |b: &crate::ast::Bound| -> Result<crate::ast::BoundValue, String> {
+        let mut best: Option<Q> = None;
+        let mut active = Vec::new();
+        for (i, t) in b.terms.iter().enumerate() {
+            let v = value(&t.constant, &t.coefficients, &t.parameter_coefficients)?;
+            let better = best.as_ref().is_none_or(|x| match b.kind {
+                crate::ast::BoundKind::Max => v > *x,
+                crate::ast::BoundKind::Min => v < *x,
+            });
+            if better {
+                best = Some(v);
+                active = vec![i];
+            } else if best.as_ref() == Some(&v) {
+                active.push(i);
+            }
+        }
+        Ok(crate::ast::BoundValue {
+            value: best.ok_or("empty bound")?,
+            active,
+        })
+    };
+    let lo = bound(&b.lower)?;
+    let up = bound(&b.upper)?;
+    Ok(EvalRow {
+        lower: lo.value,
+        upper: up.value,
+        lower_term: lo.active[0],
+        upper_term: up.active[0],
+        lower_active: lo.active,
+        upper_active: up.active,
+        valid: true,
+        violations: vec![],
+    })
+}
+
+/// Evaluate each point of a sensitivity grid independently.
+pub fn evaluate_parameter_grid(
+    b: &BoundResult,
+    p: &BTreeMap<String, Q>,
+    points: &[BTreeMap<String, Q>],
+) -> Vec<Result<EvalRow, String>> {
+    points
+        .iter()
+        .map(|theta| evaluate_with_parameters(b, p, theta))
+        .collect()
 }
 
 impl EvalRow {
@@ -81,6 +182,72 @@ impl EvalRow {
     }
 }
 
+/// The evaluation of a bound result of any kind ([`AnyBoundResult`]) at one distribution.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AnyEvalRow {
+    /// Lower bound, with its active terms or per-stratum values.
+    pub lower: ExprValue,
+    /// Upper bound, with its active terms or per-stratum values.
+    pub upper: ExprValue,
+    /// True if every observable constraint holds (and no probability is negative).
+    pub valid: bool,
+    /// Indices of the violated observable constraints.
+    pub violations: Vec<usize>,
+}
+
+/// Evaluate a bound result of any kind at `p` (symbol → probability). Strata of an averaged
+/// bound with weight zero are skipped, and so are the observable constraints that use a
+/// symbol without a value (conditional observables of an empty stratum).
+pub fn evaluate_any(b: &AnyBoundResult, p: &BTreeMap<String, Q>) -> Result<AnyEvalRow, String> {
+    if b.joint_domain.is_some()
+        || !b.parameters.is_empty()
+        || b.lower.node_has_parameters()
+        || b.upper.node_has_parameters()
+    {
+        return Err(
+            "parameterized result requires evaluate_with_parameters on an affine bound".into(),
+        );
+    }
+    let get = |s: &str| p.get(s).cloned();
+    let lower = b.lower.eval(&get)?;
+    let upper = b.upper.eval(&get)?;
+    let mut violations = Vec::new();
+    for (i, c) in b.observable_constraints.iter().enumerate() {
+        if c.coefficients.keys().all(|s| p.contains_key(s)) && !c.holds(&get)? {
+            violations.push(i);
+        }
+    }
+    let negative = p.values().any(num_traits::Signed::is_negative);
+    Ok(AnyEvalRow {
+        lower,
+        upper,
+        valid: violations.is_empty() && !negative,
+        violations,
+    })
+}
+
+impl AnyEvalRow {
+    /// JSON object: `lower`/`upper` values, their details (`lower_detail`, `upper_detail`:
+    /// active terms or strata), `valid` and `violations`.
+    pub fn to_json(&self, exact: bool) -> Value {
+        let n = |q: &Q| {
+            if exact {
+                json!(num::to_string(q))
+            } else {
+                json!(num::to_f64(q))
+            }
+        };
+        json!({
+            "lower": n(&self.lower.value),
+            "upper": n(&self.upper.value),
+            "lower_detail": self.lower.to_json(exact),
+            "upper_detail": self.upper.to_json(exact),
+            "valid": self.valid,
+            "violations": self.violations,
+        })
+    }
+}
+
 fn number(v: &Value) -> Result<Q, String> {
     match v {
         Value::String(s) => num::parse_lenient(s),
@@ -92,8 +259,8 @@ fn number(v: &Value) -> Result<Q, String> {
 }
 
 /// Probabilities keyed by identifier or display form → by identifier form.
-pub fn probabilities_from_map(
-    b: &BoundResult,
+pub fn probabilities_from_map<B>(
+    b: &BoundResult<B>,
     m: &serde_json::Map<String, Value>,
 ) -> Result<BTreeMap<String, Q>, String> {
     let mut out = BTreeMap::new();
@@ -109,10 +276,27 @@ pub fn probabilities_from_map(
 }
 
 /// Observables from cell counts over `variables` (`rows`: levels and a count).
-pub fn probabilities_from_counts(
-    b: &BoundResult,
+///
+/// For a result with covariate-averaged bounds, an observable whose conditioning stratum is
+/// empty is left out instead of rejected (its stratum has weight zero and is skipped by
+/// [`evaluate_any`]).
+pub fn probabilities_from_counts<B: BoundNode>(
+    b: &BoundResult<B>,
     variables: &[String],
     rows: &[(Vec<u32>, Q)],
+) -> Result<BTreeMap<String, Q>, String> {
+    let lenient = b.lower.node_has_average() || b.upper.node_has_average();
+    observables_from_counts(&b.observables, variables, rows, lenient)
+}
+
+/// The observables of `dict` from cell counts (or joint probabilities) over `variables`:
+/// `p[event | given] = n(event, given) / n(given)`. With `skip_empty`, observables whose
+/// conditioning stratum has no observations are left out; otherwise they are an error.
+pub fn observables_from_counts(
+    dict: &ObservableDict,
+    variables: &[String],
+    rows: &[(Vec<u32>, Q)],
+    skip_empty: bool,
 ) -> Result<BTreeMap<String, Q>, String> {
     for r in rows {
         if r.0.len() != variables.len() {
@@ -128,13 +312,14 @@ pub fn probabilities_from_counts(
     }
     let col = |name: &str| variables.iter().position(|v| v == name);
     let mut out = BTreeMap::new();
-    for (s, o) in &b.observables.0 {
+    for (s, o) in &dict.0 {
         if !o.intervention.is_empty() {
             return Err(format!(
                 "{s} is an experimental-arm observable ({}); observational counts cannot estimate it: supply the observables as probabilities",
                 o.display_form()
             ));
         }
+
         let mut cond: Vec<(usize, u32)> = Vec::new();
         for (n, &l) in &o.given {
             cond.push((
@@ -155,21 +340,23 @@ pub fn probabilities_from_counts(
             .filter(|r| matches(r, &cond))
             .map(|r| r.1.clone())
             .sum();
+        if num_traits::Zero::is_zero(&den) {
+            if skip_empty {
+                continue;
+            }
+            return Err(format!(
+                "no observations in the conditioning stratum of {s}, so it cannot be estimated"
+            ));
+        }
         let numer: Q = rows
             .iter()
             .filter(|r| matches(r, &ev))
             .map(|r| r.1.clone())
             .sum();
-        if num_traits::Zero::is_zero(&den) {
-            return Err(format!(
-                "no observations in the conditioning stratum of {s}, so it cannot be estimated"
-            ));
-        }
         out.insert(s.clone(), numer / den);
     }
     Ok(out)
 }
-
 fn level(v: &Value) -> Result<u32, String> {
     match v {
         Value::Number(n) => n
@@ -185,7 +372,81 @@ fn level(v: &Value) -> Result<u32, String> {
 }
 
 /// Cell counts: variable names and `(levels, count)` rows.
-type CountTable = (Vec<String>, Vec<(Vec<u32>, Q)>);
+pub type CountTable = (Vec<String>, Vec<(Vec<u32>, Q)>);
+
+/// A count table from JSON `{"variables": [...], "rows": [[levels..., count], ...]}`
+/// (`with_count`), or individual rows `[[levels...], ...]` (each counted once).
+pub fn count_table(v: &Value, with_count: bool) -> Result<CountTable, String> {
+    table(v, with_count)
+}
+
+/// A count table from the JSON data forms `{"counts": {...}}` or `{"rows": {...}}`
+/// (`None` for other forms, e.g. probabilities keyed by observable).
+pub fn count_table_from_json(v: &Value) -> Option<Result<CountTable, String>> {
+    let obj = v.as_object()?;
+    match (obj.get("counts"), obj.get("rows")) {
+        (Some(_), Some(_)) => Some(Err("give exactly one of counts or rows".into())),
+        (Some(c), None) => Some(table(c, true)),
+        (None, Some(r)) => Some(table(r, false)),
+        (None, None) => None,
+    }
+}
+
+/// A count table from CSV text with variable columns and an optional weight column
+/// (`count`, `n`, `prob`, `p`, `probability`, `freq`); without one, each row counts once.
+pub fn count_table_from_csv(text: &str) -> Result<CountTable, String> {
+    let mut lines = text
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty() && !l.starts_with('#'));
+    let header: Vec<String> = split_csv(lines.next().ok_or("empty CSV")?);
+    let rows: Vec<Vec<String>> = lines.map(split_csv).collect();
+    table_from_csv_rows(&header, &rows)
+}
+
+fn table_from_csv_rows(header: &[String], rows: &[Vec<String>]) -> Result<CountTable, String> {
+    for (i, r) in rows.iter().enumerate() {
+        if r.len() != header.len() {
+            return Err(format!(
+                "CSV row {} has {} fields, the header has {}",
+                i + 2,
+                r.len(),
+                header.len()
+            ));
+        }
+    }
+    let weight = header.iter().position(|h| {
+        matches!(
+            h.to_ascii_lowercase().as_str(),
+            "count" | "n" | "prob" | "p" | "probability" | "freq"
+        )
+    });
+    let vars: Vec<String> = header
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| Some(*i) != weight)
+        .map(|(_, h)| h.clone())
+        .collect();
+    let mut table = Vec::with_capacity(rows.len());
+    for r in rows {
+        let mut levels = Vec::with_capacity(vars.len());
+        let mut w = num::one();
+        for (i, x) in r.iter().enumerate() {
+            if Some(i) == weight {
+                w = num::parse_lenient(x)?;
+            } else {
+                levels.push(x.parse::<u32>().map_err(|_| {
+                    format!(
+                        "level {x:?} in column {} is not a non-negative integer",
+                        header[i]
+                    )
+                })?);
+            }
+        }
+        table.push((levels, w));
+    }
+    Ok((vars, table))
+}
 
 fn table(v: &Value, with_count: bool) -> Result<CountTable, String> {
     let vars: Vec<String> = v["variables"]
@@ -223,8 +484,8 @@ fn table(v: &Value, with_count: bool) -> Result<CountTable, String> {
 /// The distributions of an engine `evaluate` request (or of a CLI JSON data file):
 /// `{"probabilities": {...} | [{...}, ...]}`, `{"counts": {"variables", "rows"}}`,
 /// `{"rows": {"variables", "rows"}}`, or a bare `{symbol: value}` object / array of them.
-pub fn distributions_from_json(
-    b: &BoundResult,
+pub fn distributions_from_json<B: BoundNode>(
+    b: &BoundResult<B>,
     v: &Value,
 ) -> Result<Vec<BTreeMap<String, Q>>, String> {
     let obj = v.as_object();
@@ -289,8 +550,8 @@ fn split_csv(line: &str) -> Vec<String> {
 /// * variable columns plus a `prob` (or `p`, `probability`) column: a joint-probability table
 ///   (treated like counts, so conditional observables are normalised within strata);
 /// * variable columns only: individual-level data.
-pub fn distributions_from_csv(
-    b: &BoundResult,
+pub fn distributions_from_csv<B: BoundNode>(
+    b: &BoundResult<B>,
     text: &str,
 ) -> Result<Vec<BTreeMap<String, Q>>, String> {
     let mut lines = text
@@ -299,17 +560,17 @@ pub fn distributions_from_csv(
         .filter(|l| !l.is_empty() && !l.starts_with('#'));
     let header: Vec<String> = split_csv(lines.next().ok_or("empty CSV")?);
     let rows: Vec<Vec<String>> = lines.map(split_csv).collect();
-    for (i, r) in rows.iter().enumerate() {
-        if r.len() != header.len() {
-            return Err(format!(
-                "CSV row {} has {} fields, the header has {}",
-                i + 2,
-                r.len(),
-                header.len()
-            ));
-        }
-    }
     if header.iter().all(|h| b.observables.resolve(h).is_some()) {
+        for (i, r) in rows.iter().enumerate() {
+            if r.len() != header.len() {
+                return Err(format!(
+                    "CSV row {} has {} fields, the header has {}",
+                    i + 2,
+                    r.len(),
+                    header.len()
+                ));
+            }
+        }
         return rows
             .iter()
             .map(|r| {
@@ -322,35 +583,6 @@ pub fn distributions_from_csv(
             })
             .collect();
     }
-    let weight = header.iter().position(|h| {
-        matches!(
-            h.to_ascii_lowercase().as_str(),
-            "count" | "n" | "prob" | "p" | "probability" | "freq"
-        )
-    });
-    let vars: Vec<String> = header
-        .iter()
-        .enumerate()
-        .filter(|(i, _)| Some(*i) != weight)
-        .map(|(_, h)| h.clone())
-        .collect();
-    let mut table = Vec::with_capacity(rows.len());
-    for r in &rows {
-        let mut levels = Vec::with_capacity(vars.len());
-        let mut w = num::one();
-        for (i, x) in r.iter().enumerate() {
-            if Some(i) == weight {
-                w = num::parse_lenient(x)?;
-            } else {
-                levels.push(x.parse::<u32>().map_err(|_| {
-                    format!(
-                        "level {x:?} in column {} is not a non-negative integer",
-                        header[i]
-                    )
-                })?);
-            }
-        }
-        table.push((levels, w));
-    }
+    let (vars, table) = table_from_csv_rows(&header, &rows)?;
     Ok(vec![probabilities_from_counts(b, &vars, &table)?])
 }

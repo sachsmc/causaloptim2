@@ -558,9 +558,20 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
         || dtext.trim_start().starts_with(['{', '[']);
+    let mut parameters = None;
     let dists = if is_json {
         let v: Value = serde_json::from_str(&dtext)
             .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+        if b.joint_domain.is_some() {
+            let obj = v.get("parameters").and_then(Value::as_object).ok_or_else(|| Failure::Input("parameterized evaluation requires a JSON object with `probabilities` and `parameters`".into()))?;
+            let mut values = std::collections::BTreeMap::new();
+            for (name, value) in obj {
+                let raw = match value { Value::String(s) => s.clone(), Value::Number(n) => n.to_string(), _ => return Err(Failure::Input(format!("parameter {name} must be a rational string or number"))) };
+                let x = co_bounds::num::parse_lenient(&raw).map_err(Failure::Input)?;
+                values.insert(name.clone(), x);
+            }
+            parameters = Some(values);
+        }
         eval::distributions_from_json(&b, &v)
     } else {
         eval::distributions_from_csv(&b, &dtext)
@@ -569,8 +580,11 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
     let mut rows = Vec::with_capacity(dists.len());
     for p in &dists {
         rows.push(
-            eval::evaluate(&b, p)
-                .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?,
+            match &parameters {
+                Some(theta) => eval::evaluate_with_parameters(&b, p, theta),
+                None => eval::evaluate(&b, p),
+            }
+            .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?,
         );
     }
     match format {

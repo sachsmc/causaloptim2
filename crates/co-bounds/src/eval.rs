@@ -3,6 +3,9 @@
 //! terms, and the testable implications (observable constraints) that fail.
 //!
 //! All arithmetic is exact: decimal input such as `0.1` is read as the rational `1/10`.
+//! JSON numbers parsed with serde_json retain their decimal representation via its
+//! `arbitrary_precision` feature. Values already constructed from floats cannot recover
+//! precision lost before reaching this API; use JSON text or rational strings instead.
 //! Counts are turned into the observables of the bound result: `p[event | given] =
 //! n(event, given) / n(given)` (with `n(∅) = N`, the total count).
 
@@ -36,6 +39,9 @@ pub struct EvalRow {
 
 /// Evaluate at `p` (symbol → probability; every symbol used by a term must be present).
 pub fn evaluate(b: &BoundResult, p: &BTreeMap<String, Q>) -> Result<EvalRow, String> {
+    if b.joint_domain.is_some() {
+        return Err("parameterized result requires evaluate_with_parameters".into());
+    }
     let get = |s: &str| p.get(s).cloned();
     let lo = b.lower.eval(&get)?;
     let up = b.upper.eval(&get)?;
@@ -56,6 +62,101 @@ pub fn evaluate(b: &BoundResult, p: &BTreeMap<String, Q>) -> Result<EvalRow, Str
         valid: violations.is_empty() && !negative,
         violations,
     })
+}
+
+/// Evaluate an exact joint point, rejecting missing coordinates and infeasible points.
+pub fn evaluate_with_parameters(
+    b: &BoundResult,
+    p: &BTreeMap<String, Q>,
+    theta: &BTreeMap<String, Q>,
+) -> Result<EvalRow, String> {
+    let domain = b
+        .joint_domain
+        .as_ref()
+        .ok_or("result has no joint domain")?;
+    if p.len() != b.observables.0.len() || b.observables.symbols().any(|k| !p.contains_key(k)) {
+        return Err("missing or unknown observable".into());
+    }
+    if theta.len() != b.parameters.len() || b.parameters.keys().any(|k| !theta.contains_key(k)) {
+        return Err("missing or unknown parameter".into());
+    }
+    let value = |constant: &crate::ast::Rat,
+                 obs: &BTreeMap<String, crate::ast::Rat>,
+                 params: &BTreeMap<String, crate::ast::Rat>|
+     -> Result<Q, String> {
+        let mut v = constant.0.clone();
+        for (k, c) in obs {
+            v += &c.0 * p.get(k).ok_or_else(|| format!("unknown observable {k}"))?;
+        }
+        for (k, c) in params {
+            v += &c.0
+                * theta
+                    .get(k)
+                    .ok_or_else(|| format!("unknown parameter {k}"))?;
+        }
+        Ok(v)
+    };
+    for (name, range) in &b.parameters {
+        let x = &theta[name];
+        if x < &range.lower.0 || x > &range.upper.0 {
+            return Err("infeasible joint point".into());
+        }
+    }
+    for c in domain {
+        let v = value(&c.constant, &c.coefficients, &c.parameter_coefficients)?;
+        let holds = match c.relation {
+            crate::ast::Relation::Eq => num_traits::Zero::is_zero(&v),
+            crate::ast::Relation::Ge => v >= num::zero(),
+        };
+        if !holds {
+            return Err("infeasible joint point".into());
+        }
+    }
+    let bound = |b: &crate::ast::Bound| -> Result<crate::ast::BoundValue, String> {
+        let mut best: Option<Q> = None;
+        let mut active = Vec::new();
+        for (i, t) in b.terms.iter().enumerate() {
+            let v = value(&t.constant, &t.coefficients, &t.parameter_coefficients)?;
+            let better = best.as_ref().is_none_or(|x| match b.kind {
+                crate::ast::BoundKind::Max => v > *x,
+                crate::ast::BoundKind::Min => v < *x,
+            });
+            if better {
+                best = Some(v);
+                active = vec![i];
+            } else if best.as_ref() == Some(&v) {
+                active.push(i);
+            }
+        }
+        Ok(crate::ast::BoundValue {
+            value: best.ok_or("empty bound")?,
+            active,
+        })
+    };
+    let lo = bound(&b.lower)?;
+    let up = bound(&b.upper)?;
+    Ok(EvalRow {
+        lower: lo.value,
+        upper: up.value,
+        lower_term: lo.active[0],
+        upper_term: up.active[0],
+        lower_active: lo.active,
+        upper_active: up.active,
+        valid: true,
+        violations: vec![],
+    })
+}
+
+/// Evaluate each point of a sensitivity grid independently.
+pub fn evaluate_parameter_grid(
+    b: &BoundResult,
+    p: &BTreeMap<String, Q>,
+    points: &[BTreeMap<String, Q>],
+) -> Vec<Result<EvalRow, String>> {
+    points
+        .iter()
+        .map(|theta| evaluate_with_parameters(b, p, theta))
+        .collect()
 }
 
 impl EvalRow {
@@ -98,6 +199,15 @@ pub struct AnyEvalRow {
 /// bound with weight zero are skipped, and so are the observable constraints that use a
 /// symbol without a value (conditional observables of an empty stratum).
 pub fn evaluate_any(b: &AnyBoundResult, p: &BTreeMap<String, Q>) -> Result<AnyEvalRow, String> {
+    if b.joint_domain.is_some()
+        || !b.parameters.is_empty()
+        || b.lower.node_has_parameters()
+        || b.upper.node_has_parameters()
+    {
+        return Err(
+            "parameterized result requires evaluate_with_parameters on an affine bound".into(),
+        );
+    }
     let get = |s: &str| p.get(s).cloned();
     let lower = b.lower.eval(&get)?;
     let upper = b.upper.eval(&get)?;
