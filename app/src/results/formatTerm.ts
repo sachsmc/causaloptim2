@@ -9,12 +9,25 @@ export type Notation = 'latex' | 'text';
 export function symbolText(bounds: BoundResult, sym: string, notation: Notation): string {
   const o = bounds.observables[sym];
   if (!o) return sym;
-  const ev = Object.entries(o.event).map(([v, l]) => `${v}=${l}`);
-  const gv = Object.entries(o.given).map(([v, l]) => `${v}=${l}`);
+  const entries = (part: Record<string, number>) =>
+    Object.entries(part)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([v, l]) => `${v}=${l}`);
+  const ev = entries(o.event);
+  const gv = entries(o.given);
+  const intervention = entries(o.do ?? {});
   if (notation === 'latex') {
-    return `P(${ev.join(',')}${gv.length ? ` \\mid ${gv.join(',')}` : ''})`;
+    const condition = [
+      ...gv,
+      ...(intervention.length ? [`\\mathrm{do}(${intervention.join(',')})`] : []),
+    ];
+    return `P(${ev.join(',')}${condition.length ? ` \\mid ${condition.join(',')}` : ''})`;
   }
-  return o.display ?? `p[${ev.join(',')}${gv.length ? `|${gv.join(',')}` : ''}]`;
+  const condition = [...gv, ...(intervention.length ? [`do(${intervention.join(',')})`] : [])];
+  return (
+    (!intervention.length && o.display) ||
+    `p[${ev.join(',')}${condition.length ? `|${condition.join(',')}` : ''}]`
+  );
 }
 
 function magnitude(a: Q, notation: Notation): string {

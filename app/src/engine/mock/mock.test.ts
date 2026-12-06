@@ -5,6 +5,7 @@ import boundSchema from '../../../../spec/bound-result.schema.json';
 import { EXAMPLES, createMockEngine } from './index';
 import type { Cobound } from '../../model/types';
 import type { ProgressMessage } from '../types';
+import { symbolText } from '../../results/formatTerm';
 
 const engine = createMockEngine({ stepDelayMs: 0 });
 const balkePearl = EXAMPLES.find((e) => e.id === 'balke-pearl');
@@ -150,6 +151,64 @@ describe('mock engine: evaluate', () => {
     expect(res.result?.rows[0]?.upper).toBe('1/2');
   });
 
+  it('evaluates observational and experimental probabilities by identifier or canonical display', async () => {
+    const mixed = {
+      ...result,
+      schema_version: '1.1.0',
+      observables: {
+        p_Y_1__do_1: { event: { Y: 1 }, given: { do: 1 } },
+        p_Y_1__do_X_1: { event: { Y: 1 }, given: {}, do: { X: 1 } },
+        p_M_0_Y_1__Z_0__do_X_0_doX_1: {
+          event: { Y: 1, M: 0 },
+          given: { Z: 0 },
+          do: { doX: 1, X: 0 },
+        },
+      },
+      lower: {
+        kind: 'max' as const,
+        terms: [
+          {
+            constant: '0',
+            coefficients: {
+              p_Y_1__do_1: '1',
+              p_Y_1__do_X_1: '-1',
+              p_M_0_Y_1__Z_0__do_X_0_doX_1: '1',
+            },
+          },
+        ],
+      },
+      upper: { kind: 'min' as const, terms: [{ constant: '1', coefficients: {} }] },
+      observable_constraints: [],
+    };
+    const scenarios: Record<string, string>[] = [
+      { p_Y_1__do_1: '1/2', p_Y_1__do_X_1: '1/4', p_M_0_Y_1__Z_0__do_X_0_doX_1: '1/8' },
+      { 'p[Y=1|do=1]': '1/2', 'p[Y=1|do(X=1)]': '1/4', 'p[M=0,Y=1|Z=0,do(X=0,doX=1)]': '1/8' },
+    ];
+    const evaluated = await engine.evaluate(mixed, { probabilities: scenarios }, true);
+    expect(evaluated.ok).toBe(true);
+    expect(evaluated.result?.rows.map((row) => row.lower)).toEqual(['3/8', '3/8']);
+    const exported = await engine.export({ bounds: mixed }, 'json');
+    expect(JSON.parse(exported.result?.text ?? '{}')).toEqual(mixed);
+  });
+
+  it('rejects rows and counts when experimental arm membership is unavailable', async () => {
+    const mixed = {
+      ...result,
+      schema_version: '1.1.0',
+      observables: { p_Y_1__do_X_1: { event: { Y: 1 }, given: {}, do: { X: 1 } } },
+    };
+    for (const input of [
+      { rows: { variables: ['X', 'Y'], rows: [[1, 1]] } },
+      { counts: { variables: ['X', 'Y'], rows: [[1, 1, 3]] } },
+    ]) {
+      const res = await engine.evaluate(mixed, input);
+      expect(res.ok).toBe(false);
+      expect(res.diagnostics[0]?.message).toMatch(
+        /interventional observable.*provide probabilities by arm/,
+      );
+    }
+  });
+
   it('reports unknown observables', async () => {
     const res = await engine.evaluate(result, { probabilities: { nope: 1 } });
     expect(res.ok).toBe(false);
@@ -160,6 +219,34 @@ describe('mock engine: evaluate', () => {
 describe('mock engine: export, parse, check, explain', () => {
   const result = balkePearl?.result;
   if (!result) throw new Error('missing result');
+
+  it('preserves interventions in result terms and textual exports without display', async () => {
+    const mixed = {
+      ...result,
+      schema_version: '1.1.0',
+      observables: {
+        p_Y_0__do_X_1: { event: { Y: 0 }, given: {}, do: { X: 1 } },
+        p_Y_1__Z_0__do_X_1: { event: { Y: 1 }, given: { Z: 0 }, do: { X: 1 } },
+      },
+      lower: {
+        kind: 'max' as const,
+        terms: [{ constant: '0', coefficients: { p_Y_0__do_X_1: '1', p_Y_1__Z_0__do_X_1: '1' } }],
+      },
+    };
+    expect(symbolText(mixed, 'p_Y_0__do_X_1', 'latex')).toBe('P(Y=0 \\mid \\mathrm{do}(X=1))');
+    expect(symbolText(mixed, 'p_Y_1__Z_0__do_X_1', 'text')).toBe('p[Y=1|Z=0,do(X=1)]');
+    for (const format of ['latex', 'markdown', 'text'] as const) {
+      const exported = await engine.export({ bounds: mixed }, format);
+      expect(exported.ok).toBe(true);
+      const text = exported.result?.text ?? '';
+      expect(text).toContain(
+        format === 'text' ? 'p[Y=0|do(X=1)]' : 'P(Y=0 \\mid \\mathrm{do}(X=1))',
+      );
+      expect(text).toContain(
+        format === 'text' ? 'p[Y=1|Z=0,do(X=1)]' : 'P(Y=1 \\mid Z=0,\\mathrm{do}(X=1))',
+      );
+    }
+  });
 
   it('exports latex, markdown, text and json; rejects other formats', async () => {
     const tex = await engine.export({ bounds: result }, 'latex');

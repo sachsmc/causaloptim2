@@ -21,6 +21,40 @@ async function openFile(
 }
 
 test.describe('project files (web build)', () => {
+  test('a same-name project load discards an unapplied observation draft', async ({ page }) => {
+    const first = JSON.parse(
+      readFileSync(
+        new URL('../../corpus/cases/iv_experimental_arm.cobound', import.meta.url),
+        'utf8',
+      ),
+    );
+    const second = structuredClone(first);
+    second.variables.push({ name: 'W', levels: 2 });
+    second.sides.left.push('W');
+    const file = (doc: unknown) => ({
+      name: 'same.cobound',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify(doc)),
+    });
+    await page.goto('/');
+    await openFile(page, file(first));
+    await page.getByText('Observation regime: joint').click();
+    await page
+      .getByLabel('Observation JSON')
+      .fill(JSON.stringify({ regime: 'experimental', arms: [{ do: { X: 0 }, observe: ['Y'] }] }));
+    await openFile(page, file(second));
+    await page.getByText('Observation regime: joint').click();
+    await expect(page.getByLabel('Observation JSON')).toHaveValue(
+      JSON.stringify(second.observation, null, 2),
+    );
+    await page.getByText('Apply observation').click();
+    const download = page.waitForEvent('download');
+    await page.getByTestId('save-project').click();
+    const saved = JSON.parse(readFileSync(await (await download).path(), 'utf8'));
+    expect(saved.observation).toEqual(second.observation);
+    expect(saved.variables).toEqual(second.variables);
+  });
+
   test('opens a .cobound file from disk', async ({ page }) => {
     await page.goto('/');
     await openFile(page, {
