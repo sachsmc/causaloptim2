@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "metadata": {
-    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 2194, original problem file target/e6/run2/problems/gen-2194.cobound (run2). 1.x bug: Original generated problem gen-2194 (seed 2194, run2); triage class 1x_bug, root cause zero_objective.",
+    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 2194, original problem file target/e6/run2/problems/gen-2194.cobound (run2). spec-defined semantic difference: Primary triage: children_on_left; verified by the recorded alternative reference.",
     "generator": {
       "command": "causaloptim2 gen --seed 2194 --min-vars 2 --max-vars 6 --max-levels 4 --max-q 4096 --max-p 96 --max-all 16384",
       "name": "co-gen",

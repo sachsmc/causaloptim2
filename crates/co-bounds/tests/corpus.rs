@@ -175,6 +175,25 @@ fn ms(d: Duration) -> f64 {
 #[test]
 fn corpus_parity() {
     let update = std::env::var("CO_BOUNDS_UPDATE_REPORT").is_ok_and(|v| v == "1");
+    // Shards are independent processes (cddlib has global state). This keeps the full
+    // E5 assertions while permitting the expanded differential corpus to run in parallel.
+    let shards = std::env::var("CO_CORPUS_SHARDS")
+        .map(|s| {
+            s.parse::<usize>()
+                .expect("CO_CORPUS_SHARDS must be an integer")
+        })
+        .unwrap_or(1);
+    let shard = std::env::var("CO_CORPUS_SHARD")
+        .map(|s| {
+            s.parse::<usize>()
+                .expect("CO_CORPUS_SHARD must be an integer")
+        })
+        .unwrap_or(0);
+    assert!(shards > 0 && shard < shards, "invalid corpus shard");
+    assert!(
+        !update || shards == 1,
+        "cannot update the report from a shard"
+    );
     let reps = if update { 5 } else { 1 };
     let cases = load_cases();
     assert_eq!(cases.len(), 296, "corpus case count");
@@ -186,7 +205,19 @@ fn corpus_parity() {
     let mut failures: Vec<String> = Vec::new();
     let (mut n_applicable, mut n_parity) = (0usize, 0usize);
     let mut worst_ratio = 0.0f64;
-    for c in &cases {
+    let selected = cases
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % shards == shard)
+        .count();
+    for (_, c) in cases
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % shards == shard)
+    {
+        if std::env::var_os("CO_CORPUS_VERBOSE").is_some() {
+            eprintln!("checking {}", c.id);
+        }
         let b = &base["cases"][&c.id];
         let base_ms = b["total_s"].as_f64().map(|x| x * 1000.0);
         let Some(model) = &c.model else {
@@ -232,7 +263,8 @@ fn corpus_parity() {
                     Ok(s) => {
                         let exc = load_fixture_reference(ex);
                         compare(s, &exc.expected, &mut out);
-                        let se = solve(exc.model.as_ref().unwrap(), &default_opts, &CddBackend).unwrap();
+                        let se =
+                            solve(exc.model.as_ref().unwrap(), &default_opts, &CddBackend).unwrap();
                         if !s.result.same_bounds(&se.result) {
                             out.problems
                                 .push(format!("bounds differ from {ex} solved by co-bounds"));
@@ -261,8 +293,7 @@ fn corpus_parity() {
                     }
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
                 }
-                out.terms
-                    .push_str(&format!(" (regime: {})", c.regime));
+                out.terms.push_str(&format!(" (regime: {})", c.regime));
             }
             ("ok", _) => {
                 kind = if c.fixture {
@@ -277,8 +308,7 @@ fn corpus_parity() {
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
                 }
                 if c.regime != "joint" {
-                    out.terms
-                        .push_str(&format!(" (regime: {})", c.regime));
+                    out.terms.push_str(&format!(" (regime: {})", c.regime));
                 }
             }
             ("expected_error", Some((ex, _))) => {
@@ -435,7 +465,10 @@ fn corpus_parity() {
         cases.len()
     );
     let n_fixture = cases.iter().filter(|c| c.fixture).count();
-    let n_x1 = cases.iter().filter(|c| c.expected["reference"].is_string()).count();
+    let n_x1 = cases
+        .iter()
+        .filter(|c| c.expected["reference"].is_string())
+        .count();
     if update {
         let report = format!(
             "# co-bounds: corpus parity and end-to-end timing (card E5)\n\n\
@@ -476,5 +509,5 @@ the corpus data of the implicit query only the lower bound (terms and points) mu
         "corpus parity failures:\n{}",
         failures.join("\n")
     );
-    assert_eq!(n_parity, cases.len(), "every corpus case");
+    assert_eq!(n_parity, selected, "every selected corpus case");
 }

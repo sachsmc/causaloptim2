@@ -635,13 +635,41 @@ fn cmd_gen(
     prefix: &str,
     opts: &co_gen::GenOptions,
 ) -> Result<(), Failure> {
+    if !(2..=6).contains(&opts.min_vars)
+        || !(opts.min_vars..=6).contains(&opts.max_vars)
+        || !(2..=4).contains(&opts.max_levels)
+        || !(4..=4096).contains(&opts.max_q)
+        || opts.max_p < (1u128 << opts.min_vars)
+        || (opts.compat_1x && opts.max_all < 4)
+    {
+        return Err(Failure::Input("infeasible generator options: require 2 <= min-vars <= max-vars <= 6, 2 <= max-levels <= 4, 4 <= max-q <= 4096, max-p >= 2^min-vars, and max-all >= 4 in 1.x mode".into()));
+    }
+    if count == 0 || seed.checked_add(count - 1).is_none() {
+        return Err(Failure::Input(
+            "generator count must be nonzero and its seed range must fit in u64".into(),
+        ));
+    }
+    let generate = |s| -> Result<co_gen::Problem, Failure> {
+        let p = co_gen::from_seed(s, opts);
+        if p.n() < opts.min_vars
+            || p.n() > opts.max_vars
+            || p.n_observables() > opts.max_p
+            || p.n_response_types() > opts.max_q
+            || (!opts.templates.is_empty() && !opts.templates.contains(&p.template))
+        {
+            return Err(Failure::Input(format!(
+                "seed {s}: generator could not satisfy the requested limits or templates"
+            )));
+        }
+        Ok(p)
+    };
     let Some(dir) = out_dir else {
         if count != 1 {
             return Err(Failure::Input(
                 "--count > 1 needs --out-dir DIRECTORY".into(),
             ));
         }
-        let p = co_gen::from_seed(seed, opts);
+        let p = generate(seed)?;
         let title = format!("co-gen seed {seed}");
         print!(
             "{}",
@@ -652,8 +680,9 @@ fn cmd_gen(
     std::fs::create_dir_all(dir)
         .map_err(|e| Failure::Input(format!("cannot create {}: {e}", dir.display())))?;
     let mut index = String::new();
-    for s in seed..seed.saturating_add(count) {
-        let p = co_gen::from_seed(s, opts);
+    for offset in 0..count {
+        let s = seed + offset;
+        let p = generate(s)?;
         let name = format!("{prefix}{s}.cobound");
         let title = format!("co-gen seed {s}");
         let path = dir.join(&name);

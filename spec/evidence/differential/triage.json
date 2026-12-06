@@ -1,26 +1,24 @@
 {
  "outcomes": {
-  "agree": 635,
+  "agree": 639,
   "agree_error": 110,
-  "compare_crash": 5,
+  "compare_crash": 1,
   "only_2x_solves": 230,
   "terms_or_constraints_diff": 7,
   "timeout": 308,
   "value_diff": 5
  },
  "classes": {
-  "1x_bug": 188,
-  "semantic": 53,
-  "unexplained": 6
+  "1x_bug": 187,
+  "semantic": 56
  },
  "root_causes": {
-  "1x_bug/condition6_crash": 153,
-  "1x_bug/monotone_nonbinary": 13,
+  "1x_bug/condition6_crash": 163,
+  "1x_bug/monotone_nonbinary": 12,
   "1x_bug/path_rejected": 2,
-  "1x_bug/zero_objective": 20,
-  "semantic/children_on_left": 53,
-  "unexplained/compare_failed": 5,
-  "unexplained/condition6_crash": 1
+  "1x_bug/zero_objective": 10,
+  "semantic/children_on_left": 55,
+  "semantic/path_silent": 1
  },
  "discrepancies": [
   {
@@ -351,10 +349,15 @@
    "outcome": "compare_crash",
    "status_1x": "empty_bounds",
    "message_1x": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
-   "root_cause": "compare_failed",
+   "root_cause": "path_silent",
    "reference": null,
-   "verified": false,
-   "class": "unexplained"
+   "verified": true,
+   "class": "semantic",
+   "manual_verification": {
+    "scope": "root cause only, not bounds or observables",
+    "note": "Stock 1.x c0 has 0/96 nonzero coefficients; 2.0 parent-normal objective has 12/96. Full bound comparison remains unavailable.",
+    "evidence": "spec/evidence/differential/original-probes.txt"
+   }
   },
   {
    "id": "gen-1080",
@@ -733,9 +736,10 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
+   "secondary_root_cause": "monotone_nonbinary",
    "root_cause": "condition6_crash",
    "reference": {
-    "tag": "relaxed",
+    "tag": "mono-relaxed",
     "args": [
      "--relax-checks"
     ],
@@ -750,11 +754,11 @@
     "d_oc2": 0,
     "model": {
      "alpha_diff": 0,
-     "alpha_equal": false,
-     "p_equal": false,
-     "types_1x": 120,
+     "alpha_equal": true,
+     "p_equal": true,
+     "types_1x": 80,
      "types_2x": 80,
-     "types_equal": false
+     "types_equal": true
     },
     "agrees": true
    },
@@ -958,9 +962,10 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
+   "secondary_root_cause": "monotone_nonbinary",
    "root_cause": "condition6_crash",
    "reference": {
-    "tag": "relaxed",
+    "tag": "mono-relaxed",
     "args": [
      "--relax-checks"
     ],
@@ -975,11 +980,11 @@
     "d_oc2": 0,
     "model": {
      "alpha_diff": 0,
-     "alpha_equal": false,
-     "p_equal": false,
-     "types_1x": 16,
+     "alpha_equal": true,
+     "p_equal": true,
+     "types_1x": 12,
      "types_2x": 12,
-     "types_equal": false
+     "types_equal": true
     },
     "agrees": true
    },
@@ -1420,11 +1425,14 @@
    "outcome": "value_diff",
    "status_1x": "ok",
    "message_1x": "",
-   "root_cause": "zero_objective",
+   "root_cause": "monotone_nonbinary",
    "reference": {
-    "tag": "zero",
+    "tag": "mono",
+    "args": [],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -1764,11 +1772,17 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "zero_objective",
+   "secondary_root_cause": "monotone_nonbinary",
+   "root_cause": "condition6_crash",
    "reference": {
-    "tag": "zero",
+    "tag": "mono-relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -2844,7 +2858,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -3260,7 +3275,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -3288,7 +3304,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -3443,32 +3460,11 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
-  },
-  {
-   "id": "gen-1418",
-   "run": "run1",
-   "seed": 1418,
-   "template": "sum",
-   "query": "p{N(A = 1) = 0} - p{N(A = 1) = 2}",
-   "query_expanded": null,
-   "constraints": [],
-   "monotone_edges": [],
-   "left": [
-    "A",
-    "W",
-    "Z1"
-   ],
-   "outcome": "compare_crash",
-   "status_1x": "ok",
-   "message_1x": "",
-   "root_cause": "compare_failed",
-   "reference": null,
-   "verified": false,
-   "class": "unexplained"
   },
   {
    "id": "gen-1421",
@@ -4258,9 +4254,10 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on Z because it has children on the leftside!",
+   "secondary_root_cause": "monotone_nonbinary",
    "root_cause": "children_on_left",
    "reference": {
-    "tag": "relaxed",
+    "tag": "mono-relaxed",
     "args": [
      "--relax-checks"
     ],
@@ -4270,16 +4267,16 @@
     "upper_equal": 20,
     "n_points": 20,
     "terms_equal": true,
-    "constraints_equal": false,
-    "d_oc1": 3,
+    "constraints_equal": true,
+    "d_oc1": 1,
     "d_oc2": 0,
     "model": {
      "alpha_diff": 0,
-     "alpha_equal": false,
-     "p_equal": false,
-     "types_1x": 15,
+     "alpha_equal": true,
+     "p_equal": true,
+     "types_1x": 10,
      "types_2x": 10,
-     "types_equal": false
+     "types_equal": true
     },
     "agrees": true
    },
@@ -4302,14 +4299,19 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on M because it has children on the leftside!",
-   "root_cause": "zero_objective",
+   "root_cause": "children_on_left",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
-   "class": "1x_bug"
+   "class": "semantic"
   },
   {
    "id": "gen-1479",
@@ -4420,11 +4422,16 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "zero_objective",
+   "root_cause": "condition6_crash",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -4472,27 +4479,6 @@
    },
    "verified": true,
    "class": "1x_bug"
-  },
-  {
-   "id": "gen-1512",
-   "run": "run1",
-   "seed": 1512,
-   "template": "ate",
-   "query": "p{A(Z1 = 1) = 0} - p{A(Z1 = 0) = 0}",
-   "query_expanded": null,
-   "constraints": [],
-   "monotone_edges": [],
-   "left": [
-    "Z1",
-    "Z2"
-   ],
-   "outcome": "compare_crash",
-   "status_1x": "ok",
-   "message_1x": "",
-   "root_cause": "compare_failed",
-   "reference": null,
-   "verified": false,
-   "class": "unexplained"
   },
   {
    "id": "gen-1514",
@@ -5905,7 +5891,8 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "monotone_nonbinary",
+   "secondary_root_cause": "monotone_nonbinary",
+   "root_cause": "condition6_crash",
    "reference": {
     "tag": "mono-relaxed",
     "args": [
@@ -5951,11 +5938,14 @@
    "outcome": "value_diff",
    "status_1x": "ok",
    "message_1x": "",
-   "root_cause": "zero_objective",
+   "root_cause": "monotone_nonbinary",
    "reference": {
-    "tag": "zero",
+    "tag": "mono",
+    "args": [],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -5982,9 +5972,10 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on N because it has children on the leftside!",
+   "secondary_root_cause": "monotone_nonbinary",
    "root_cause": "children_on_left",
    "reference": {
-    "tag": "relaxed",
+    "tag": "mono-relaxed",
     "args": [
      "--relax-checks"
     ],
@@ -5994,16 +5985,16 @@
     "upper_equal": 20,
     "n_points": 20,
     "terms_equal": true,
-    "constraints_equal": false,
-    "d_oc1": 4,
+    "constraints_equal": true,
+    "d_oc1": 2,
     "d_oc2": 0,
     "model": {
      "alpha_diff": 0,
-     "alpha_equal": false,
-     "p_equal": false,
-     "types_1x": 16,
+     "alpha_equal": true,
+     "p_equal": true,
+     "types_1x": 12,
      "types_2x": 12,
-     "types_equal": false
+     "types_equal": true
     },
     "agrees": true
    },
@@ -6121,9 +6112,10 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on L because it has children on the leftside!",
+   "secondary_root_cause": "monotone_nonbinary",
    "root_cause": "children_on_left",
    "reference": {
-    "tag": "relaxed",
+    "tag": "mono-relaxed",
     "args": [
      "--relax-checks"
     ],
@@ -6133,16 +6125,16 @@
     "upper_equal": 20,
     "n_points": 20,
     "terms_equal": true,
-    "constraints_equal": false,
-    "d_oc1": 2,
+    "constraints_equal": true,
+    "d_oc1": 1,
     "d_oc2": 0,
     "model": {
      "alpha_diff": 0,
-     "alpha_equal": false,
-     "p_equal": false,
-     "types_1x": 8,
+     "alpha_equal": true,
+     "p_equal": true,
+     "types_1x": 6,
      "types_2x": 6,
-     "types_equal": false
+     "types_equal": true
     },
     "agrees": true
    },
@@ -6703,7 +6695,8 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "monotone_nonbinary",
+   "secondary_root_cause": "monotone_nonbinary",
+   "root_cause": "condition6_crash",
    "reference": {
     "tag": "mono-relaxed",
     "args": [
@@ -6773,27 +6766,6 @@
    },
    "verified": true,
    "class": "1x_bug"
-  },
-  {
-   "id": "gen-1757",
-   "run": "run1",
-   "seed": 1757,
-   "template": "ate",
-   "query": "p{L(Z = 0) = 0} - p{L(Z = 2) = 0}",
-   "query_expanded": null,
-   "constraints": [],
-   "monotone_edges": [],
-   "left": [
-    "G",
-    "Z"
-   ],
-   "outcome": "compare_crash",
-   "status_1x": "ok",
-   "message_1x": "",
-   "root_cause": "compare_failed",
-   "reference": null,
-   "verified": false,
-   "class": "unexplained"
   },
   {
    "id": "gen-1758",
@@ -6994,11 +6966,16 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "zero_objective",
+   "root_cause": "condition6_crash",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -7253,7 +7230,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -7321,7 +7299,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -7790,7 +7769,8 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "monotone_nonbinary",
+   "secondary_root_cause": "monotone_nonbinary",
+   "root_cause": "condition6_crash",
    "reference": {
     "tag": "mono-relaxed",
     "args": [
@@ -8062,11 +8042,16 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "zero_objective",
+   "root_cause": "condition6_crash",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -8138,11 +8123,16 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "zero_objective",
+   "root_cause": "condition6_crash",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -8571,7 +8561,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -8635,7 +8626,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -9107,8 +9099,13 @@
     "status": "timeout",
     "agrees": false
    },
-   "verified": false,
-   "class": "unexplained"
+   "verified": true,
+   "class": "1x_bug",
+   "manual_verification": {
+    "scope": "root cause only, not bounds or observables",
+    "note": "Stock 1.x call stack identifies !chkpaths as the source of invalid argument type; 2.0 compilation succeeds. Full relaxed-1.x comparison remains unavailable.",
+    "evidence": "spec/evidence/differential/original-probes.txt"
+   }
   },
   {
    "id": "gen-2190",
@@ -9172,14 +9169,19 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on M2 because it has children on the leftside!",
-   "root_cause": "zero_objective",
+   "root_cause": "children_on_left",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
-   "class": "1x_bug"
+   "class": "semantic"
   },
   {
    "id": "gen-2202",
@@ -9913,7 +9915,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -9981,7 +9984,8 @@
    "root_cause": "zero_objective",
    "reference": {
     "tag": "zero",
-    "agrees": true
+    "agrees": true,
+    "note": "exactly zero 2.0 objective and zero bounds at stored sample points"
    },
    "verified": true,
    "class": "1x_bug"
@@ -10184,11 +10188,16 @@
    "outcome": "only_2x_solves",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
-   "root_cause": "zero_objective",
+   "root_cause": "condition6_crash",
    "reference": {
-    "tag": "zero",
+    "tag": "relaxed",
+    "args": [
+     "--relax-checks"
+    ],
+    "status": "empty_bounds",
+    "message": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
     "agrees": true,
-    "note": "exactly zero objective after response-type restrictions; relaxed 1.x also produces empty bounds"
+    "note": "exactly zero 2.0 objective; this reference has empty 1.x bounds"
    },
    "verified": true,
    "class": "1x_bug"
@@ -10540,28 +10549,6 @@
    },
    "verified": true,
    "class": "1x_bug"
-  },
-  {
-   "id": "gen-2399",
-   "run": "run2",
-   "seed": 2399,
-   "template": "pns",
-   "query": "p{X(A = 1) = 1; X(A = 0) = 0}",
-   "query_expanded": null,
-   "constraints": [],
-   "monotone_edges": [],
-   "left": [
-    "A",
-    "Y",
-    "Z"
-   ],
-   "outcome": "compare_crash",
-   "status_1x": "ok",
-   "message_1x": "",
-   "root_cause": "compare_failed",
-   "reference": null,
-   "verified": false,
-   "class": "unexplained"
   }
  ]
 }

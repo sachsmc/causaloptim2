@@ -1,7 +1,7 @@
 {
   "schema_version": "1.0.0",
   "metadata": {
-    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 2185, original problem file target/e6/run2/problems/gen-2185.cobound (run2). 1.x bug: Stock 1.x rejects with invalid argument type; exact primal checks replace unavailable relaxed-1.x reference.",
+    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 2185, original problem file target/e6/run2/problems/gen-2185.cobound (run2). 1.x bug: Stock 1.x call stack identifies !chkpaths as the source of invalid argument type; 2.0 compilation succeeds. Full relaxed-1.x comparison remains unavailable.",
     "generator": {
       "command": "causaloptim2 gen --seed 2185 --min-vars 2 --max-vars 6 --max-levels 4 --max-q 4096 --max-p 96 --max-all 16384",
       "name": "co-gen",

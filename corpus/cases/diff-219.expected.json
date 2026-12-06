@@ -10319,10 +10319,10 @@
   }
  ],
  "differential": {
-  "class": "1x_bug",
-  "class_label": "1.x bug",
-  "root_cause": "zero_objective",
-  "summary": "Original generated problem gen-2194 (seed 2194, run2); triage class 1x_bug, root cause zero_objective.",
+  "class": "semantic",
+  "class_label": "spec-defined semantic difference",
+  "root_cause": "children_on_left",
+  "summary": "Primary triage: children_on_left; verified by the recorded alternative reference.",
   "query": "p{G(L = 1, M2 = 0) = 0} - p{G(L = 1, M2 = 1) = 0}",
   "status_1x": "rejected",
   "message_1x": "Cannot intervene on M2 because it has children on the leftside!",
@@ -10332,6 +10332,7 @@
   "gen_id": "gen-2194",
   "report": "spec/reports/differential.md",
   "reference_file": "target/e6/run2/triage/gen-2194-relaxed.expected.json",
-  "reference_detail": "Stock 1.x status is rejected (Cannot intervene on M2 because it has children on the leftside!); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+  "reference_detail": "Stock 1.x status is rejected (Cannot intervene on M2 because it has children on the leftside!); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+  "verified": true
  }
 }

@@ -99,7 +99,7 @@ def reference_run(run, sid, tag, args, src):
         cj = os.path.join(d, aid + ".compare.json")
         exp = os.path.join(d, aid + ".expected.json")
         prob = os.path.join(run, "problems", sid + ".cobound")
-        if os.path.exists(cj) and _stale(cj, exp, prob):
+        if os.path.exists(cj) and _stale(cj, exp, prob, src):
             os.remove(cj)
         if not os.path.exists(cj):
             try:
@@ -121,6 +121,7 @@ def reference_run(run, sid, tag, args, src):
         m = res.get("model") or {}
         res["agrees"] = (k.get("n_points", 0) >= 20 and k["lower_equal"] == k["n_points"]
                          and k["upper_equal"] == k["n_points"] and k.get("parity") is True
+                         and k.get("terms_equal") is True and k.get("constraints_equal") is True
                          and m.get("types_equal") is True and m.get("p_equal") is True
                          and m.get("alpha_equal") is True)
     return res
@@ -152,23 +153,27 @@ def triage_one(run, row):
         cause = "path_rejected"
         ref = reference_run(run, sid, "explicit", ["--query=" + expanded], prob)
     elif row["outcome"] == "only_2x_solves" and row["status_1x"] == "empty_bounds":
-        if cmpd.get("objective_is_zero") is True:
+        if cmpd.get("objective_is_zero") is True and cmpd.get("zero_at_points") is True:
             cause = "zero_objective"
-            ref = {"tag": "zero", "agrees": True}
+            ref = {"tag": "zero", "agrees": True,
+                   "note": "exactly zero 2.0 objective and zero bounds at stored sample points"}
         elif expanded and expanded != doc["query"]:
             cause = "path_silent"
             ref = reference_run(run, sid, "explicit", ["--query=" + expanded], prob)
     elif row["outcome"] in ("value_diff", "terms_or_constraints_diff") and nonbinary_monotone_head(doc):
         cause = "monotone_nonbinary"
         v = mono_variant(doc)
-        vp = os.path.join(run, "triage", sid + "-mono.cobound")
-        os.makedirs(os.path.dirname(vp), exist_ok=True)
-        with open(vp, "w") as fh:
-            json.dump(v, fh, indent=1)
-        ref = reference_run(run, sid, "mono", [], vp)
-        if ref["status"] == "empty_bounds" and cmpd.get("objective_is_zero") is True:
-            ref["agrees"] = True
-            ref["note"] = "the restriction makes the objective identically zero; 1.x prints empty bounds, 2.0 [0, 0]"
+        if v is not None:
+            vp = os.path.join(run, "triage", sid + "-mono.cobound")
+            os.makedirs(os.path.dirname(vp), exist_ok=True)
+            if not os.path.exists(vp) or load(vp) != v:
+                with open(vp, "w") as fh:
+                    json.dump(v, fh, indent=1)
+            ref = reference_run(run, sid, "mono", [], vp)
+            if (ref["status"] == "empty_bounds" and cmpd.get("objective_is_zero") is True
+                    and cmpd.get("zero_at_points") is True):
+                ref["agrees"] = True
+                ref["note"] = "the restriction makes the objective identically zero; 1.x prints empty bounds, 2.0 [0, 0]"
     elif row["outcome"] in ("value_diff", "terms_or_constraints_diff") and expanded and expanded != doc["query"]:
         cause = "path_silent"
         ref = reference_run(run, sid, "explicit", ["--query=" + expanded], prob)
@@ -177,10 +182,12 @@ def triage_one(run, row):
         if variant is not None:
             vp = os.path.join(run, "triage", sid + "-mono-relaxed.cobound")
             os.makedirs(os.path.dirname(vp), exist_ok=True)
-            with open(vp, "w") as fh:
-                json.dump(variant, fh, indent=1)
+            if not os.path.exists(vp) or load(vp) != variant:
+                with open(vp, "w") as fh:
+                    json.dump(variant, fh, indent=1)
             mono_ref = reference_run(run, sid, "mono-relaxed", ["--relax-checks"], vp)
-            if mono_ref.get("status") == "empty_bounds" and cmpd.get("objective_is_zero") is True:
+            if (mono_ref.get("status") == "empty_bounds" and cmpd.get("objective_is_zero") is True
+                    and cmpd.get("zero_at_points") is True):
                 mono_ref["agrees"] = True
                 mono_ref["note"] = "rewritten monotonicity has empty 1.x bounds and an exactly zero 2.0 objective"
             if mono_ref.get("agrees"):
@@ -188,7 +195,8 @@ def triage_one(run, row):
                 # Preserve the initial rejection/path cause as primary, while disclosing
                 # the additional monotonicity bug and using the repaired reference.
                 cause, ref = cause or "monotone_nonbinary", mono_ref
-    if ref and ref.get("status") == "empty_bounds" and cmpd.get("objective_is_zero") is True:
+    if (ref and ref.get("status") == "empty_bounds" and cmpd.get("objective_is_zero") is True
+            and cmpd.get("zero_at_points") is True):
         ref["agrees"] = True
         ref["note"] = "exactly zero 2.0 objective; this reference has empty 1.x bounds"
     rec["root_cause"] = cause

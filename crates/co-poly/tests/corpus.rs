@@ -1,4 +1,5 @@
-//! Acceptance tests against the golden corpus (card E3).
+//! Acceptance tests against the original golden corpus (card E3).
+//! E6 differential cases are covered separately by the co-bounds E5 harness.
 //!
 //! 1. For every `ok` corpus case and both sides, H→V of the stored dual H-representation gives
 //!    exactly the stored rcdd vertex set (as a set of exact rational vectors). It is in fact

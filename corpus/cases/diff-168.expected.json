@@ -19386,8 +19386,8 @@
  "differential": {
   "class": "1x_bug",
   "class_label": "1.x bug",
-  "root_cause": "zero_objective",
-  "summary": "Original generated problem gen-1783 (seed 1783, run1); triage class 1x_bug, root cause zero_objective.",
+  "root_cause": "condition6_crash",
+  "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference.",
   "query": "p{B(N = 0) = 1; B(N = 1) = 0}",
   "status_1x": "rejected",
   "message_1x": "invalid argument type",
@@ -19397,6 +19397,7 @@
   "gen_id": "gen-1783",
   "report": "spec/reports/differential.md",
   "reference_file": "target/e6/run1/triage/gen-1783-relaxed.expected.json",
-  "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+  "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+  "verified": true
  }
 }

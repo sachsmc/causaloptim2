@@ -27596,7 +27596,7 @@
   "class": "semantic",
   "class_label": "spec-defined semantic difference",
   "root_cause": "path_silent",
-  "summary": "Stock 1.x returns empty bounds; query completion changes the objective. Exact primal checks replace unavailable 1.x nested reference.",
+  "summary": "Stock 1.x c0 has 0/96 nonzero coefficients; 2.0 parent-normal objective has 12/96. Full bound comparison remains unavailable.",
   "query": "p{N(Z = 1) = 1; N(Z = 0) = 0}",
   "status_1x": "empty_bounds",
   "message_1x": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
@@ -27606,7 +27606,9 @@
   "gen_id": "gen-1075",
   "report": "spec/reports/differential.md",
   "reference_file": "target/e6/run1/1x/gen-1075.expected.json",
-  "reference_detail": "Stock expected-error data; E5 compares the symbolic bounds against exact primal LPs at the 20 stock sample points, without observables. It does not claim 1.x bound parity.",
+  "reference_detail": "Stock expected-error data; the harness tests 2.0 against exact primal LPs at 20 points with observable constraints disabled. No 1.x bound parity is claimed.",
+  "verified": true,
+  "verification_scope": "root cause only, not bounds or observables",
   "expected_expansion": "p{N(K(Z = 1)) = 1; N(K(Z = 0)) = 0}"
  }
 }

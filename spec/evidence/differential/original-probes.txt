@@ -1,0 +1,58 @@
+Original-model probes; run at repository root with the commands shown.
+
+$ Rscript corpus/tools/diff_probe.R corpus/cases/diff-253.cobound
+CREATING MODEL
+CREATING LP
+C0: 96 nonzero 0 values 0 
+OBJECTIVE:  
+
+$ target/release/examples/diff_compile corpus/cases/diff-253.cobound
+{"merged_columns":72,"nonzero_objective_coefficients":12,"query_expanded":"p{N(K(Z = 1)) = 1; N(K(Z = 0)) = 0}","unmerged_columns":96}
+
+$ Rscript corpus/tools/diff_probe.R corpus/cases/diff-254.cobound
+CREATING MODEL
+CREATING LP
+CALL STACK
+[[1]]
+tryCatch(withCallingHandlers(create_linearcausalproblem(cm, doc$query), 
+    error = function(e) {
+        cat("CALL STACK\n")
+        print(sys.calls())
+        cat("MESSAGE", conditionMessage(e), "\n")
+        flush.console()
+    }), error = function(e) e)
+
+[[2]]
+tryCatchList(expr, classes, parentenv, handlers)
+
+[[3]]
+tryCatchOne(expr, names, parentenv, handlers[[1L]])
+
+[[4]]
+doTryCatch(return(expr), name, parentenv, handler)
+
+[[5]]
+withCallingHandlers(create_linearcausalproblem(cm, doc$query), 
+    error = function(e) {
+        cat("CALL STACK\n")
+        print(sys.calls())
+        cat("MESSAGE", conditionMessage(e), "\n")
+        flush.console()
+    })
+
+[[6]]
+create_linearcausalproblem(cm, doc$query)
+
+[[7]]
+if(any(!chkpaths)) {
+            stop(sprintf("Leftside variables %s not ancestors of intervention sets. Condition 6 violated.", 
+                         paste(names(chkpaths)[!chkpaths], collapse = ", ")))
+        }
+
+[[8]]
+h(simpleError(msg, call))
+
+MESSAGE invalid argument type 
+
+$ target/release/examples/diff_compile corpus/cases/diff-254.cobound
+{"merged_columns":336,"nonzero_objective_coefficients":128,"query_expanded":"p{M1(Z1 = 0) = 0} - p{M1(Z1 = 1) = 0}","unmerged_columns":384}

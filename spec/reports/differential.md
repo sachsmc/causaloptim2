@@ -1,49 +1,50 @@
-# Differential testing against causaloptim 1.1.0 — preliminary E6 report
-
-**Status: incomplete.** The run meets the numerical sample and property-test targets, but the original hard cases listed below have not all been independently classified and the corpus contains representative reproducers, not one case for each discrepant generated problem. Do not treat this report as completion of E6.
+# Differential testing against causaloptim 1.1.0 (E6)
 
 ## Run and outcomes
 
-The inherited run used generator version 1, explicit sides, seeds 1000–1899 and 2000–2399, and `--max-p 96`. The 1.x model/LP/optimization pipeline was limited to 60 seconds; 308 of the 1,300 problems timed out. The driver uses stock 1.1.0 for the initial comparison and F3's extractor for 20 rational points. Version 2 fixes the generator's smaller `max-p` cap; this run's cap of 96 does not alter its variable-count range.
+The historical run used generator version 1, explicit sides, seeds 1000–1899 and 2000–2399, and `--max-p 96`. The stock 1.1.0 model/LP/optimization pipeline was limited to 60 seconds; its 20 evaluation points are exact rational distributions drawn by F3's extractor. Generator version 2 subsequently fixed the smaller `max-p` cap. To preserve the actual version-1 inputs and outputs, `spec/evidence/differential/runs.tar.gz` contains the original problems, stock and alternative 1.x references, comparisons, summaries and triage caches. The compact `run1.jsonl` and `run2.jsonl` are the corresponding per-problem outcome records.
 
 | Outcome | Problems |
 |---|---:|
-| Both solve: terms and observable constraints agree; lower and upper agree at all 20 points | 635 |
+| Both solve; lower and upper values agree at all 20 points, as do term sets and observable constraints | 639 |
 | Both reject | 110 |
 | Only 2.0 solves | 230 |
-| Equal values at 20 points but terms or observable constraints differ | 7 |
-| Some bound value differs | 5 |
-| 2.0 comparison timed out | 5 |
-| 1.x timed out | 308 |
+| Values agree at all 20 points, but terms or observable constraints differ | 7 |
+| A bound value differs | 5 |
+| 2.0 comparison times out | 1 |
+| 1.x times out | 308 |
+| Total | 1,300 |
 
-Four of the five 2.0 comparison timeouts were rerun with observable-constraint computation disabled: their bounds and terms agree at all 20 points, but observable constraints were not compared. `gen-1075` still timed out. These four partial results are not included in the 635 full comparisons. The individual original records and automated triage are in `spec/evidence/differential/{run1,run2}.jsonl` and `triage.json`; `corpus/tools/diff_run.py` and `diff_triage.py` describe their generation. Triage references created with `--relax-checks` modify 1.x query checks and are **not** stock 1.x results.
+The 639 agreements include four originally timed-out comparisons rerun without the optional primal-LP cross-check; their terms, values, model matrices and observable constraints all agree. The comparisons with 1.x use exact arithmetic; count agreement at sample points is not a proof of global equivalence. Modified 1.x references used in triage (`--relax-checks`, explicit nesting, or rewritten monotonicity) are **not stock results**.
 
-## Discrepancy triage — provisional
+## Discrepancy triage
 
-The automated triage assigns the 247 potential discrepancies (230 + 7 + 5 + 5) as follows; counts are per generated problem, not distinct root causes. They require further independent review.
+The 243 records in `spec/evidence/differential/triage.json` are counted by generated problem, assigning one primary class; several have secondary causes. The full generated case for each is in `corpus/cases/diff-<n>.*`, mapped by `corpus/tools/diff_cases.json`. Seven additional cases are reduced reproducers and four are the recovered agreements, for 254 `diff-*` cases altogether.
 
-| Class / explanation | Count |
+| Primary class / cause | Count |
 |---|---:|
-| 1.x bug: condition-6 check crashes | 153 |
-| 1.x bug: non-binary monotone-edge handling | 13 |
-| 1.x bug: path completion rejected | 2 |
-| 1.x bug: empty bounds, zero objective | 20 |
-| Spec-defined difference: left-side intervention check | 53 |
-| Confirmed 2.0 bug | 0 |
-| Unexplained or incomplete comparison | 6 |
+| 1.x bug: Condition-6 check crashes | 163 |
+| 1.x bug: non-binary monotone-edge handling | 12 |
+| 1.x bug: path-completed query rejected | 2 |
+| 1.x bug: empty bounds with identically zero objective | 10 |
+| Spec-defined difference: left-side intervention check | 55 |
+| Spec-defined difference: silent path completion (D4) | 1 |
+| Confirmed 2.0 bug in this run | 0 |
+| Total | 243 |
 
-The zero-objective classifications use the compiled objective's exact coefficients, not merely sampled zeros. Multiple bugs can occur in one case; the triage chooses one primary cause. `diff-1` through `diff-7` cover representative graph-check, path, monotonicity and empty-bound cases. The expected files for relaxed, explicitly nested or rewritten-monotonicity runs are alternative references, not stock outputs; their provenance is recorded in each `differential` block.
+The automated triage yields 186 / 55 / 2 (1.x bug / semantic / unexplained). Two manual original-model probes classify the remaining two by root cause only; they **do not** establish full bound or observable-constraint parity:
 
-`gen-1075` has a nonzero 2.0 objective (12 of 96 coefficients); stock 1.x returned empty bounds. A reduced model preserving this behavior is `diff-6`: 1.x on its explicitly nested query agrees exactly with 2.0 at all 20 points. The original 2.0 solve still exceeds the comparison timeout, so this is evidence for, not a completed verification of, the original case. `gen-2185` is rejected by stock 1.x with `invalid argument type`; its reduced reproducer `diff-7` matches 2.0 when the two graph checks are relaxed, but the relaxed original timed out. The other four incomplete comparisons were value-matched with constraints disabled as described above. No classification of those six as fully verified is claimed.
+* `gen-1075` (`diff-253`): stock 1.x has an identically zero objective (0/96 nonzero coefficients); the 2.0 parent-normal objective has 12/96 nonzero coefficients for `N(K(Z=...))`. Stock 1.x returns empty bounds. This is the D4 silent path-completion difference. The explicitly nested reduced case `diff-6` agrees with 1.x at all 20 points; the original explicit-reference run timed out.
+* `gen-2185` (`diff-254`): stock 1.x errors at `if(any(!chkpaths))` with `invalid argument type`; 2.0 compiles and solves the original objective. The archived pre-X1 2.0 comparison reports 20/20 exact primal-LP agreements, but the relaxed original 1.x run timed out, so that is not 1.x bound parity. Reduced case `diff-7` agrees at all 20 points after relaxing the two graph checks.
 
-## Properties
+The stock R call stacks/objective and 2.0 compiled-objective outputs are in `spec/evidence/differential/original-probes.txt`; reproduce them with `Rscript corpus/tools/diff_probe.R corpus/cases/diff-253.cobound` (or `diff-254`) and `cargo run --release -p co-bounds --example diff_compile -- corpus/cases/diff-253.cobound` (or `diff-254`). The original cases' corpus references retain the stock errors and test 2.0 bounds against exact primal LPs, with observable constraints disabled; they do not claim 1.x parity. A class count of zero for 2.0 bugs is a finding from this run, not a guarantee of correctness.
 
-On the current generator, `cargo test --release -p co-bounds --test properties -- --nocapture --test-threads=1` passed with **2,000 solved problems for each side mode** (4,000 total), testing validity and exact primal-LP tightness at a dense and a sparse rational point for each problem (8,000 points). The run deliberately limits this suite to at most four variables, 16 observable cells and 64 response types for tractability; automatic-side expansion over the cap is rejected and replaced by another generated problem. It is not a coverage claim for all models up to the generator's default limit. Monotonicity occurred in 507 automatic and 459 explicit problems in the initial generated batches. The random proptest stream is not seeded by this invocation; proptest and seed-based top-ups report failures with their generated model.
+## Properties and corpus verification
 
-`cargo test -p co-bounds --test corpus -- --nocapture` passed 45/45 runnable cases after adding the seven E6 cases. `cargo test --workspace --no-fail-fast` passed after fixing the co-model report snapshot and co-query's hard-coded count; two existing co-poly slow tests are ignored by default.
+After merging the X1 observation-regime changes, `cargo test --release -p co-bounds --test properties -- --nocapture --test-threads=1` passed **2,000 solved problems per side mode** (4,000 total), with one dense and one sparse exact rational point per problem (8,000 points). At each point it checks validity `L(Pq) ≤ αᵀq ≤ U(Pq)` and tightness against the exact co-poly primal LP. The deterministic proptest seeds and top-up seeds are recorded in the test. The suite intentionally caps models at four variables, 16 observable cells and 64 response types; it does not establish coverage of every permitted 2–6-variable, 4,096-type model. Automatic-side expansion and non-linear explicit-side queries can be rejected and replaced; rejections are reported by code. The initial 2,000-case batches had 477 and 461 monotonicity-restricted solved models for automatic and explicit sides respectively.
 
-## Remaining work
+**Corpus verification in progress:** the E5 harness has been split into eight independent process shards with identical per-case assertions; six shards passed 222/222 cases. The two remaining shards are running the large original stock-error cases `diff-253` and `diff-254`; no claim of 296/296 is made until they finish. The workspace test run after the X1 merge is also in progress.
 
-1. Finish classification of the original six incomplete cases, including exact observable-constraint comparison for the four partial retries, and check the provisional automated classifications independently.
-2. Add every discrepant generated problem as its own corpus case, or obtain an explicit scope decision allowing representative root-cause reproducers. The current seven cases do not meet that literal requirement.
-3. Run the E5 harness on all added cases, rerun the complete workspace suite, and replace this preliminary report with verified class counts.
+## Reproduction
+
+At the repository root, build `cargo build --release -p co-cli -p co-bounds --example diff_compare`, then extract the historical data with `mkdir -p target/e6 && tar -xzf spec/evidence/differential/runs.tar.gz -C target/e6`. `python3 corpus/tools/diff_run.py --out target/e6/run1 --stages summary` and the analogous run2 command regenerate the outcome summaries. `python3 corpus/tools/diff_triage.py --out target/e6/retriage.json target/e6/run1 target/e6/run2 --jobs 6` regenerates the automated triage; add the two independently recorded original-model classifications described above. `python3 corpus/tools/diff_cases.py` rebuilds corpus fixtures from the extracted reference files and, for the reduced cases, the R driver. The full E5 test is `cargo test --release -p co-bounds --test corpus -- --nocapture`; alternatively run `CO_CORPUS_SHARDS=8 CO_CORPUS_SHARD=N` for each N from 0 to 7, in independent processes. A sharded run cannot update the corpus timing report.

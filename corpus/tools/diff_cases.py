@@ -116,6 +116,9 @@ def build(e):
         }
         if e.get("reference_detail"):
             exp["differential"]["reference_detail"] = e["reference_detail"]
+        for field in ("verified", "verification_scope", "secondary_root_cause"):
+            if field in e:
+                exp["differential"][field] = e[field]
         if e.get("expected_expansion"):
             exp["differential"]["expected_expansion"] = e["expected_expansion"]
         if ref == "stock_error_primal" and exp.get("expected_error", {}).get("stage") == "optimize_effect_2":
@@ -174,6 +177,9 @@ def build(e):
         "origin": origin,
         "report": "spec/reports/differential.md",
     }
+    for field in ("verified", "verification_scope", "secondary_root_cause"):
+        if field in e:
+            exp["differential"][field] = e[field]
     with open(exp_path, "w") as fh:
         fh.write(json.dumps(exp, indent=2, ensure_ascii=False) + "\n")
     return cid, side["status"]

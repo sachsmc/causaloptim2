@@ -1,4 +1,6 @@
-//! Certificate property over the golden corpus (card C1 acceptance):
+//! Certificate property over the original 42-case golden corpus (card C1 acceptance).
+//! E6 differential cases have separate parity and property tests; they are not part of
+//! this fixed C1 reference set.
 //!
 //! * every term of every solvable corpus case (36 ok cases, the two path-completion cases and
 //!   the D4 case `interventional_direct`) has a validity certificate that verifies exactly,
@@ -94,6 +96,12 @@ fn every_corpus_term_is_certified_and_sharp_at_every_sample_point() {
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.to_string_lossy().ends_with(".expected.json"))
+        .filter(|p| {
+            !p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("diff-")
+        })
         .collect();
     paths.sort();
     // 38 cases from 1.x plus the 4 observation-regime cases of card X1

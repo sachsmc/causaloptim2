@@ -87395,7 +87395,7 @@
   "class": "1x_bug",
   "class_label": "1.x bug",
   "root_cause": "condition6_crash",
-  "summary": "Stock 1.x rejects with invalid argument type; exact primal checks replace unavailable relaxed-1.x reference.",
+  "summary": "Stock 1.x call stack identifies !chkpaths as the source of invalid argument type; 2.0 compilation succeeds. Full relaxed-1.x comparison remains unavailable.",
   "query": "p{M1(Z1 = 0) = 0} - p{M1(Z1 = 1) = 0}",
   "status_1x": "rejected",
   "message_1x": "invalid argument type",
@@ -87405,6 +87405,8 @@
   "gen_id": "gen-2185",
   "report": "spec/reports/differential.md",
   "reference_file": "target/e6/run2/1x/gen-2185.expected.json",
-  "reference_detail": "Stock expected-error data; E5 compares the symbolic bounds against exact primal LPs at the 20 stock sample points, without observables. It does not claim 1.x bound parity."
+  "reference_detail": "Stock expected-error data; the harness tests 2.0 against exact primal LPs at 20 points with observable constraints disabled. No 1.x bound parity is claimed.",
+  "verified": true,
+  "verification_scope": "root cause only, not bounds or observables"
  }
 }

@@ -1936,13 +1936,15 @@
    "seed": 1474,
    "cobound_file": "target/e6/run1/problems/gen-1474.cobound",
    "reference_file": "target/e6/run1/triage/gen-1474-mono-relaxed.expected.json",
-   "class": "1x_bug",
+   "class": "semantic",
    "root_cause": "children_on_left",
-   "summary": "Graph-check discrepancy and additional non-binary monotonicity discrepancy; the reference repairs both.",
+   "summary": "Primary triage: children_on_left; verified by the recorded alternative reference. Additional cause: monotone_nonbinary.",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on Z because it has children on the leftside!",
    "reference": "1x_mono_relaxed",
-   "reference_detail": "Reference is mono-relaxed (monotone edge with non-binary head written as restriction, plus --relax-checks): relaxed-only 1.x uses its buggy non-binary edge.monotone model (response types differ, observable constraints differ) while the bounds agree at 20 points; the mono-relaxed model matches 2.0. Stock rejection is children_on_left (see status_1x); this case also exhibits the 1.x monotone bug."
+   "reference_detail": "Reference is mono-relaxed (monotone edge with non-binary head written as restriction, plus --relax-checks): relaxed-only 1.x uses its buggy non-binary edge.monotone model (response types differ, observable constraints differ) while the bounds agree at 20 points; the mono-relaxed model matches 2.0. Stock rejection is children_on_left (see status_1x); this case also exhibits the 1.x monotone bug.",
+   "secondary_root_cause": "monotone_nonbinary",
+   "verified": true
   },
   {
    "id": "diff-106",
@@ -1952,13 +1954,14 @@
    "seed": 1476,
    "cobound_file": "target/e6/run1/problems/gen-1476.cobound",
    "reference_file": "target/e6/run1/triage/gen-1476-relaxed.expected.json",
-   "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-1476 (seed 1476, run1); triage class 1x_bug, root cause zero_objective.",
+   "class": "semantic",
+   "root_cause": "children_on_left",
+   "summary": "Primary triage: children_on_left; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on M because it has children on the leftside!",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (Cannot intervene on M because it has children on the leftside!); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (Cannot intervene on M because it has children on the leftside!); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-107",
@@ -2000,12 +2003,13 @@
    "cobound_file": "target/e6/run1/problems/gen-1504.cobound",
    "reference_file": "target/e6/run1/triage/gen-1504-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-1504 (seed 1504, run1); triage class 1x_bug, root cause zero_objective.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-110",
@@ -2515,12 +2519,14 @@
    "cobound_file": "target/e6/run1/problems/gen-1668.cobound",
    "reference_file": "target/e6/run1/triage/gen-1668-mono-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "monotone_nonbinary",
-   "summary": "Original generated problem gen-1668 (seed 1668, run1); triage class 1x_bug, root cause monotone_nonbinary.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference. Additional cause: monotone_nonbinary.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "1x_mono_relaxed",
-   "reference_detail": "Reference model is the mono variant with --relax-checks; case .cobound keeps the original monotone_edges."
+   "reference_detail": "Reference model is the mono variant with --relax-checks; case .cobound keeps the original monotone_edges.",
+   "secondary_root_cause": "monotone_nonbinary",
+   "verified": true
   },
   {
    "id": "diff-144",
@@ -2546,13 +2552,15 @@
    "seed": 1678,
    "cobound_file": "target/e6/run1/problems/gen-1678.cobound",
    "reference_file": "target/e6/run1/triage/gen-1678-mono-relaxed.expected.json",
-   "class": "1x_bug",
+   "class": "semantic",
    "root_cause": "children_on_left",
-   "summary": "Graph-check discrepancy and additional non-binary monotonicity discrepancy; the reference repairs both.",
+   "summary": "Primary triage: children_on_left; verified by the recorded alternative reference. Additional cause: monotone_nonbinary.",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on N because it has children on the leftside!",
    "reference": "1x_mono_relaxed",
-   "reference_detail": "Reference is mono-relaxed (monotone edge with non-binary head written as restriction, plus --relax-checks): relaxed-only 1.x uses its buggy non-binary edge.monotone model (response types differ, observable constraints differ) while the bounds agree at 20 points; the mono-relaxed model matches 2.0. Stock rejection is children_on_left (see status_1x); this case also exhibits the 1.x monotone bug."
+   "reference_detail": "Reference is mono-relaxed (monotone edge with non-binary head written as restriction, plus --relax-checks): relaxed-only 1.x uses its buggy non-binary edge.monotone model (response types differ, observable constraints differ) while the bounds agree at 20 points; the mono-relaxed model matches 2.0. Stock rejection is children_on_left (see status_1x); this case also exhibits the 1.x monotone bug.",
+   "secondary_root_cause": "monotone_nonbinary",
+   "verified": true
   },
   {
    "id": "diff-146",
@@ -2593,13 +2601,15 @@
    "seed": 1687,
    "cobound_file": "target/e6/run1/problems/gen-1687.cobound",
    "reference_file": "target/e6/run1/triage/gen-1687-mono-relaxed.expected.json",
-   "class": "1x_bug",
+   "class": "semantic",
    "root_cause": "children_on_left",
-   "summary": "Graph-check discrepancy and additional non-binary monotonicity discrepancy; the reference repairs both.",
+   "summary": "Primary triage: children_on_left; verified by the recorded alternative reference. Additional cause: monotone_nonbinary.",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on L because it has children on the leftside!",
    "reference": "1x_mono_relaxed",
-   "reference_detail": "Reference is mono-relaxed (monotone edge with non-binary head written as restriction, plus --relax-checks): relaxed-only 1.x uses its buggy non-binary edge.monotone model (response types differ, observable constraints differ) while the bounds agree at 20 points; the mono-relaxed model matches 2.0. Stock rejection is children_on_left (see status_1x); this case also exhibits the 1.x monotone bug."
+   "reference_detail": "Reference is mono-relaxed (monotone edge with non-binary head written as restriction, plus --relax-checks): relaxed-only 1.x uses its buggy non-binary edge.monotone model (response types differ, observable constraints differ) while the bounds agree at 20 points; the mono-relaxed model matches 2.0. Stock rejection is children_on_left (see status_1x); this case also exhibits the 1.x monotone bug.",
+   "secondary_root_cause": "monotone_nonbinary",
+   "verified": true
   },
   {
    "id": "diff-149",
@@ -2791,12 +2801,14 @@
    "cobound_file": "target/e6/run1/problems/gen-1751.cobound",
    "reference_file": "target/e6/run1/triage/gen-1751-mono-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "monotone_nonbinary",
-   "summary": "Original generated problem gen-1751 (seed 1751, run1); triage class 1x_bug, root cause monotone_nonbinary.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference. Additional cause: monotone_nonbinary.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "1x_mono_relaxed",
-   "reference_detail": "Reference model is the mono variant with --relax-checks; case .cobound keeps the original monotone_edges."
+   "reference_detail": "Reference model is the mono variant with --relax-checks; case .cobound keeps the original monotone_edges.",
+   "secondary_root_cause": "monotone_nonbinary",
+   "verified": true
   },
   {
    "id": "diff-162",
@@ -2898,12 +2910,13 @@
    "cobound_file": "target/e6/run1/problems/gen-1783.cobound",
    "reference_file": "target/e6/run1/triage/gen-1783-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-1783 (seed 1783, run1); triage class 1x_bug, root cause zero_objective.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-169",
@@ -3186,12 +3199,14 @@
    "cobound_file": "target/e6/run2/problems/gen-2007.cobound",
    "reference_file": "target/e6/run2/triage/gen-2007-mono-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "monotone_nonbinary",
-   "summary": "Original generated problem gen-2007 (seed 2007, run2); triage class 1x_bug, root cause monotone_nonbinary.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference. Additional cause: monotone_nonbinary.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "1x_mono_relaxed",
-   "reference_detail": "Reference model is the mono variant with --relax-checks; case .cobound keeps the original monotone_edges."
+   "reference_detail": "Reference model is the mono variant with --relax-checks; case .cobound keeps the original monotone_edges.",
+   "secondary_root_cause": "monotone_nonbinary",
+   "verified": true
   },
   {
    "id": "diff-188",
@@ -3277,12 +3292,13 @@
    "cobound_file": "target/e6/run2/problems/gen-2054.cobound",
    "reference_file": "target/e6/run2/triage/gen-2054-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-2054 (seed 2054, run2); triage class 1x_bug, root cause zero_objective.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-194",
@@ -3308,12 +3324,13 @@
    "cobound_file": "target/e6/run2/problems/gen-2061.cobound",
    "reference_file": "target/e6/run2/triage/gen-2061-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-2061 (seed 2061, run2); triage class 1x_bug, root cause zero_objective.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-196",
@@ -3672,13 +3689,14 @@
    "seed": 2194,
    "cobound_file": "target/e6/run2/problems/gen-2194.cobound",
    "reference_file": "target/e6/run2/triage/gen-2194-relaxed.expected.json",
-   "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-2194 (seed 2194, run2); triage class 1x_bug, root cause zero_objective.",
+   "class": "semantic",
+   "root_cause": "children_on_left",
+   "summary": "Primary triage: children_on_left; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "Cannot intervene on M2 because it has children on the leftside!",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (Cannot intervene on M2 because it has children on the leftside!); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (Cannot intervene on M2 because it has children on the leftside!); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-220",
@@ -4037,12 +4055,13 @@
    "cobound_file": "target/e6/run2/problems/gen-2321.cobound",
    "reference_file": "target/e6/run2/triage/gen-2321-relaxed.expected.json",
    "class": "1x_bug",
-   "root_cause": "zero_objective",
-   "summary": "Original generated problem gen-2321 (seed 2321, run2); triage class 1x_bug, root cause zero_objective.",
+   "root_cause": "condition6_crash",
+   "summary": "Primary triage: condition6_crash; verified by the recorded alternative reference.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "zero_objective",
-   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0]."
+   "reference_detail": "Stock 1.x status is rejected (invalid argument type); the empty-bounds file is the --relax-checks run, not stock. Objective is identically zero (triage), so 2.0 must give [0,0].",
+   "verified": true
   },
   {
    "id": "diff-244",
@@ -4189,14 +4208,16 @@
    "run": "run1",
    "class": "semantic",
    "root_cause": "path_silent",
-   "summary": "Stock 1.x returns empty bounds; query completion changes the objective. Exact primal checks replace unavailable 1.x nested reference.",
+   "summary": "Stock 1.x c0 has 0/96 nonzero coefficients; 2.0 parent-normal objective has 12/96. Full bound comparison remains unavailable.",
    "status_1x": "empty_bounds",
    "message_1x": "optimize_effect_2 returns 0 lower and 0 upper terms (scdd gives no vertex)",
    "reference": "stock_error_primal",
-   "reference_detail": "Stock expected-error data; E5 compares the symbolic bounds against exact primal LPs at the 20 stock sample points, without observables. It does not claim 1.x bound parity.",
+   "reference_detail": "Stock expected-error data; the harness tests 2.0 against exact primal LPs at 20 points with observable constraints disabled. No 1.x bound parity is claimed.",
    "cobound_file": "target/e6/run1/problems/gen-1075.cobound",
    "reference_file": "target/e6/run1/1x/gen-1075.expected.json",
-   "expected_expansion": "p{N(K(Z = 1)) = 1; N(K(Z = 0)) = 0}"
+   "expected_expansion": "p{N(K(Z = 1)) = 1; N(K(Z = 0)) = 0}",
+   "verified": true,
+   "verification_scope": "root cause only, not bounds or observables"
   },
   {
    "id": "diff-254",
@@ -4206,13 +4227,15 @@
    "run": "run2",
    "class": "1x_bug",
    "root_cause": "condition6_crash",
-   "summary": "Stock 1.x rejects with invalid argument type; exact primal checks replace unavailable relaxed-1.x reference.",
+   "summary": "Stock 1.x call stack identifies !chkpaths as the source of invalid argument type; 2.0 compilation succeeds. Full relaxed-1.x comparison remains unavailable.",
    "status_1x": "rejected",
    "message_1x": "invalid argument type",
    "reference": "stock_error_primal",
-   "reference_detail": "Stock expected-error data; E5 compares the symbolic bounds against exact primal LPs at the 20 stock sample points, without observables. It does not claim 1.x bound parity.",
+   "reference_detail": "Stock expected-error data; the harness tests 2.0 against exact primal LPs at 20 points with observable constraints disabled. No 1.x bound parity is claimed.",
    "cobound_file": "target/e6/run2/problems/gen-2185.cobound",
-   "reference_file": "target/e6/run2/1x/gen-2185.expected.json"
+   "reference_file": "target/e6/run2/1x/gen-2185.expected.json",
+   "verified": true,
+   "verification_scope": "root cause only, not bounds or observables"
   }
  ],
  "notes": {
