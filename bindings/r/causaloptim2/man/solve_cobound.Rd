@@ -2,31 +2,24 @@
 % Please edit documentation in R/bounds.R
 \name{solve_cobound}
 \alias{solve_cobound}
-\title{Solve a .cobound model to symbolic bounds}
+\title{Solve a .cobound model from a path or JSON text}
 \usage{
 solve_cobound(path_or_json)
 }
 \arguments{
-\item{path_or_json}{Path to a \code{.cobound} file (JSON, schema version
-1.0.0), or the model as JSON text (single string).}
+\item{path_or_json}{Path to a \code{.cobound} file or the model as JSON text.}
 }
 \value{
-An object of class \code{co_bounds}. Its fields mirror the
-bound-result JSON (schema version 1.0 or 1.2 for sensitivity models):
-\code{query}, \code{query_expanded}, \code{constraints}, \code{lower}, \code{upper},
-\code{observables}, \code{observable_constraints}, \code{sharpness}, \code{provenance}.
-The raw JSON string is also available as the \code{json} attribute.
+A \code{co_bounds} object, with the parsed bound result in \code{result} and
+its JSON in \code{json}. The bound-result fields can also be read directly with
+\code{$} for compatibility (e.g. \code{b$schema_version}); the JSON is also in the
+\code{json} attribute. This wrapper retains the unpruned term order.
 }
 \description{
-Calls the Rust engine (\code{co-bounds} with the \code{cdd} backend) to compute
-lower and upper bounds for the query in a \code{.cobound} project file,
-or for a model supplied as JSON text.
+A convenience wrapper for \code{\link[=solve]{solve()}} with the cddlib backend. Both ordinary
+and sensitivity models are supported; the latter produce schema 1.2 bounds.
 }
 \examples{
-\dontrun{
-  b <- solve_cobound(system.file("extdata", "iv_ate.cobound",
-    package = "causaloptim2"))
-  print(b)
-}
-
+b <- solve_cobound(system.file("extdata", "iv_ate.cobound", package = "causaloptim2"))
+b$schema_version
 }

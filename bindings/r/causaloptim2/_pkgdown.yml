@@ -1,0 +1,120 @@
+url: https://github.com/sachsmc/causaloptim2
+
+template:
+  bootstrap: 5
+  math-rendering: mathjax
+
+reference:
+- title: Models
+  desc: Build, inspect and edit a causal model.
+  contents:
+  - model
+  - from_igraph
+  - to_igraph
+  - from_causaloptim
+  - variables
+  - edges
+  - latent_sets
+  - monotone_edges
+  - add_edge
+  - remove_edge
+  - add_latent
+  - remove_latent
+  - set_levels
+  - set_monotone
+  - set_observation
+  - set_sides
+  - set_metadata
+  - check_model
+  - sides
+  - model_used
+  - model_size
+- title: Queries and constraints
+  contents:
+  - set_query
+  - add_constraint
+  - set_constraints
+  - constraints
+  - add_parameter
+  - parse_query
+  - parse_constraint
+  - canonical_query
+  - expand_query
+  - intervention_paths
+  - check_query
+  - shorthands
+- title: Bounds
+  desc: Solve, inspect and print bounds.
+  contents:
+  - solve
+  - solve_many
+  - solve_at
+  - solve_cobound
+  - lower_terms
+  - upper_terms
+  - observables
+  - observable_constraints
+  - sharpness
+  - provenance
+  - same_bounds
+  - parameter_names_1x
+  - format.co_bounds
+  - print.co_bounds
+- title: Data
+  desc: Evaluate bounds on probabilities, counts or individual-level data.
+  contents:
+  - evaluate
+  - observable_probs
+  - evaluate_bounds
+  - evaluate_parameter_grid
+  - check_observable_constraints
+  - as_function
+  - bootstrap
+- title: Intermediates
+  desc: The compiled problem, for methodologists.
+  contents:
+  - compile_model
+  - response_types
+  - p_matrix
+  - objective
+  - lp
+  - dual_vertices
+  - explain
+- title: Certificates
+  contents:
+  - certificates
+  - certify_at
+  - verify_certificate
+- title: Export
+  contents:
+  - export
+  - latex
+  - export_lp
+- title: Simulation
+  contents:
+  - sample_distribution
+  - sample_distribution_rational
+  - simulate_bounds
+  - random_model
+- title: Input and output
+  contents:
+  - read_cobound
+  - write_cobound
+  - read_bounds
+  - write_bounds
+  - to_json
+  - from_json
+  - model_hash
+- title: Package
+  contents:
+  - causaloptim2-package
+  - co_error
+  - rationals
+  - co_api
+  - co_bounds_text
+
+articles:
+- title: Articles
+  navbar: ~
+  contents:
+  - migrating-from-causaloptim

@@ -11,3 +11,6 @@
 ^cran-comments\.md$
 ^causaloptim2_.*\.tar\.gz$
 ^.*\.Rcheck$
+^_pkgdown\.yml$
+^pkgdown$
+^docs$

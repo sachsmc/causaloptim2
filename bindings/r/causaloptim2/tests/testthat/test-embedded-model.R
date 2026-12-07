@@ -1,21 +1,27 @@
 library(testthat)
 library(causaloptim2)
 
-test_that("the R result reader checks embedded model hashes and accepts older results", {
+test_that("R bounds readers reject embedded model tampering and restore its model", {
   file <- system.file("extdata", "iv_ate.cobound", package = "causaloptim2")
   model <- paste(readLines(file, warn = FALSE), collapse = "\n")
   result <- attr(solve_cobound(file), "json")
-  probabilities <- as.list(setNames(rep("1/4", 8), c(
-    "p_X_0_Y_0__Z_0", "p_X_0_Y_0__Z_1", "p_X_1_Y_0__Z_0", "p_X_1_Y_0__Z_1",
-    "p_X_0_Y_1__Z_0", "p_X_0_Y_1__Z_1", "p_X_1_Y_1__Z_0", "p_X_1_Y_1__Z_1"
-  )))
-  read_result <- function(text) causaloptim2:::evaluate_bounds_rs(text, probabilities)
-  expect_no_error(read_result(result))
-  result <- sub('"schema_version": "1.0.0"', '"schema_version": "1.4.0"', result, fixed = TRUE)
+  expect_no_error(from_json(result))
+  result <- sub('"schema_version"[[:space:]]*:[[:space:]]*"[0-9.]+"', '"schema_version":"1.4.0"', result)
   embedded <- sub("{", paste0('{"model":', model, ','), result, fixed = TRUE)
-  expect_no_error(read_result(embedded))
-  modified_model <- sub('"levels": 2', '"levels": 3', model, fixed = TRUE)
-  expect_false(identical(model, modified_model))
-  tampered <- sub("{", paste0('{"model":', modified_model, ','), result, fixed = TRUE)
-  expect_error(read_result(tampered), "model hash")
+  b <- from_json(embedded)
+  expect_s3_class(b$model, "co_model")
+  expect_true(verify_certificate(certificates(b, side = "lower")))
+  b$result$provenance$engine_version <- "9.0.0"
+  expect_warning(skewed <- certificates(b, side = "lower"), "W401")
+  expect_warning(verified <- verify_certificate(skewed), "W401")
+  expect_true(verified)
+  path <- tempfile(fileext = ".bound.json")
+  writeLines(embedded, path)
+  expect_s3_class(read_bounds(path)$model, "co_model")
+  modified <- sub('"levels": 2', '"levels": 3', model, fixed = TRUE)
+  expect_false(identical(model, modified))
+  tampered <- sub("{", paste0('{"model":', modified, ','), result, fixed = TRUE)
+  expect_error(from_json(tampered), "model hash")
+  writeLines(tampered, path)
+  expect_error(read_bounds(path), "model hash")
 })

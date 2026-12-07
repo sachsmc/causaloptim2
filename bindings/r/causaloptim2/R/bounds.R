@@ -1,164 +1,113 @@
-#' Solve a .cobound model to symbolic bounds
+#' Solve a .cobound model from a path or JSON text
 #'
-#' Calls the Rust engine (`co-bounds` with the `cdd` backend) to compute
-#' lower and upper bounds for the query in a `.cobound` project file,
-#' or for a model supplied as JSON text.
+#' A convenience wrapper for [solve()] with the cddlib backend. Both ordinary
+#' and sensitivity models are supported; the latter produce schema 1.2 bounds.
 #'
-#' @param path_or_json Path to a `.cobound` file (JSON, schema version
-#'   1.0.0), or the model as JSON text (single string).
-#'
-#' @return An object of class `co_bounds`. Its fields mirror the
-#'   bound-result JSON (schema version 1.0 or 1.2 for sensitivity models):
-#'   `query`, `query_expanded`, `constraints`, `lower`, `upper`,
-#'   `observables`, `observable_constraints`, `sharpness`, `provenance`.
-#'   The raw JSON string is also available as the `json` attribute.
-#'
-#' @examples
-#' \dontrun{
-#'   b <- solve_cobound(system.file("extdata", "iv_ate.cobound",
-#'     package = "causaloptim2"))
-#'   print(b)
-#' }
-#'
+#' @param path_or_json Path to a `.cobound` file or the model as JSON text.
+#' @return A `co_bounds` object, with the parsed bound result in `result` and
+#'   its JSON in `json`. The bound-result fields can also be read directly with
+#'   `$` for compatibility (e.g. `b$schema_version`); the JSON is also in the
+#'   `json` attribute. This wrapper retains the unpruned term order.
 #' @export
+#' @examples
+#' b <- solve_cobound(system.file("extdata", "iv_ate.cobound", package = "causaloptim2"))
+#' b$schema_version
 solve_cobound <- function(path_or_json) {
-  if (!is.character(path_or_json) || length(path_or_json) != 1L) {
-    stop("`path_or_json` must be a single string: a .cobound file path or JSON text")
+  if (!is.character(path_or_json) || length(path_or_json) != 1L || is.na(path_or_json)) {
+    stop("`path_or_json` must be a single .cobound file path or JSON string", call. = FALSE)
   }
-  json_text <- solve_cobound_rs(path_or_json)
-  parsed <- jsonlite::fromJSON(json_text, simplifyVector = FALSE)
-  # Keep the exact JSON for round-tripping to evaluate_bounds_rs.
-  out <- parsed
-  class(out) <- c("co_bounds", class(out))
-  attr(out, "json") <- json_text
-  out
+  m <- if (grepl("^\\s*[{\\[]", path_or_json, perl = TRUE) && !file.exists(path_or_json)) {
+    read_cobound_text(path_or_json)
+  } else {
+    read_cobound(path_or_json)
+  }
+  b <- solve(m, backend = "cddlib", prune = FALSE)
+  attr(b, "json") <- b$json
+  b
 }
 
-#' Print method for `co_bounds` objects
+#' Evaluate exact bounds at one point
 #'
-#' @param x A `co_bounds` object from [solve_cobound()].
-#' @param ... Unused.
+#' For a sensitivity result, give every observable and declared parameter. No
+#' defaults are substituted. Points outside the joint feasibility domain raise
+#' an error; being in range for every parameter is not sufficient. For vectorized
+#' ordinary evaluation including counts or rows, use [evaluate()].
 #'
-#' @return Invisibly returns `x`.
-#'
-#' @export
-print.co_bounds <- function(x, ...) {
-  cat("Sharp bounds for query: ", x$query, "\n", sep = "")
-  if (!is.null(x$query_expanded) && !identical(x$query_expanded, x$query)) {
-    cat("Expanded: ", x$query_expanded, "\n", sep = "")
-  }
-  cat("\n")
-  .cat_bound("lower", x$lower)
-  .cat_bound("upper", x$upper)
-  if (!is.null(x$provenance) && !is.null(x$provenance$model_hash)) {
-    cat("\nModel hash: ", x$provenance$model_hash, "\n", sep = "")
-  }
-  cat("Terms: lower ", length(x$lower$terms), ", upper ",
-      length(x$upper$terms), " | Observables: ", length(x$observables), "\n",
-      sep = "")
-  invisible(x)
-}
-
-.cat_bound <- function(label, bound) {
-  if (is.null(bound)) return(invisible(NULL))
-  kw <- if (identical(bound$kind, "max")) "MAX" else "MIN"
-  cat(label, " = ", kw, " {\n", sep = "")
-  terms <- bound$terms
-  n <- length(terms)
-  for (i in seq_len(n)) {
-    cat("  ", .format_term(terms[[i]]), if (i < n) "," else "", "\n", sep = "")
-  }
-  cat("}\n")
-  invisible(NULL)
-}
-
-.format_term <- function(term) {
-  # Exact rationals are stored as canonical "p/q" strings. Render the
-  # constant first, then coefficient * symbol pairs.
-  parts <- character(0)
-  cc <- term$constant
-  if (!is.null(cc) && !identical(cc, "0")) parts <- c(parts, cc)
-  coefs <- c(term$coefficients, term$parameter_coefficients)
-  if (!is.null(coefs)) {
-    for (nm in names(coefs)) {
-      cv <- coefs[[nm]]
-      if (identical(cv, "0")) next
-      if (identical(cv, "1")) {
-        parts <- c(parts, nm)
-      } else if (identical(cv, "-1")) {
-        parts <- c(parts, paste0("- ", nm))
-      } else {
-        parts <- c(parts, paste0(cv, " * ", nm))
-      }
-    }
-  }
-  if (length(parts) == 0) "0" else paste(parts, collapse = " + ")
-}
-
-#' Evaluate bounds on data
-#'
-#' Evaluates the lower and upper bound at a probability distribution over
-#' the observables, exactly (rational arithmetic in Rust). The distribution
-#' is keyed by identifier-form observable symbols, e.g. `p_X_1_Y_0__Z_1`.
-#'
-#' @param bounds A `co_bounds` object from [solve_cobound()].
-#' @param probs A named vector or list of probabilities, using observable
-#'   identifiers. Numeric values are converted to decimal strings; character
-#'   rational strings such as `"1/3"` preserve exact fractions.
-#' @param parameters For a parameterized result, a named vector or list of
-#'   values for every declared parameter. Omit for an ordinary result. All
-#'   observable and parameter coordinates must be present for joint evaluation.
-#'
-#' @return A list with `lower`, `upper` (exact rational strings "p/q"),
-#'   `lower_term` / `upper_term` (first active term indices), `valid`
-#'   (logical), `violations` (indices of violated observable
-#'   constraints), and `lower_active` / `upper_active`. Term and violation
-#'   indices are zero-based. Parameterized evaluation errors on infeasible
-#'   joint points instead of returning bounds.
-#'
-#' @examples
-#' \dontrun{
-#'   b <- solve_cobound(system.file("extdata", "iv_ate.cobound",
-#'     package = "causaloptim2"))
-#'   evaluate_bounds(b, c(p_X_0_Y_0__Z_0 = 0.1, p_X_0_Y_0__Z_1 = 0.1))
-#' }
-#'
+#' @param bounds A `co_bounds` object.
+#' @param probs A named vector or list of observable probabilities. Use numbers,
+#'   exact rational strings (e.g. `"1/3"`) or named `gmp::bigq` values.
+#' @param parameters A named vector or list with one value per declared parameter
+#'   (same value formats as `probs`). Omit for an ordinary bound result.
+#' @return A list with `lower` and `upper` (exact rational strings), `lower_term`,
+#'   `upper_term`, `lower_active`, `upper_active`, `valid` and `violations`.
+#'   Term and violation indices are zero-based in this compatibility API.
+#' @seealso [evaluate_parameter_grid()]
 #' @export
 evaluate_bounds <- function(bounds, probs, parameters = NULL) {
-  if (!inherits(bounds, "co_bounds")) {
-    stop("`bounds` must be a co_bounds object from solve_cobound()")
+  .co_check_bounds(bounds)
+  p <- .co_point_map(probs, "probs", bounds)
+  theta <- if (!is.null(parameters)) .co_point_map(parameters, "parameters")
+  row <- .co_call("evaluate_bounds", bounds = bounds$json, probabilities = p, parameters = theta)
+  for (field in c("lower_active", "upper_active", "violations")) {
+    if (length(row[[field]])) row[[field]] <- unlist(row[[field]], use.names = FALSE)
   }
-  json_text <- attr(bounds, "json")
-  if (is.null(json_text)) {
-    # Fall back to re-serializing the parsed object.
-    json_text <- jsonlite::toJSON(bounds, auto_unbox = TRUE)
-  }
-  # `evaluate_bounds_rs` takes a VECSXP list; a named numeric vector needs
-  # as.list() (length-1 reals) to cross the extendr boundary.
-  res_json <- if (is.null(parameters)) {
-    evaluate_bounds_rs(json_text, as.list(probs))
-  } else {
-    evaluate_parameters_rs(json_text, as.list(probs), as.list(parameters))
-  }
-  jsonlite::fromJSON(res_json)
+  row
 }
 
-#' Evaluate a grid of parameter points
+#' Evaluate a sensitivity parameter grid
 #'
-#' Each point is evaluated independently in the complete joint feasibility
-#' domain. The output preserves input order and reports errors per point.
-#' @param bounds A `co_bounds` object from [solve_cobound()].
-#' @param probs Named observable probabilities, as numbers or exact strings.
+#' Points are evaluated independently in the complete joint feasibility domain.
+#' Missing or unknown parameters, malformed values and infeasible points are
+#' reported per point, without interrupting the rest of the grid.
+#'
+#' @param bounds A `co_bounds` object from a sensitivity model.
+#' @param probs One named vector or list of observable probabilities (as in [evaluate_bounds()]).
 #' @param points A list of named parameter vectors or lists, one per point.
-#' @return A list of entries, each with `result` (as in [evaluate_bounds()])
-#'   and `error`; exactly one is NULL. Result arrays are lists, and indices
-#'   are zero-based.
+#' @return A list in input order, with entries containing `result` (as in
+#'   [evaluate_bounds()], but index arrays are lists) and `error` (a message).
+#'   Exactly one of these fields is `NULL` per point.
 #' @export
 evaluate_parameter_grid <- function(bounds, probs, points) {
-  if (!inherits(bounds, "co_bounds")) stop("`bounds` must be a co_bounds object from solve_cobound()")
-  if (!is.list(points) || is.data.frame(points)) stop("`points` must be a list of named parameter vectors or lists")
-  json_text <- attr(bounds, "json")
-  if (is.null(json_text)) json_text <- jsonlite::toJSON(bounds, auto_unbox = TRUE)
-  points <- lapply(points, as.list)
-  jsonlite::fromJSON(evaluate_grid_rs(json_text, as.list(probs), points), simplifyVector = FALSE)
+  .co_check_bounds(bounds)
+  if (!is.list(points) || is.data.frame(points)) {
+    stop("`points` must be a list of named parameter vectors or lists", call. = FALSE)
+  }
+  p <- .co_point_map(probs, "probs", bounds)
+  grid <- lapply(unname(points), function(point) {
+    tryCatch(.co_point_map(point, "parameters"), error = conditionMessage)
+  })
+  .co_call("evaluate_parameter_grid", bounds = bounds$json, probabilities = p, points = grid)
+}
+
+# Build a JSON map without coercing mixed numeric/rational lists. Check names
+# before serialization since a JSON parser may silently collapse duplicate keys.
+.co_point_map <- function(x, label, b = NULL) {
+  nm <- names(x)
+  if (inherits(x, "bigq")) {
+    x <- as.character(x)
+    if (length(nm) > length(x)) nm <- nm[seq_along(x)]
+  }
+  if (is.data.frame(x) || !is.null(dim(x))) {
+    stop(sprintf("`%s` must be a named vector or list", label), call. = FALSE)
+  }
+  if (!is.null(b)) {
+    nm <- .co_translate_names(b, nm)
+    hit <- match(nm, observables(b, display = TRUE))
+    nm[!is.na(hit)] <- observables(b)[hit[!is.na(hit)]]
+  }
+  if (length(x) != length(nm) || anyNA(nm) || any(!nzchar(nm)) || anyDuplicated(nm)) {
+    stop(sprintf("`%s` must be fully named with no duplicate names", label), call. = FALSE)
+  }
+  values <- lapply(seq_along(x), function(i) {
+    v <- x[[i]]
+    if (inherits(v, "bigq")) v <- as.character(v)
+    bad <- function(message) stop(sprintf("`%s` entry %s %s", label, nm[i], message), call. = FALSE)
+    if (length(v) != 1L || !(is.numeric(v) && !is.complex(v) || is.character(v))) {
+      bad("must be a scalar number or rational string")
+    }
+    if (is.na(v)) bad("must not be NA")
+    if (is.numeric(v) && !is.finite(v)) bad("must be finite")
+    v
+  })
+  stats::setNames(values, if (length(nm)) nm else character())
 }

@@ -2,39 +2,30 @@
 % Please edit documentation in R/bounds.R
 \name{evaluate_bounds}
 \alias{evaluate_bounds}
-\title{Evaluate bounds on data}
+\title{Evaluate exact bounds at one point}
 \usage{
 evaluate_bounds(bounds, probs, parameters = NULL)
 }
 \arguments{
-\item{bounds}{A \code{co_bounds} object from \code{\link[=solve_cobound]{solve_cobound()}}.}
+\item{bounds}{A \code{co_bounds} object.}
 
-\item{probs}{A named vector or list of probabilities, using observable
-identifiers. Numeric values are converted to decimal strings; character
-rational strings such as \code{"1/3"} preserve exact fractions.}
+\item{probs}{A named vector or list of observable probabilities. Use numbers,
+exact rational strings (e.g. \code{"1/3"}) or named \code{gmp::bigq} values.}
 
-\item{parameters}{For a parameterized result, a named vector or list of
-values for every declared parameter. Omit for an ordinary result. All
-observable and parameter coordinates must be present for joint evaluation.}
+\item{parameters}{A named vector or list with one value per declared parameter
+(same value formats as \code{probs}). Omit for an ordinary bound result.}
 }
 \value{
-A list with \code{lower}, \code{upper} (exact rational strings "p/q"),
-\code{lower_term} / \code{upper_term} (first active term indices), \code{valid}
-(logical), \code{violations} (indices of violated observable
-constraints), and \code{lower_active} / \code{upper_active}. Term and violation
-indices are zero-based. Parameterized evaluation errors on infeasible
-joint points instead of returning bounds.
+A list with \code{lower} and \code{upper} (exact rational strings), \code{lower_term},
+\code{upper_term}, \code{lower_active}, \code{upper_active}, \code{valid} and \code{violations}.
+Term and violation indices are zero-based in this compatibility API.
 }
 \description{
-Evaluates the lower and upper bound at a probability distribution over
-the observables, exactly (rational arithmetic in Rust). The distribution
-is keyed by identifier-form observable symbols, e.g. \code{p_X_1_Y_0__Z_1}.
+For a sensitivity result, give every observable and declared parameter. No
+defaults are substituted. Points outside the joint feasibility domain raise
+an error; being in range for every parameter is not sufficient. For vectorized
+ordinary evaluation including counts or rows, use \code{\link[=evaluate]{evaluate()}}.
 }
-\examples{
-\dontrun{
-  b <- solve_cobound(system.file("extdata", "iv_ate.cobound",
-    package = "causaloptim2"))
-  evaluate_bounds(b, c(p_X_0_Y_0__Z_0 = 0.1, p_X_0_Y_0__Z_1 = 0.1))
-}
-
+\seealso{
+\code{\link[=evaluate_parameter_grid]{evaluate_parameter_grid()}}
 }

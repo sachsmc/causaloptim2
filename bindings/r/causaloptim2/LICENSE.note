@@ -52,6 +52,13 @@ License:     Apache-2.0
 
 -------------------------------------------------------------
 
+Name:        bumpalo
+Repository:  https://github.com/fitzgen/bumpalo
+Authors:     Nick Fitzgerald
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
 Name:        bytes
 Repository:  https://github.com/tokio-rs/bytes
 Authors:     Carl Lerche, Sean McArthur
@@ -88,6 +95,13 @@ License:     MIT OR Apache-2.0
 -------------------------------------------------------------
 
 Name:        co-bounds
+Repository:  https://github.com/sachsmc/causaloptim2
+Authors:     Michael C Sachs
+License:     MIT
+
+-------------------------------------------------------------
+
+Name:        co-cert
 Repository:  https://github.com/sachsmc/causaloptim2
 Authors:     Michael C Sachs
 License:     MIT
@@ -227,6 +241,27 @@ License:     Apache-2.0 / MIT
 
 -------------------------------------------------------------
 
+Name:        futures-core
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-task
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        futures-util
+Repository:  https://github.com/rust-lang/futures-rs
+Authors:
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
 Name:        generic-array
 Repository:  https://github.com/fizyk20/generic-array.git
 Authors:     Bartłomiej Kamiński, Aaron Trent
@@ -265,6 +300,13 @@ License:     Apache-2.0
 Name:        itoa
 Repository:  https://github.com/dtolnay/itoa
 Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        js-sys
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/js-sys
+Authors:     The wasm-bindgen Developers
 License:     MIT OR Apache-2.0
 
 -------------------------------------------------------------
@@ -336,6 +378,13 @@ Name:        paste
 Repository:  https://github.com/dtolnay/paste
 Authors:     David Tolnay
 License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        pin-project-lite
+Repository:  https://github.com/taiki-e/pin-project-lite
+Authors:
+License:     Apache-2.0 OR MIT
 
 -------------------------------------------------------------
 
@@ -423,6 +472,13 @@ License:     Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT
 
 -------------------------------------------------------------
 
+Name:        rustversion
+Repository:  https://github.com/dtolnay/rustversion
+Authors:     David Tolnay
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
 Name:        rusty-fork
 Repository:  https://github.com/altsysrq/rusty-fork
 Authors:     Jason Lingle
@@ -476,6 +532,13 @@ Name:        similar
 Repository:  https://github.com/mitsuhiko/similar
 Authors:     Armin Ronacher, Pierre-Étienne Meunier, Brandon Williams
 License:     Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        slab
+Repository:  https://github.com/tokio-rs/slab
+Authors:     Carl Lerche
+License:     MIT
 
 -------------------------------------------------------------
 
@@ -553,6 +616,41 @@ Name:        wait-timeout
 Repository:  https://github.com/alexcrichton/wait-timeout
 Authors:     Alex Crichton
 License:     MIT/Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen-macro
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/macro
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen-macro-support
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/main/crates/macro-support
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        wasm-bindgen-shared
+Repository:  https://github.com/wasm-bindgen/wasm-bindgen/tree/master/crates/shared
+Authors:     The wasm-bindgen Developers
+License:     MIT OR Apache-2.0
+
+-------------------------------------------------------------
+
+Name:        web-time
+Repository:  https://github.com/daxpedda/web-time
+Authors:
+License:     MIT OR Apache-2.0
 
 -------------------------------------------------------------
 
