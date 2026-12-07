@@ -1,0 +1,283 @@
+{
+ "n_problems": 40,
+ "n_1x_finished": 35,
+ "outcomes": {
+  "agree": 22,
+  "agree_error": 5,
+  "only_2x_solves": 7,
+  "terms_or_constraints_diff": 1,
+  "timeout": 5
+ },
+ "agree_terms_equal": 22,
+ "agree_constraints_equal": 22,
+ "templates": {
+  "ate": 12,
+  "factual": 5,
+  "nested": 1,
+  "pns": 10,
+  "single": 4,
+  "sum": 3
+ },
+ "with_restrictions": 11,
+ "discrepancies": [
+  {
+   "id": "gen-7780",
+   "seed": 7780,
+   "template": "factual",
+   "query": "p{M2 = 2}",
+   "n_vars": 3,
+   "constraints": [],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "invalid argument type",
+   "time_1x": 0.088,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [],
+   "message_2x": null,
+   "ms_2x": 2.60298,
+   "query_expanded": "p{M2 = 2}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  },
+  {
+   "id": "gen-7789",
+   "seed": 7789,
+   "template": "single",
+   "query": "p{Z1(K = 0) = 0}",
+   "n_vars": 4,
+   "constraints": [],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "invalid argument type",
+   "time_1x": 0.251,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [
+    "M110"
+   ],
+   "message_2x": null,
+   "ms_2x": 5.690531,
+   "query_expanded": "p{Z1(B(K = 0)) = 0}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  },
+  {
+   "id": "gen-7790",
+   "seed": 7790,
+   "template": "ate",
+   "query": "p{N(K = 1) = 1} - p{N(K = 0) = 1}",
+   "n_vars": 2,
+   "constraints": [],
+   "monotone_edges": 1,
+   "status_1x": "ok",
+   "message_1x": null,
+   "time_1x": 0.292,
+   "outcome": "terms_or_constraints_diff",
+   "solve_ok": true,
+   "codes": [],
+   "message_2x": null,
+   "ms_2x": 2.939134,
+   "query_expanded": "p{N(K = 1) = 1} - p{N(K = 0) = 1}",
+   "terms_equal": true,
+   "constraints_equal": false,
+   "lower_equal": 20,
+   "upper_equal": 20,
+   "n_points": 20,
+   "d_oc1": 3,
+   "problems": [
+    "point 1: observable constraints say false, 1.x says true",
+    "point 2: observable constraints say false, 1.x says true",
+    "point 4: observable constraints say false, 1.x says true",
+    "point 5: observable constraints say false, 1.x says true"
+   ],
+   "model": {
+    "alpha_diff": 0,
+    "alpha_equal": false,
+    "p_equal": false,
+    "types_1x": 15,
+    "types_2x": 10,
+    "types_equal": false
+   },
+   "lp": {
+    "infeasible_for_ours": 16,
+    "n": 20,
+    "ours_tight": 4,
+    "theirs_tight": 20
+   }
+  },
+  {
+   "id": "gen-7794",
+   "seed": 7794,
+   "template": "factual",
+   "query": "p{N = 1}",
+   "n_vars": 4,
+   "constraints": [],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "invalid argument type",
+   "time_1x": 6.781,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [
+    "M111"
+   ],
+   "message_2x": null,
+   "ms_2x": 8.20055,
+   "query_expanded": "p{N = 1}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  },
+  {
+   "id": "gen-7795",
+   "seed": 7795,
+   "template": "pns",
+   "query": "p{Y(A = 1) = 1; Y(A = 0) = 1}",
+   "n_vars": 6,
+   "constraints": [
+    "Z2(Y = 1) >= Z2(Y = 0)"
+   ],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "Cannot intervene on A because it has children on the leftside!",
+   "time_1x": 10.82,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [
+    "M112",
+    "M110"
+   ],
+   "message_2x": null,
+   "ms_2x": 1572.650667,
+   "query_expanded": "p{Y(A = 1) = 1; Y(A = 0) = 1}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  },
+  {
+   "id": "gen-7803",
+   "seed": 7803,
+   "template": "pns",
+   "query": "p{G(Z2 = 1) = 1; G(Z2 = 0) = 2}",
+   "n_vars": 5,
+   "constraints": [],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "Cannot intervene on Z2 because it has children on the leftside!",
+   "time_1x": 27.44,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [
+    "M112",
+    "M110",
+    "M111"
+   ],
+   "message_2x": null,
+   "ms_2x": 50.036319000000006,
+   "query_expanded": "p{G(Z2 = 1) = 1; G(Z2 = 0) = 2}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  },
+  {
+   "id": "gen-7810",
+   "seed": 7810,
+   "template": "ate",
+   "query": "p{Y(L = 0) = 1} - p{Y(L = 1) = 1}",
+   "n_vars": 5,
+   "constraints": [],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "invalid argument type",
+   "time_1x": 6.134,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [
+    "M112",
+    "M110"
+   ],
+   "message_2x": null,
+   "ms_2x": 1806.4001739999999,
+   "query_expanded": "p{Y(L = 0) = 1} - p{Y(L = 1) = 1}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  },
+  {
+   "id": "gen-7814",
+   "seed": 7814,
+   "template": "ate",
+   "query": "p{Y(B = 0) = 1} - p{Y(B = 1) = 1}",
+   "n_vars": 5,
+   "constraints": [],
+   "monotone_edges": 0,
+   "status_1x": "rejected",
+   "message_1x": "invalid argument type",
+   "time_1x": 41.82,
+   "outcome": "only_2x_solves",
+   "solve_ok": true,
+   "codes": [
+    "M112",
+    "M110"
+   ],
+   "message_2x": null,
+   "ms_2x": 2134.34993,
+   "query_expanded": "p{Y(B = 0) = 1} - p{Y(B = 1) = 1}",
+   "lp": {
+    "infeasible_for_ours": 0,
+    "n": 20,
+    "ours_tight": 20,
+    "theirs_tight": null
+   }
+  }
+ ],
+ "agree_with_term_or_constraint_diff": [],
+ "excluded": [
+  {
+   "id": "gen-7781",
+   "status_1x": "timeout",
+   "message_1x": "create_causalmodel: reached elapsed time limit"
+  },
+  {
+   "id": "gen-7786",
+   "status_1x": "timeout",
+   "message_1x": "create_causalmodel: reached elapsed time limit"
+  },
+  {
+   "id": "gen-7796",
+   "status_1x": "timeout",
+   "message_1x": "create_causalmodel: reached elapsed time limit"
+  },
+  {
+   "id": "gen-7811",
+   "status_1x": "timeout",
+   "message_1x": "R process killed after 120 s"
+  },
+  {
+   "id": "gen-7812",
+   "status_1x": "timeout",
+   "message_1x": "create_causalmodel: reached elapsed time limit"
+  }
+ ]
+}

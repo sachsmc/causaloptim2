@@ -1,0 +1,30 @@
+{
+ "n_problems": 40,
+ "n_1x_finished": 35,
+ "outcomes": {
+  "agree": 22,
+  "agree_error": 5,
+  "only_2x_solves": 7,
+  "terms_or_constraints_diff": 1,
+  "timeout": 5
+ },
+ "agree_terms_equal": 22,
+ "agree_constraints_equal": 22,
+ "templates": {
+  "ate": 12,
+  "factual": 5,
+  "nested": 1,
+  "pns": 10,
+  "single": 4,
+  "sum": 3
+ },
+ "with_restrictions": 11
+}
+gen-7780   only_2x_solves  rejected     p{M2 = 2} | 2.0: ok | 1.x: invalid argument type
+gen-7789   only_2x_solves  rejected     p{Z1(K = 0) = 0} | 2.0: ok | 1.x: invalid argument type
+gen-7790   terms_or_constraints_diff ok           p{N(K = 1) = 1} - p{N(K = 0) = 1} | 2.0: ok | 1.x: 
+gen-7794   only_2x_solves  rejected     p{N = 1} | 2.0: ok | 1.x: invalid argument type
+gen-7795   only_2x_solves  rejected     p{Y(A = 1) = 1; Y(A = 0) = 1} | 2.0: ok | 1.x: Cannot intervene on A because it has children on the leftside!
+gen-7803   only_2x_solves  rejected     p{G(Z2 = 1) = 1; G(Z2 = 0) = 2} | 2.0: ok | 1.x: Cannot intervene on Z2 because it has children on the leftside!
+gen-7810   only_2x_solves  rejected     p{Y(L = 0) = 1} - p{Y(L = 1) = 1} | 2.0: ok | 1.x: invalid argument type
+gen-7814   only_2x_solves  rejected     p{Y(B = 0) = 1} - p{Y(B = 1) = 1} | 2.0: ok | 1.x: invalid argument type

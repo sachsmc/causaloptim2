@@ -1,2 +1,14 @@
+    Checking co-model v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-model)
+    Checking co-query v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-query)
+    Checking co-poly v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-poly)
+    Checking co-bench v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-bench)
+    Checking co-gen v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-gen)
+    Checking co-lp v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-lp)
     Checking co-bounds v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-bounds)
-    Finished `dev` profile [unoptimized + debuginfo] target(s) in 0.34s
+    Checking co-cert v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-cert)
+    Checking co-cov v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-cov)
+    Checking co-engine v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-engine)
+    Checking co-cli v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-cli)
+    Checking co-tauri-cmds v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-tauri-cmds)
+    Checking co-wasm v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-wasm)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.19s

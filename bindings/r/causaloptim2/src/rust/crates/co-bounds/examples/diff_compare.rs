@@ -31,11 +31,12 @@ use serde_json::{json, Value};
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
-        eprintln!("usage: diff_compare <model.cobound> <expected.json> [--no-lp]");
+        eprintln!("usage: diff_compare <model.cobound> <expected.json> [--no-lp] [--no-observables] [--prune]");
         std::process::exit(2);
     }
     let no_lp = args.iter().any(|a| a == "--no-lp");
     let no_observables = args.iter().any(|a| a == "--no-observables");
+    let with_prune = args.iter().any(|a| a == "--prune");
     let model = match Model::from_path(&args[0]) {
         Ok(m) => m,
         Err(e) => {
@@ -53,6 +54,10 @@ fn main() {
     let t = Instant::now();
     let opts = SolveOptions {
         observable_constraints: !no_observables,
+        // The recorded differential runs predate P3's LP dominance pruning, which is impractically slow on
+        // problems with tens of thousands of terms; 1.x's own (syntactic) pruning is what the term sets
+        // are compared with. Pass `--prune` to solve with the default P3 pruning.
+        prune: with_prune,
         ..SolveOptions::default()
     };
     let res = solve(&model, &opts, &CddBackend);
