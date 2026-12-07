@@ -562,8 +562,9 @@ fn help_lists_the_subcommands() {
 fn solve_with_certificates_and_verify() {
     let dir = tempfile::tempdir().unwrap();
     let out = dir.path().join("iv.bound.json");
+    // --omit-model: the certificate round-trip below reads the result with the core reader.
     cli()
-        .args(["solve", "--certificates"])
+        .args(["solve", "--certificates", "--omit-model"])
         .arg(corpus("iv_ate"))
         .arg("--out")
         .arg(&out)
@@ -635,6 +636,199 @@ fn solve_with_certificates_and_verify() {
         .assert()
         .code(1)
         .stderr(predicate::str::contains("no certificates"));
+}
+
+#[test]
+fn solve_certificates_embeds_model_by_default() {
+    let dir = tempfile::tempdir().unwrap();
+    let out = dir.path().join("iv.bound.json");
+    cli()
+        .args(["solve", "--certificates"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .success();
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    let model: Value =
+        serde_json::from_str(&std::fs::read_to_string(corpus("iv_ate")).unwrap()).unwrap();
+    assert_eq!(v["schema_version"], "1.4.0");
+    assert_eq!(v["model"], model);
+    // metadata from the raw input is preserved verbatim
+    assert_eq!(
+        v["model"]["metadata"]["title"],
+        "Instrumental variable Z -> X -> Y (ATE): Balke-Pearl bounds"
+    );
+    let sharpness = v["certificates"]["sharpness"].as_array().unwrap();
+    assert_eq!(sharpness.len(), 16);
+    assert!(sharpness.iter().all(|w| w["origin"] == "attained"));
+    cli().arg("verify").arg(&out).assert().success();
+    let mut tampered = v.clone();
+    tampered["model"]["variables"][0]["levels"] = serde_json::json!(3);
+    let tampered_path = dir.path().join("tampered.json");
+    std::fs::write(&tampered_path, tampered.to_string()).unwrap();
+    cli()
+        .arg("verify")
+        .arg(&tampered_path)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("hash"));
+    cli()
+        .args(["export", "--format", "json"])
+        .arg(&tampered_path)
+        .assert()
+        .failure()
+        .stderr(predicate::str::contains("hash"));
+
+    // --omit-model suppresses the embedding; --include-model forces it without certificates.
+    let omitted = dir.path().join("omitted.json");
+    cli()
+        .args(["solve", "--certificates", "--omit-model"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&omitted)
+        .assert()
+        .success();
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&omitted).unwrap()).unwrap();
+    assert!(v.get("model").is_none());
+    assert_eq!(v["schema_version"], "1.0.0");
+    co_bounds::BoundResult::from_json_str(&v.to_string()).unwrap();
+
+    let included = dir.path().join("included.json");
+    cli()
+        .args(["solve", "--include-model"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&included)
+        .assert()
+        .success();
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&included).unwrap()).unwrap();
+    assert_eq!(v["schema_version"], "1.4.0");
+    assert_eq!(v["model"], model);
+    assert!(v.get("certificates").is_none());
+
+    // Plain solve embeds nothing (default only with --certificates).
+    let plain = solve_json("iv_ate");
+    assert!(plain.get("model").is_none());
+    assert_eq!(plain["schema_version"], "1.0.0");
+
+    // Conflicting flags are a usage error.
+    cli()
+        .args(["solve", "--omit-model", "--include-model"])
+        .arg(corpus("iv_ate"))
+        .assert()
+        .code(2);
+}
+
+#[test]
+fn solve_include_model_preserves_layout_verbatim() {
+    let dir = tempfile::tempdir().unwrap();
+    let model_file = dir.path().join("model.cobound");
+    let model = serde_json::json!({
+        "schema_version": "1.0.0",
+        "metadata": {"title": "custom", "x-extra": [1, 2]},
+        "layout": {"nodes": {"X": {"x": 3, "y": 4}}},
+        "variables": [{"name": "X", "levels": 2}, {"name": "Y", "levels": 2}],
+        "edges": [{"from": "X", "to": "Y"}],
+        "latent_sets": [{"members": ["X", "Y"]}],
+        "query": "ATE(X -> Y)"
+    });
+    std::fs::write(&model_file, model.to_string()).unwrap();
+    let out = dir.path().join("bounds.json");
+    cli()
+        .args(["solve", "--include-model"])
+        .arg(&model_file)
+        .arg("--out")
+        .arg(&out)
+        .assert()
+        .success();
+    let v: Value = serde_json::from_str(&std::fs::read_to_string(&out).unwrap()).unwrap();
+    assert_eq!(v["model"], model);
+    assert_eq!(v["model"]["layout"]["nodes"]["X"]["y"], 4);
+    assert_eq!(v["model"]["metadata"]["x-extra"], serde_json::json!([1, 2]));
+}
+
+#[test]
+fn export_strips_only_data_specific_witnesses() {
+    let dir = tempfile::tempdir().unwrap();
+    let bounds = dir.path().join("bounds.json");
+    cli()
+        .args(["solve", "--certificates"])
+        .arg(corpus("iv_ate"))
+        .arg("--out")
+        .arg(&bounds)
+        .assert()
+        .success();
+    let mut v: Value = serde_json::from_str(&std::fs::read_to_string(&bounds).unwrap()).unwrap();
+    let generic_len = v["certificates"]["sharpness"].as_array().unwrap().len();
+    // Inject an explicitly data-specific witness.
+    let mut data_witness = v["certificates"]["sharpness"][0].clone();
+    data_witness["origin"] = Value::String("data".into());
+    v["certificates"]["sharpness"]
+        .as_array_mut()
+        .unwrap()
+        .push(data_witness);
+    let with_data = dir.path().join("with_data.json");
+    std::fs::write(&with_data, v.to_string()).unwrap();
+
+    // Without the flag the data witness survives; with it only that witness is removed.
+    let kept: Value = {
+        let o = cli()
+            .args(["export", "--format", "json"])
+            .arg(&with_data)
+            .output()
+            .unwrap();
+        assert!(o.status.success());
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+    assert_eq!(
+        kept["certificates"]["sharpness"].as_array().unwrap().len(),
+        generic_len + 1
+    );
+    let stripped: Value = {
+        let o = cli()
+            .args(["export", "--format", "json", "--strip-data-certificates"])
+            .arg(&with_data)
+            .output()
+            .unwrap();
+        assert!(o.status.success());
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+    assert_eq!(
+        stripped["certificates"]["sharpness"]
+            .as_array()
+            .unwrap()
+            .len(),
+        generic_len
+    );
+    assert!(stripped["certificates"]["sharpness"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .all(|w| w["origin"] == "attained"));
+    assert_eq!(
+        stripped["certificates"]["validity"],
+        kept["certificates"]["validity"]
+    );
+    // The embedded model survives the JSON export.
+    assert_eq!(stripped["model"], kept["model"]);
+    // Stripping generic-only certificates removes nothing.
+    let stripped_generic: Value = {
+        let o = cli()
+            .args(["export", "--format", "json", "--strip-data-certificates"])
+            .arg(&bounds)
+            .output()
+            .unwrap();
+        assert!(o.status.success());
+        serde_json::from_slice(&o.stdout).unwrap()
+    };
+    assert_eq!(
+        stripped_generic["certificates"]["sharpness"]
+            .as_array()
+            .unwrap()
+            .len(),
+        generic_len
+    );
 }
 
 fn cov_data(name: &str) -> PathBuf {

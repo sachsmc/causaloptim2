@@ -1,0 +1,22 @@
+[package]
+name = "co-engine"
+description = "JSON engine facade for causaloptim2"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+license = "GPL-2.0-or-later"
+
+[dependencies]
+co-bounds = { path = "../co-bounds", features = ["cdd"] }
+co-cert = { path = "../co-cert" }
+co-cov = { path = "../co-cov" }
+co-lp = { path = "../co-lp" }
+co-model = { path = "../co-model" }
+co-query = { path = "../co-query" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+num-rational = "0.4"
+num-traits = "0.2"
+ts-rs = { version = "11", features = ["serde-json-impl"] }

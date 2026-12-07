@@ -49,8 +49,8 @@ write_cobound <- function(m, path) {
 #'
 #' @param b A `co_bounds`.
 #' @param path A file path.
-#' @return `read_bounds()` returns a `co_bounds` (without its model, so evaluation and export
-#'   work but certificates need the model); `write_bounds()` returns `path` invisibly.
+#' @return `read_bounds()` returns a `co_bounds`; an embedded model is hash-checked and restored
+#'   so certificates can be reconstructed. `write_bounds()` returns `path` invisibly.
 #' @export
 read_bounds <- function(path) {
   if (!file.exists(path)) {
@@ -126,7 +126,11 @@ from_json <- function(text) {
 }
 
 .co_read_bound_result <- function(parsed, text) {
-  b <- structure(list(result = parsed, json = text, model = NULL, problem = NULL),
+  # The Rust reader validates the entire result, including the canonical hash of
+  # any embedded model, before exposing it to callers.
+  checked <- .co_call("validate_bounds", bounds = text)
+  model <- if (!is.null(checked$model_json)) read_cobound_text(checked$model_json) else NULL
+  b <- structure(list(result = parsed, json = text, model = model, problem = NULL),
     class = "co_bounds")
   map <- parsed$extensions[["x-causaloptim2-r-encoding"]]$names_1x
   if (length(map)) attr(b, "names_1x") <- unlist(map, use.names = TRUE)

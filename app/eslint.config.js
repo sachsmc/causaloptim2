@@ -9,6 +9,8 @@ export default tseslint.config(
   {
     ignores: [
       'dist',
+      'packages/engine/dist/**',
+      'packages/engine/pkg/**',
       'node_modules',
       'src-tauri/target',
       'src-tauri/gen',
@@ -30,6 +32,13 @@ export default tseslint.config(
       ],
     },
   },
-  { files: ['*.config.{ts,js}', 'e2e/**'], languageOptions: { globals: { ...globals.node } } },
+  {
+    files: ['*.config.{ts,js}', 'e2e/**', 'packages/engine/browser-test/*.mjs'],
+    languageOptions: { globals: { ...globals.node } },
+  },
+  {
+    files: ['packages/engine/browser-test/*.js'],
+    languageOptions: { globals: { ...globals.browser } },
+  },
   prettier,
 );

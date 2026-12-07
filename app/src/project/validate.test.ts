@@ -82,7 +82,7 @@ describe('.cobound validation (ajv, draft 2020-12 + spec/README.md §5)', () => 
   });
 
   it('rejects a newer minor schema version with an upgrade message', () => {
-    const errors = validateCobound({ ...base(), schema_version: '1.2.0', futureField: true });
+    const errors = validateCobound({ ...base(), schema_version: '1.3.0', futureField: true });
     expect(errors).toHaveLength(1);
     expect(errors[0]).toMatchObject({ kind: 'version' });
     expect(errors[0]?.message).toMatch(/Upgrade/);

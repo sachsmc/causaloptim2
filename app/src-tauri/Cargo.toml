@@ -26,9 +26,10 @@ tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+co-tauri-cmds = { path = "../../crates/co-tauri-cmds" }
 
-# B2 (co-tauri-cmds) plugs in here; see src/engine.rs:
-# co-tauri-cmds = { path = "../../crates/co-tauri-cmds" }
+[dev-dependencies]
+tauri = { version = "2", features = ["test"] }
 
 [profile.release]
 codegen-units = 1
