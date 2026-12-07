@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Pair chain X -> W -> Y with latent sets {X, W} and {W, Y} (P(Y(X = 1) = 1))",
+    "description": "Card X3 relaxation case: a graph of Bellot (2026) that lies outside the Sachs et al. (2023) class, drawn with its own latent sets and no sides override. 2.0 solves the per-side merge of Conditions 3-4 and reports the relaxation; corpus/relaxation/README.md gives the expected label and the causaloptim 1.1.0 reference.",
+    "citation": "Bellot (2026), arXiv:2611.33950v1, section 4.4 (table 16)",
+    "corpus": {
+      "case": "bellot_pair_chain_py1",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {
+      "name": "X",
+      "levels": 2
+    },
+    {
+      "name": "W",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "W",
+      "to": "Y"
+    },
+    {
+      "from": "X",
+      "to": "W"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "W",
+        "X"
+      ]
+    },
+    {
+      "members": [
+        "W",
+        "Y"
+      ]
+    }
+  ],
+  "query": "p{Y(X = 1) = 1}"
+}

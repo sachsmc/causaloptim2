@@ -649,6 +649,11 @@ write_docs <- function(results, found, baseline) {
     "the point is infeasible below delta=1; at delta=1 both outcome potential values are observed and the ATE is 0. Delta=2",
     "is infeasible because it is outside the declared range. These are hand-derived checks, not 1.x output.",
     "",
+    "`corpus/relaxation/` (card X3) holds Bellot's (2026) graphs outside the Sachs et al. class: hand-written drawn models",
+    "and 1.x reference data on the merged model (`corpus/tools/extract_x3.R`; see `corpus/relaxation/README.md`). They are",
+    "not in the 1.x baseline or timing set. `corpus/sharpness-labels.json` gives the expected guarantee label of every corpus",
+    "model (`cargo test -p co-bounds --test sharpness_labels`).",
+    "",
     sprintf("* **%d cases** (%d `ok`, %d `expected_error`); %d have a `.cobound` file.", length(results), n_ok, n_err,
             sum(vapply(CASES, function(cs) !is.null(results[[cs$id]]) && !identical(cs$cobound, FALSE), TRUE))),
     "* `corpus/cases/<id>.cobound` -- the model as a `.cobound` v1 project file (`spec/cobound.schema.json`); `sides` is the 1.x `leftside` attribute, latent sets come from the `Ul`/`Ur` nodes.",
@@ -773,4 +778,4 @@ main <- function() {
   write_docs(results, found, if (!is.null(baseline$cases)) baseline else list(cases = list()))
   say("done: %d cases written to %s", length(results), OUTDIR)
 }
-main()
+if (!isTRUE(getOption("corpus.extract.no_main"))) main()   # extract_x3.R sources the functions only

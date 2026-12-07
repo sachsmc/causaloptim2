@@ -278,6 +278,9 @@ pub fn average_bounds(
             ],
         },
         model_used: base.model_used.clone(),
+        // The base relaxation report labels the base bound; the average has its own label
+        // (Props. 1-2), so the report is not carried over (the base label is in the reasons).
+        relaxation: None,
         certificates: None,
         provenance,
         extensions: None,

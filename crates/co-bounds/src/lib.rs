@@ -33,6 +33,7 @@
 
 pub mod ast;
 pub mod backend;
+pub mod dominance;
 pub mod dual;
 pub mod eval;
 pub mod export;
@@ -48,8 +49,8 @@ pub mod text;
 
 pub use ast::{
     AnyBoundResult, Average, Bound, BoundExpr, BoundKind, BoundResult, BoundValue, ExprValue,
-    Observable, ObservableConstraint, ObservableDict, Rat, ReadError, Relation, Sharpness,
-    SharpnessLabel, Stratum, StratumValue, Term, ValueDetail,
+    Observable, ObservableConstraint, ObservableDict, Rat, ReadError, Relation, Relaxation,
+    Sharpness, SharpnessLabel, Stratum, StratumValue, Term, ValueDetail,
 };
 #[cfg(feature = "lrs")]
 pub use backend::LrsBackend;

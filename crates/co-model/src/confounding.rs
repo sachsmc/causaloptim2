@@ -115,7 +115,9 @@ impl ConfoundingDiff {
                 Side::Left => (
                     "conditioning",
                     "Condition 3",
-                    "This does not affect the bounds' sharpness.",
+                    "This does not affect the bounds or their sharpness: they are conditional on the conditioning \
+                     side, and the missing confounding only implies testable constraints on its distribution, which \
+                     the bounds do not use.",
                 ),
             };
             let mut d = Diagnostic::new(

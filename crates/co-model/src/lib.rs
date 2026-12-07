@@ -22,6 +22,7 @@ pub mod diag;
 pub mod file;
 pub mod model;
 pub mod observation;
+pub mod relaxation;
 pub mod sides;
 pub mod size;
 
@@ -30,6 +31,9 @@ pub use diag::{Diagnostic, EdgeRef, Fix, FixAction, LoadError, Severity, Side};
 pub use file::CoboundFile;
 pub use model::{LatentSet, Model, Parameter, SidesOverride, VarId, VarSet, Variable};
 pub use observation::{Assignment, ExperimentalArm, Observation, ObservedTable, Regime};
+pub use relaxation::{
+    AssumptionKind, DroppedAssumption, RelaxationLabel, RelaxationReport, ReportItem,
+};
 pub use sides::{minimal_sets, RightReason, SideAssignment, SideOrigin, TooManyVariables};
 pub use size::{Complexity, SizeEstimate, VariableSize};
 
@@ -50,6 +54,8 @@ pub struct SidesReport {
     pub size: SizeEstimate,
     /// Side-structure sharpness reasons (`conditions_hold`, `r_confounding_added`, ...).
     pub sharpness_reasons: Vec<SharpnessReason>,
+    /// The relaxation report (card X3): added confounding, dropped assumptions, the label.
+    pub relaxation: RelaxationReport,
     /// Per-variable explanation of its side, by name.
     pub explanations: Vec<(String, String)>,
     /// Condition diagnostics (errors first).
@@ -77,6 +83,7 @@ impl Model {
             model_used: self.model_used(sa),
             size: self.size_estimate(&sa.right),
             sharpness_reasons: diff.sharpness_reasons(),
+            relaxation: self.relaxation_report(sa),
             explanations,
             diagnostics,
         }

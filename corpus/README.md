@@ -10,6 +10,11 @@ uses X(0)=1, X(1)=0, Y(0)=Y(1)=0: the observed deterministic strata force every 
 the point is infeasible below delta=1; at delta=1 both outcome potential values are observed and the ATE is 0. Delta=2
 is infeasible because it is outside the declared range. These are hand-derived checks, not 1.x output.
 
+`corpus/relaxation/` (card X3) holds Bellot's (2026) graphs outside the Sachs et al. class: hand-written drawn models
+and 1.x reference data on the merged model (`corpus/tools/extract_x3.R`; see `corpus/relaxation/README.md`). They are
+not in the 1.x baseline or timing set. `corpus/sharpness-labels.json` gives the expected guarantee label of every corpus
+model (`cargo test -p co-bounds --test sharpness_labels`).
+
 * **38 cases** (34 `ok`, 4 `expected_error`); 36 have a `.cobound` file.
 * `corpus/cases/<id>.cobound` -- the model as a `.cobound` v1 project file (`spec/cobound.schema.json`); `sides` is the 1.x `leftside` attribute, latent sets come from the `Ul`/`Ur` nodes.
 * `corpus/cases/<id>.expected.json` -- exact reference data (see below).
