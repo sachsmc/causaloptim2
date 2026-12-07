@@ -1,0 +1,41 @@
+[build-system]
+requires = ["maturin>=1.7,<2"]
+build-backend = "maturin"
+
+[project]
+name = "causaloptim2"
+version = "0.1.0"
+description = "Exact causal bounds via vertex enumeration (Rust engine, Python API)"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "GPL-2.0-or-later" }
+authors = [{ name = "Michael C Sachs" }]
+keywords = ["causal inference", "bounds", "vertex enumeration"]
+classifiers = [
+    "License :: OSI Approved :: GNU General Public License v2 or later (GPLv2+)",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+]
+dependencies = [
+    "numpy>=1.26",
+    "pandas>=2.0",
+]
+# networkx is needed only for from_networkx()/to_networkx(); it is imported lazily.
+[project.optional-dependencies]
+networkx = ["networkx>=3.0"]
+test = ["pytest>=8", "networkx>=3.0"]
+
+[project.urls]
+Homepage = "https://github.com/sachsmc/causaloptim2"
+Repository = "https://github.com/sachsmc/causaloptim2"
+
+[tool.maturin]
+module-name = "causaloptim2._core"
+python-source = "python"
+features = ["pyo3/extension-module"]
+# Wheels bundle the vendored cddlib/lrslib and mini-gmp: no system libraries.
+include = []
+
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
