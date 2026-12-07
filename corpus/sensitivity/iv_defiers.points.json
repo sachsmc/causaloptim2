@@ -1,0 +1,16 @@
+{
+  "case": "iv_defiers",
+  "provenance": "Hand-derived deterministic defier: X(0)=1, X(1)=0, Y(0)=Y(1)=0. No causaloptim 1.x baseline.",
+  "probabilities": {
+    "p_X_0_Y_0__Z_0": "0", "p_X_1_Y_0__Z_0": "1",
+    "p_X_0_Y_1__Z_0": "0", "p_X_1_Y_1__Z_0": "0",
+    "p_X_0_Y_0__Z_1": "1", "p_X_1_Y_0__Z_1": "0",
+    "p_X_0_Y_1__Z_1": "0", "p_X_1_Y_1__Z_1": "0"
+  },
+  "points": [
+    {"parameters": {"delta": "0"}, "status": "infeasible"},
+    {"parameters": {"delta": "1/2"}, "status": "infeasible"},
+    {"parameters": {"delta": "1"}, "status": "ok", "lower": "0", "upper": "0"},
+    {"parameters": {"delta": "2"}, "status": "infeasible"}
+  ]
+}

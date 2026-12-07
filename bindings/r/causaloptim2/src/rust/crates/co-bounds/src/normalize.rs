@@ -124,6 +124,7 @@ impl Domain {
         Ok(Term {
             constant: Rat(c),
             coefficients: coeffs,
+            parameter_coefficients: t.parameter_coefficients.clone(),
             label: t.label.clone(),
             active: t.active.clone(),
         })

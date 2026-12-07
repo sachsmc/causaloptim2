@@ -183,6 +183,13 @@ solve_at <- function(m, probs, exact = FALSE) {
   as.list(stats::setNames(values, nms))
 }
 
+# Allow the original solve_cobound() field lookups without a second object layout.
+#' @export
+`$.co_bounds` <- function(x, name) {
+  raw <- unclass(x)
+  if (name %in% names(raw)) raw[[name]] else raw$result[[name]]
+}
+
 # ------------------------------------------------------------------ accessors
 
 #' Bound terms

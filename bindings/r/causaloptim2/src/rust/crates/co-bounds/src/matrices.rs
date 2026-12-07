@@ -88,13 +88,22 @@ pub fn to_json(s: &Solved) -> Value {
         .constraint_rows
         .iter()
         .map(|r| {
-            json!({
+            let mut item = json!({
                 "constraint": r.constraint,
                 "text": r.text,
                 "relation": r.rel,
                 "b": r.b.iter().map(ToString::to_string).collect::<Vec<_>>(),
                 "d": r.d.constant.to_string(),
-            })
+            });
+            if !r.d.parameters.is_empty() {
+                item["d_parameters"] = json!(r
+                    .d
+                    .parameters
+                    .iter()
+                    .map(|(name, c)| (name.clone(), c.to_string()))
+                    .collect::<std::collections::BTreeMap<_, _>>());
+            }
+            item
         })
         .collect();
     let observable = s.observable.as_ref().map(|o| {
@@ -211,10 +220,18 @@ pub fn to_csv(s: &Solved) -> Vec<(String, String)> {
     }
     if !prob.constraint_rows.is_empty() {
         let mut b = csv_row(
-            ["constraint", "relation", "d"]
-                .map(String::from)
-                .into_iter()
-                .chain(prob.column_names.iter().cloned()),
+            [
+                "constraint",
+                "relation",
+                if s.result.joint_domain.is_some() {
+                    "d_constant_see_constraint_rhs_parameters"
+                } else {
+                    "d"
+                },
+            ]
+            .map(String::from)
+            .into_iter()
+            .chain(prob.column_names.iter().cloned()),
         );
         for r in &prob.constraint_rows {
             let rel = match r.rel {
@@ -232,6 +249,19 @@ pub fn to_csv(s: &Solved) -> Vec<(String, String)> {
             ));
         }
         files.push(("constraint_rows.csv".to_string(), b));
+        if s.result.joint_domain.is_some() {
+            let mut p = csv_row(["row", "parameter", "coefficient"].map(String::from));
+            for (i, r) in prob.constraint_rows.iter().enumerate() {
+                for (name, coefficient) in &r.d.parameters {
+                    p.push_str(&csv_row([
+                        i.to_string(),
+                        name.clone(),
+                        coefficient.to_string(),
+                    ]));
+                }
+            }
+            files.push(("constraint_rhs_parameters.csv".into(), p));
+        }
     }
     for d in [&s.lower, &s.upper] {
         let side = d.problem.side.as_str();
@@ -269,6 +299,9 @@ pub fn to_csv(s: &Solved) -> Vec<(String, String)> {
             h.push_str(&csv_row(r));
         }
         files.push(("observable_hrep.csv".to_string(), h));
+    }
+    if s.result.joint_domain.is_some() {
+        files.push(("joint_bounds.json".into(), s.result.to_json_pretty()));
     }
     files
 }

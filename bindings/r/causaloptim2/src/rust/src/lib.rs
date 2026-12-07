@@ -22,6 +22,8 @@
 //! | `solve` | `model`, `options` | bound-result JSON (+ `certificates` if asked) |
 //! | `solve_at` | `model`, `at` | exact lower/upper values at `p` (no enumeration) |
 //! | `evaluate` | `bounds`, `data`, `exact` | `{rows: [{lower, upper, ...}]}` |
+//! | `evaluate_bounds` | `bounds`, `probabilities`, optional `parameters` | one exact evaluation |
+//! | `evaluate_parameter_grid` | `bounds`, `probabilities`, `points` | ordered exact evaluations or errors |
 //! | `simulate` | `model`, `bounds`, `draws` (unmerged weights) | exact coverage, numeric summaries |
 //! | `check_constraints` | `bounds`, `data`, `tol` | residuals of the observable constraints |
 //! | `export` | `bounds`, `format`, `options` | `{text, mime, filename}` |
@@ -36,7 +38,7 @@
 
 use std::collections::BTreeMap;
 
-use co_bounds::eval::{distributions_from_json, evaluate};
+use co_bounds::eval::{distributions_from_json, evaluate, evaluate_with_parameters};
 use co_bounds::num::{self, Q};
 use co_bounds::{
     export, matrices, solve, text, AutoBackend, BackendChoice, BoundResult, CddBackend,
@@ -432,6 +434,52 @@ fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     Ok((json!({"rows": rows}), vec![]))
 }
 
+fn op_evaluate_bounds(req: &Value) -> Reply {
+    let b = parse_bounds(&req["bounds"])?;
+    let p = p_map(&req["probabilities"])?;
+    let row = if let Some(point) = req.get("parameters") {
+        evaluate_with_parameters(&b, &p, &p_map(point)?)
+    } else {
+        evaluate(&b, &p)
+    }
+    .map_err(|e| vec![err_value("E002", e)])?;
+    Ok((row.to_json(true), vec![]))
+}
+
+fn op_evaluate_parameter_grid(req: &Value) -> Reply {
+    let b = parse_bounds(&req["bounds"])?;
+    let p = p_map(&req["probabilities"])?;
+    if p.len() != b.observables.0.len() || b.observables.symbols().any(|k| !p.contains_key(k)) {
+        return Err(vec![err_value("E001", "missing or unknown observable")]);
+    }
+    let points = req["points"]
+        .as_array()
+        .ok_or_else(|| vec![err_value("E001", "expected an array of parameter points")])?;
+    let results = points
+        .iter()
+        .map(|point| {
+            // The R layer validates the shape and can send a per-point error message.
+            let result = if let Some(error) = point.as_str() {
+                Err(error.to_owned())
+            } else {
+                p_map(point)
+                    .map_err(|e| {
+                        e[0]["message"]
+                            .as_str()
+                            .unwrap_or("invalid parameter point")
+                            .to_owned()
+                    })
+                    .and_then(|theta| evaluate_with_parameters(&b, &p, &theta))
+            };
+            match result {
+                Ok(row) => json!({"result": row.to_json(true), "error": null}),
+                Err(error) => json!({"result": null, "error": error}),
+            }
+        })
+        .collect();
+    Ok((Value::Array(results), vec![]))
+}
+
 /// Evaluate both the true effect and the bounds against the same exact draw.
 fn op_simulate(req: &Value) -> Reply {
     let b = parse_bounds(&req["bounds"])?;
@@ -517,6 +565,7 @@ fn op_check_constraints(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> 
             let t = co_bounds::Term {
                 constant: c.constant.clone(),
                 coefficients: c.coefficients.clone(),
+                parameter_coefficients: c.parameter_coefficients.clone(),
                 label: None,
                 active: None,
             };
@@ -1148,7 +1197,7 @@ fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     Ok((
         json!({
             "engine_version": env!("CARGO_PKG_VERSION"),
-            "schema_versions": {"cobound": "1.1.0", "bound_result": "1.1.0"},
+            "schema_versions": {"cobound": "1.1.0", "bound_result": "1.2.0"},
             "backends": ["cddlib", "lrslib"],
             "api_version": "1",
             "r_package": env!("CARGO_PKG_VERSION"),
@@ -1169,6 +1218,8 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         "solve" => op_solve(req),
         "solve_at" => op_solve_at(req),
         "evaluate" => op_evaluate(req),
+        "evaluate_bounds" => op_evaluate_bounds(req),
+        "evaluate_parameter_grid" => op_evaluate_parameter_grid(req),
         "simulate" => op_simulate(req),
         "check_constraints" => op_check_constraints(req),
         "export" => op_export(req),

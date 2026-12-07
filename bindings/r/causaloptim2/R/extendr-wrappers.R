@@ -15,5 +15,4 @@ co_api <- function(request) .Call(wrap__co_api, request)
 #' @export
 co_bounds_text <- function(bounds_json) .Call(wrap__co_bounds_text, bounds_json)
 
-
 # nolint end

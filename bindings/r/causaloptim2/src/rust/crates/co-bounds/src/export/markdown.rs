@@ -83,6 +83,13 @@ pub fn render(b: &BoundResult, o: &ExportOptions) -> String {
     }
     bound_md(&mut out, b, "Lower bound", &b.lower, o);
     bound_md(&mut out, b, "Upper bound", &b.upper, o);
+    if b.joint_domain.is_some() {
+        out.push_str("## Joint feasibility and parameter ranges\n\n");
+        for line in super::joint_lines(b) {
+            let _ = writeln!(out, "- {}", md_code(&line));
+        }
+        out.push('\n');
+    }
     let name = display_name(b);
     let _ = writeln!(out, "## Testable implications\n");
     if b.observable_constraints.is_empty() {

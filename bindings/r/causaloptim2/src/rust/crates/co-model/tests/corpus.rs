@@ -350,8 +350,8 @@ fn render(
     );
     let _ = writeln!(
         r,
-        "* Golden corpus (`corpus/`, card F3): {} `.cobound` files, all loaded and checked by `tests/corpus.rs` \
-         (table at the end).",
+        "* Corpus (`corpus/`): {} `.cobound` files, all loaded and checked by `tests/corpus.rs` \
+         (table at the end). This includes hand-authored sensitivity cases, which are not 1.x reference cases.",
         corpus.len()
     );
     let _ = writeln!(
@@ -420,7 +420,7 @@ fn render(
     }
     for (title, rows) in [
         ("`spec/examples/`", examples),
-        ("Golden corpus (`corpus/`)", corpus),
+        ("Corpus (`corpus/`)", corpus),
     ] {
         let _ = writeln!(r, "\n## {title}\n");
         if rows.is_empty() {

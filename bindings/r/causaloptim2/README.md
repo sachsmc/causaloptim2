@@ -60,6 +60,14 @@ decimal — not as the exact fraction; use the character form above.
 | Input and output | `read_cobound()`, `write_cobound()`, `read_bounds()`, `write_bounds()`, `to_json()`, `from_json()`, `model_hash()` |
 | causaloptim 1.x | `from_causaloptim()`, `parameter_names_1x()` |
 
+For a sensitivity model with declared parameters, `solve()` and
+`solve_cobound()` produce a schema 1.2 result. Use
+`evaluate_bounds(b, probs, parameters = c(delta = "1/2"))` with all observable
+and parameter coordinates. `evaluate_parameter_grid(b, probs, points)` takes
+a list of parameter maps and returns a `result` or an `error` for each point,
+in input order. Both use exact rational arithmetic and reject points outside
+the joint domain, even if each parameter is within its declared range.
+
 ## Migrating from causaloptim 1.x
 
 `from_causaloptim()` takes a 1.x igraph (with its `leftside`, `latent`,

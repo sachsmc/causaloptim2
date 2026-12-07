@@ -4,7 +4,7 @@
 Run from the monorepo root:
     python3 bindings/r/causaloptim2/tools/sync_crates.py
 
-Copies crates/{co-model,co-query,co-lp,co-bounds,co-poly} into
+Copies crates/{co-model,co-query,co-lp,co-bounds,co-poly,co-cert} into
 bindings/r/causaloptim2/src/rust/crates/, stripping workspace
 inheritance (version.workspace etc.) so the copies build standalone
 as path dependencies of the extendr FFI crate. Re-run when the core
