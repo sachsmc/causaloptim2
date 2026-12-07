@@ -56,6 +56,59 @@ fn bool_opt(opts: &Map<String, Value>, key: &str, default: bool) -> Result<bool,
     }
 }
 
+/// Bound-result schema version of a result with the full model embedded (schema 1.4).
+const EMBEDDED_SCHEMA_VERSION: &str = "1.4.0";
+
+/// Generic witnesses are tagged `origin: "attained"`, witnesses at one data point
+/// are tagged `origin: "data"`. Untagged witnesses are conservatively treated as data-specific.
+fn is_data_specific_witness(entry: &Value) -> bool {
+    if entry.get("origin").and_then(Value::as_str) != Some("attained") {
+        return true;
+    }
+    if entry.get("data_specific").and_then(Value::as_bool) == Some(true) {
+        return true;
+    }
+    matches!(
+        entry.get("method").and_then(Value::as_str),
+        Some("at_data" | "certify_at" | "data" | "at")
+    )
+}
+
+/// Tag every untagged sharpness witness as generic (`origin: "attained"`) so stripping
+/// can tell it apart from a data-specific witness (schema-compatible: sharpness items
+/// allow additional properties).
+fn tag_attained_witnesses(v: &mut Value) {
+    if let Some(sharpness) = v
+        .get_mut("certificates")
+        .and_then(|c| c.get_mut("sharpness"))
+        .and_then(Value::as_array_mut)
+    {
+        for entry in sharpness.iter_mut() {
+            if entry.get("origin").is_none() {
+                if let Some(obj) = entry.as_object_mut() {
+                    obj.insert("origin".into(), Value::String("attained".into()));
+                }
+            }
+        }
+    }
+}
+
+/// Remove data-specific and untagged sharpness witnesses, retaining tagged generic ones.
+fn strip_data_witnesses(v: &mut Value) {
+    if let Some(sharpness) = v
+        .get_mut("certificates")
+        .and_then(|c| c.get_mut("sharpness"))
+        .and_then(Value::as_array_mut)
+    {
+        sharpness.retain(|entry| !is_data_specific_witness(entry));
+    }
+}
+
+/// Validate the complete input, including its embedded-model hash.
+fn parse_any_bound_result(value: &Value) -> Result<AnyBoundResult, String> {
+    AnyBoundResult::from_json_any(&value.to_string()).map_err(|e| e.to_string())
+}
+
 // co-lp and co-bounds diagnostics use byte offsets; the engine uses UTF-16.
 fn model_spans(mut diagnostics: Vec<Diagnostic>, model: &co_model::Model) -> Vec<Diagnostic> {
     for d in &mut diagnostics {
@@ -91,7 +144,15 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
     let o = options(req)?;
     check_keys(
         o,
-        &["backend", "prune", "hyperarc", "certificates", "timeout_ms"],
+        &[
+            "backend",
+            "prune",
+            "hyperarc",
+            "certificates",
+            "timeout_ms",
+            "omit_model",
+            "include_model",
+        ],
         "solve",
     )?;
     let mut backend = AutoBackend::default();
@@ -111,6 +172,23 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
     let prune = bool_opt(o, "prune", true)?;
     let hyperarc = bool_opt(o, "hyperarc", false)?;
     let certificates = bool_opt(o, "certificates", false)?;
+    // Embed the full model by default (schema 1.4); `omit_model: true` or
+    // `include_model: false` suppresses it. Giving both is an error.
+    let include_model = match (
+        o.contains_key("omit_model"),
+        o.contains_key("include_model"),
+    ) {
+        (true, true) => {
+            return Err(error(
+                INPUT,
+                "omit_model and include_model must not both be given",
+            ))
+        }
+        (true, false) => !bool_opt(o, "omit_model", false)?,
+        (false, true) => bool_opt(o, "include_model", true)?,
+        (false, false) => true,
+    };
+    let raw_model = req.get("model").cloned();
     if req.get("timeout_ms").is_some() && o.contains_key("timeout_ms") {
         return Err(error(INPUT, "timeout_ms must not be supplied twice"));
     }
@@ -141,7 +219,20 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
             .map_err(|e| error("C401", format!("{e}")))?;
     }
     let diagnostics = model_spans(s.diagnostics, &m);
-    let result = serde_json::to_value(s.result).map_err(|e| error(INPUT, e.to_string()))?;
+    let mut result = serde_json::to_value(s.result).map_err(|e| error(INPUT, e.to_string()))?;
+    if certificates {
+        tag_attained_witnesses(&mut result);
+    }
+    if include_model {
+        // Preserve the incoming raw value verbatim (metadata/layout intact).
+        if let (Some(raw), Some(obj)) = (&raw_model, result.as_object_mut()) {
+            obj.insert("model".into(), raw.clone());
+            obj.insert(
+                "schema_version".into(),
+                Value::String(EMBEDDED_SCHEMA_VERSION.into()),
+            );
+        }
+    }
     Ok((result, diagnostics))
 }
 
@@ -161,8 +252,8 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
     let value = req
         .get("bounds")
         .ok_or_else(|| error(INPUT, "bounds is required"))?;
-    let b = AnyBoundResult::from_json_any(&value.to_string())
-        .map_err(|e| error(INPUT, format!("invalid bounds: {e}")))?;
+    let b =
+        parse_any_bound_result(value).map_err(|e| error(INPUT, format!("invalid bounds: {e}")))?;
     let kinds: Vec<_> = ["probabilities", "counts", "rows"]
         .into_iter()
         .filter(|k| req.get(k).is_some())
@@ -649,17 +740,74 @@ pub(crate) fn export(req: &Value) -> ApiResult {
     let f: render::Format = format
         .parse()
         .map_err(|e: render::ExportError| error(INPUT, e.to_string()))?;
+    // `strip_data_certificates` (alias `strip_data_specific_certificates`) removes only
+    // explicitly data-specific sharpness witnesses; it is accepted for every bound export
+    // and is a no-op for formats that do not emit certificates.
+    const STRIP_KEYS: &[&str] = &[
+        "strip_data_certificates",
+        "strip_data_specific_certificates",
+    ];
+    let strip_data = match STRIP_KEYS.iter().filter(|k| o.contains_key(**k)).count() {
+        0 => false,
+        1 => {
+            let key = STRIP_KEYS.iter().find(|k| o.contains_key(**k)).unwrap();
+            bool_opt(o, key, false)?
+        }
+        _ => return Err(error(
+            INPUT,
+            "strip_data_certificates and strip_data_specific_certificates must not both be given",
+        )),
+    };
     // Validate option applicability rather than silently letting an exporter ignore it.
     let allowed: &[&str] = match f {
-        render::Format::Latex => &["prob", "notation", "env", "standalone", "uppercase"],
-        render::Format::Mathml => &["prob", "notation", "standalone", "uppercase"],
-        render::Format::Markdown => &["prob", "notation", "uppercase", "math"],
-        render::Format::Text => &["uppercase", "style", "order"],
-        render::Format::Json => &[],
-        _ => &["name"],
+        render::Format::Latex => &[
+            "prob",
+            "notation",
+            "env",
+            "standalone",
+            "uppercase",
+            "strip_data_certificates",
+            "strip_data_specific_certificates",
+        ],
+        render::Format::Mathml => &[
+            "prob",
+            "notation",
+            "standalone",
+            "uppercase",
+            "strip_data_certificates",
+            "strip_data_specific_certificates",
+        ],
+        render::Format::Markdown => &[
+            "prob",
+            "notation",
+            "uppercase",
+            "math",
+            "strip_data_certificates",
+            "strip_data_specific_certificates",
+        ],
+        render::Format::Text => &[
+            "uppercase",
+            "style",
+            "order",
+            "strip_data_certificates",
+            "strip_data_specific_certificates",
+        ],
+        render::Format::Json => &[
+            "strip_data_certificates",
+            "strip_data_specific_certificates",
+        ],
+        _ => &[
+            "name",
+            "strip_data_certificates",
+            "strip_data_specific_certificates",
+        ],
     };
     check_keys(o, allowed, "export")?;
-    let opts = render::ExportOptions::from_json(&Value::Object(o.clone()))
+    let mut export_opts_map = o.clone();
+    for k in STRIP_KEYS {
+        export_opts_map.remove(*k);
+    }
+    let opts = render::ExportOptions::from_json(&Value::Object(export_opts_map))
         .map_err(|e| error(INPUT, e.to_string()))?;
     if f == render::Format::Markdown
         && !opts.math
@@ -681,8 +829,12 @@ pub(crate) fn export(req: &Value) -> ApiResult {
     let value = req
         .get("bounds")
         .ok_or_else(|| error(INPUT, "bounds is required"))?;
-    let b = co_bounds::AnyBoundResult::from_json_any(&value.to_string())
-        .map_err(|e| error(INPUT, format!("invalid bounds: {e}")))?;
+    let mut value = value.clone();
+    if strip_data {
+        strip_data_witnesses(&mut value);
+    }
+    let b =
+        parse_any_bound_result(&value).map_err(|e| error(INPUT, format!("invalid bounds: {e}")))?;
     let result = render::export_any(&b, f, &opts).map_err(|e| error(INPUT, e.to_string()))?;
     Ok((
         serde_json::to_value(result).map_err(|e| error(INPUT, e.to_string()))?,
@@ -718,7 +870,8 @@ mod tests {
     #[test]
     fn solve_matches_cli_core_and_certificates_verify() {
         let m = model_value();
-        let req = json!({"model":m,"options":{"backend":"cddlib","prune":false,"hyperarc":false}});
+        // omit_model: the result must equal the core result exactly.
+        let req = json!({"model":m,"options":{"backend":"cddlib","prune":false,"hyperarc":false,"omit_model":true}});
         let (actual, diagnostics) = solve(&req).unwrap();
         let typed = model(&req).unwrap();
         let solved = co_bounds::solve(
@@ -734,12 +887,121 @@ mod tests {
         assert_eq!(diagnostics, solved.diagnostics);
         let (_, default_diags) = solve(&json!({"model":m})).unwrap();
         assert!(!default_diags.iter().any(|d| d.code == "W301"));
-        let (certified, _) =
-            solve(&json!({"model":m,"options":{"prune":false,"certificates":true}})).unwrap();
+        let (certified, _) = solve(
+            &json!({"model":m,"options":{"prune":false,"certificates":true,"omit_model":true}}),
+        )
+        .unwrap();
         let b = BoundResult::from_json_str(&certified.to_string()).unwrap();
         assert!(b.certificates.is_some());
         let lp = co_cert::lp_of_result(&typed, &b).unwrap();
         co_cert::verify_bound_result(&b, &lp).unwrap();
+    }
+
+    #[test]
+    fn solve_embeds_model_by_default_preserving_metadata_and_layout() {
+        let m = json!({"schema_version":"1.0.0",
+            "metadata":{"title":"t","authors":["a"]},
+            "layout":{"nodes":{"X":{"x":1,"y":2}}},
+            "variables":[{"name":"X","levels":2},{"name":"Y","levels":2}],
+            "edges":[{"from":"X","to":"Y"}], "latent_sets":[{"members":["X","Y"]}], "query":"ATE(X -> Y)"});
+        // Default: embedded, schema 1.4, raw model verbatim.
+        let (actual, _) = solve(&json!({"model":m})).unwrap();
+        assert_eq!(actual["schema_version"], "1.4.0");
+        assert_eq!(actual["model"], m);
+        assert_eq!(actual["model"]["metadata"]["title"], "t");
+        assert_eq!(actual["model"]["layout"]["nodes"]["X"]["x"], 1);
+        // omit_model / include_model: false suppress it; include_model: true forces it.
+        let (omitted, _) = solve(&json!({"model":m,"options":{"omit_model":true}})).unwrap();
+        assert!(omitted.get("model").is_none());
+        assert_eq!(omitted["schema_version"], "1.0.0");
+        let (omitted2, _) = solve(&json!({"model":m,"options":{"include_model":false}})).unwrap();
+        assert!(omitted2.get("model").is_none());
+        let (included, _) = solve(&json!({"model":m,"options":{"include_model":true}})).unwrap();
+        assert_eq!(included["model"], m);
+        assert_eq!(included["schema_version"], "1.4.0");
+        // Both given is an error; non-boolean values are rejected.
+        assert!(
+            solve(&json!({"model":m,"options":{"omit_model":true,"include_model":true}})).is_err()
+        );
+        assert!(solve(&json!({"model":m,"options":{"omit_model":"yes"}})).is_err());
+        assert!(solve(&json!({"model":m,"options":{"include_model":0}})).is_err());
+    }
+
+    #[test]
+    fn solve_tags_generic_witnesses_and_export_strips_only_data_specific() {
+        let m = model_value();
+        let (certified, _) =
+            solve(&json!({"model":m,"options":{"prune":false,"certificates":true}})).unwrap();
+        assert_eq!(certified["schema_version"], "1.4.0");
+        let sharpness = certified["certificates"]["sharpness"].as_array().unwrap();
+        assert!(!sharpness.is_empty());
+        assert!(sharpness.iter().all(|w| w["origin"] == "attained"));
+        // Inject a data-specific witness (certify_at output shape, explicitly tagged).
+        let mut with_data = certified.clone();
+        let mut data_witness = sharpness[0].clone();
+        data_witness["origin"] = json!("data");
+        with_data["certificates"]["sharpness"]
+            .as_array_mut()
+            .unwrap()
+            .push(data_witness);
+        // Without stripping, the data witness survives the JSON export.
+        let (kept, _) = export(&json!({"bounds":with_data,"format":"json"})).unwrap();
+        let kept_doc: Value = serde_json::from_str(kept["text"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            kept_doc["certificates"]["sharpness"]
+                .as_array()
+                .unwrap()
+                .len(),
+            sharpness.len() + 1
+        );
+        assert_eq!(kept_doc["model"], certified["model"]);
+        // With stripping, only the data witness goes; generic witnesses and validity stay.
+        let (stripped, _) = export(
+            &json!({"bounds":with_data,"format":"json","options":{"strip_data_certificates":true}}),
+        )
+        .unwrap();
+        let stripped_doc: Value = serde_json::from_str(stripped["text"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            stripped_doc["certificates"]["sharpness"]
+                .as_array()
+                .unwrap()
+                .len(),
+            sharpness.len()
+        );
+        assert!(stripped_doc["certificates"]["sharpness"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .all(|w| w["origin"] == "attained"));
+        assert_eq!(
+            stripped_doc["certificates"]["validity"],
+            certified["certificates"]["validity"]
+        );
+        // The alias works; stripping generic-only certificates removes nothing.
+        let (stripped2, _) = export(
+            &json!({"bounds":certified,"format":"json","options":{"strip_data_specific_certificates":true}}),
+        )
+        .unwrap();
+        let stripped2_doc: Value =
+            serde_json::from_str(stripped2["text"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            stripped2_doc["certificates"]["sharpness"]
+                .as_array()
+                .unwrap()
+                .len(),
+            sharpness.len()
+        );
+        // Stripping also applies before a non-JSON export (no-op there, must succeed).
+        assert!(export(
+            &json!({"bounds":with_data,"format":"text","options":{"strip_data_certificates":true}})
+        )
+        .is_ok());
+        // Bad strip options are rejected.
+        assert!(export(
+            &json!({"bounds":with_data,"format":"json","options":{"strip_data_certificates":"yes"}})
+        )
+        .is_err());
+        assert!(export(&json!({"bounds":with_data,"format":"json","options":{"strip_data_certificates":true,"strip_data_specific_certificates":true}})).is_err());
     }
 
     #[test]

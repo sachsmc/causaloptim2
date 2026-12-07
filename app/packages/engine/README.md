@@ -73,8 +73,9 @@ the JSON request. The response is the JSON response string. Cancellation invokes
 Pruning defaults to true; parameterized models skip it and record the effective option.
 Hyperarc is a solve-time, side-specific encoding and may increase the column count;
 it is not available with symbolic parameters (`B307`).
-A bounds-only certificate request can return embedded certificates with `W401`
-(unverified); constructing new or data-specific certificates needs the original model.
+Bounds-only certificate requests reconstruct and verify certificates from the embedded model;
+a missing model returns `C401`. A differing engine version produces `W401` but verification
+still runs. The embedded model includes variable names, metadata and layout.
 Browser cancellation terminates the worker. Native cancellation discards a running
 result but cannot interrupt the cddlib call, which remains queued ahead of later work.
 

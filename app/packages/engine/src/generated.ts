@@ -66,9 +66,9 @@ export type ModelUsed = { sides?: Sides, latent_sets_used?: Array<Array<string>>
 
 export type Provenance = { engine: string, engine_version: string, model_hash: string, backend?: string, options?: Record<string, unknown>, created?: string, note?: string, };
 
-export type BoundResult = { $schema?: string, schema_version: string, query: string, query_expanded?: string, constraints?: Array<string>, lower: AffineExtremum, upper: AffineExtremum, observables: Record<string, ObservableInfo>, observable_constraints?: Array<ObservableConstraint>, parameters?: Record<string, ParameterRange>, joint_domain?: Array<JointConstraint>, sharpness: Sharpness, model_used?: ModelUsed, certificates?: unknown, provenance: Provenance, extensions?: Record<string, unknown>, };
+export type BoundResult = { $schema?: string, schema_version: string, query: string, query_expanded?: string, constraints?: Array<string>, lower: AffineExtremum, upper: AffineExtremum, observables: Record<string, ObservableInfo>, observable_constraints?: Array<ObservableConstraint>, parameters?: Record<string, ParameterRange>, joint_domain?: Array<JointConstraint>, sharpness: Sharpness, relaxation?: unknown, model_used?: ModelUsed, certificates?: unknown, model?: Cobound, provenance: Provenance, extensions?: Record<string, unknown>, };
 
-export type AnyBoundResult = { $schema?: string, schema_version: string, query: string, query_expanded?: string, constraints?: Array<string>, lower: BoundExpr, upper: BoundExpr, observables: Record<string, ObservableInfo>, observable_constraints?: Array<ObservableConstraint>, parameters?: Record<string, ParameterRange>, joint_domain?: Array<JointConstraint>, sharpness: Sharpness, model_used?: ModelUsed, certificates?: unknown, provenance: Provenance, extensions?: Record<string, unknown>, };
+export type AnyBoundResult = { $schema?: string, schema_version: string, query: string, query_expanded?: string, constraints?: Array<string>, lower: BoundExpr, upper: BoundExpr, observables: Record<string, ObservableInfo>, observable_constraints?: Array<ObservableConstraint>, parameters?: Record<string, ParameterRange>, joint_domain?: Array<JointConstraint>, sharpness: Sharpness, relaxation?: unknown, model_used?: ModelUsed, certificates?: unknown, model?: Cobound, provenance: Provenance, extensions?: Record<string, unknown>, };
 
 export type CovariateResult = { covariate: string, levels: number, role: string, base_derived: boolean, cm: BoundResult, ca: AnyBoundResult, co: unknown, co_constraints_checked: unknown, hint: unknown, at_data: unknown, audit: unknown, verdicts: unknown, notes: Array<string>, };
 
@@ -76,7 +76,7 @@ export type CompileOptions = { hyperarc?: boolean, merge_columns?: boolean, };
 
 export type Backend = "auto" | "cddlib" | "lrslib" | "native";
 
-export type SolveOptions = { backend?: Backend, prune?: boolean, hyperarc?: boolean, certificates?: boolean, timeout_ms?: number, };
+export type SolveOptions = { backend?: Backend, prune?: boolean, hyperarc?: boolean, certificates?: boolean, omit_model?: boolean, include_model?: boolean, timeout_ms?: number, };
 
 export type ExplainStep = "response_types" | "p_matrix" | "alpha" | "lp" | "dual_vertices" | "term_map";
 

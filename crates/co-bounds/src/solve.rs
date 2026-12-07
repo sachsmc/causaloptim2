@@ -839,6 +839,8 @@ pub fn solve(
         sharpness: sharpness_value,
         model_used: Some(model_used),
         relaxation,
+        // No automatic embedding: callers opt in via `BoundResult::embed_model`.
+        model: None,
         certificates: None,
         provenance: Provenance {
             engine: "causaloptim2".into(),

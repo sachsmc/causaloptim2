@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 
 use co_bounds::ast::{
     AnyBoundResult, Average, Bound, BoundExpr, BoundResult, Observable, ObservableConstraint,
-    ObservableDict, Sharpness, SharpnessLabel, SharpnessReason, Stratum, Term,
+    ObservableDict, Sharpness, SharpnessLabel, SharpnessReason, Stratum, Term, SCHEMA_VERSION_1_4,
     SCHEMA_VERSION_AVERAGE,
 };
 use serde_json::json;
@@ -240,7 +240,13 @@ pub fn average_bounds(
     };
     Ok(BoundResult {
         schema: None,
-        schema_version: SCHEMA_VERSION_AVERAGE.to_string(),
+        // An embedded base model is preserved (schema 1.4); without one, the average is
+        // the plain 1.1 average document.
+        schema_version: if base.model.is_some() {
+            SCHEMA_VERSION_1_4.to_string()
+        } else {
+            SCHEMA_VERSION_AVERAGE.to_string()
+        },
         query: base.query.clone(),
         query_expanded: base.query_expanded.clone(),
         constraints: base.constraints.clone(),
@@ -281,6 +287,8 @@ pub fn average_bounds(
         // The base relaxation report labels the base bound; the average has its own label
         // (Props. 1-2), so the report is not carried over (the base label is in the reasons).
         relaxation: None,
+        // The base embedded model (if any) still is the model the provenance hash refers to.
+        model: base.model.clone(),
         certificates: None,
         provenance,
         extensions: None,

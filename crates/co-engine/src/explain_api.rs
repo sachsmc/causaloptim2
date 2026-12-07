@@ -410,97 +410,24 @@ fn probabilities(
         .collect()
 }
 
-// Bound results do not contain the response-type matrix or objective. Stored certificates
-// can be returned, but cannot be verified, reconstructed, or retargeted at new data here.
-fn stored_certificates(b: &BoundResult, selected: &[Side]) -> ApiResult {
-    let mut value = b.certificates.clone().ok_or_else(|| {
-        error(
-            "C401",
-            "bounds contain no certificates; supply the model to construct them",
+/// Engine that produced `b` vs the running engine. A mismatch is a warning, not an
+/// error: the certificates are still reconstructed from the model and verified
+/// exactly against the running engine's LP, so a stale `engine_version` cannot
+/// smuggle in unverified claims — but the caller should know the bound terms
+/// originated elsewhere.
+fn version_warning(b: &BoundResult) -> Option<co_lp::Diagnostic> {
+    let running = env!("CARGO_PKG_VERSION");
+    let produced = b.provenance.engine_version.as_str();
+    (produced != running).then(|| {
+        co_lp::Diagnostic::new(
+            "W401",
+            co_lp::diag::Severity::Warning,
+            format!(
+                "bound result was produced by engine {produced}, running engine is {running}; \
+                 continuing — certificates were reconstructed from the model and verified with the running engine"
+            ),
         )
-    })?;
-    let obj = value
-        .as_object_mut()
-        .ok_or_else(|| error("C401", "bounds certificates must be an object"))?;
-    let mut coverage = BTreeSet::new();
-    for field in ["validity", "sharpness", "unattained"] {
-        let Some(v) = obj.get_mut(field) else {
-            continue;
-        };
-        let entries = v
-            .as_array_mut()
-            .ok_or_else(|| error("C401", format!("certificates.{field} must be an array")))?;
-        for entry in entries.iter() {
-            let side = match entry.get("bound").and_then(Value::as_str) {
-                Some("lower") => Side::Lower,
-                Some("upper") => Side::Upper,
-                _ => return Err(error("C401", format!("invalid {field} bound"))),
-            };
-            let term = entry
-                .get("term")
-                .and_then(Value::as_u64)
-                .and_then(|n| usize::try_from(n).ok())
-                .ok_or_else(|| error("C401", format!("invalid {field} term")))?;
-            let bound = if side == Side::Lower {
-                &b.lower
-            } else {
-                &b.upper
-            };
-            if term >= bound.terms.len() {
-                return Err(error("C401", format!("{field} term is out of range")));
-            }
-            let fields: &[&str] = match field {
-                "validity" => &["dual"],
-                "sharpness" => &["at", "primal"],
-                _ => &[],
-            };
-            for name in fields {
-                let values = entry
-                    .get(*name)
-                    .and_then(Value::as_object)
-                    .ok_or_else(|| error("C401", format!("{field}.{name} must be an object")))?;
-                for x in values.values() {
-                    let text = x.as_str().ok_or_else(|| {
-                        error(
-                            "C401",
-                            format!("{field}.{name} values must be rational strings"),
-                        )
-                    })?;
-                    num::parse_canonical(text).map_err(|e| error("C401", e))?;
-                }
-                if *name == "at"
-                    && (values.len() != b.observables.0.len()
-                        || b.observables.0.iter().any(|(s, _)| !values.contains_key(s)))
-                {
-                    return Err(error("C401", "sharpness.at must contain every observable"));
-                }
-            }
-            if field == "validity" {
-                coverage.insert((side.as_str().to_string(), term));
-            }
-        }
-        entries.retain(|e| selected.iter().any(|s| e["bound"] == s.as_str()));
-    }
-    for side in selected {
-        let bound = if *side == Side::Lower {
-            &b.lower
-        } else {
-            &b.upper
-        };
-        for term in 0..bound.terms.len() {
-            if !coverage.contains(&(side.as_str().to_string(), term)) {
-                return Err(error(
-                    "C401",
-                    format!(
-                        "stored certificates lack validity for {} term {term}; supply the model",
-                        side.as_str()
-                    ),
-                ));
-            }
-        }
-    }
-    Ok((value, vec![co_lp::Diagnostic::new("W401", co_lp::diag::Severity::Warning,
-        "Stored certificates were returned without verification; supply the model to reconstruct and verify the LP.")]))
+    })
 }
 
 pub(crate) fn certificates(req: &Value) -> ApiResult {
@@ -511,24 +438,21 @@ pub(crate) fn certificates(req: &Value) -> ApiResult {
             "certificate timeouts are not supported by this backend",
         ));
     }
-    if req.get("model").is_none() {
-        let v = req
-            .get("bounds")
-            .ok_or_else(|| error("C401", "model or bounds is required"))?;
+    let (m, result, lp, mut certs, diagnostics) = if let Some(v) = req.get("bounds") {
         let b =
             BoundResult::from_json_str(&v.to_string()).map_err(|e| error("C401", e.to_string()))?;
-        if req.get("at").is_some() {
-            return Err(error(
-                "C401",
-                "a model is required to construct and verify witnesses at supplied probabilities",
-            ));
-        }
-        return stored_certificates(&b, &selected);
-    }
-    let m = model(req)?;
-    let (result, lp, mut certs, diagnostics) = if let Some(v) = req.get("bounds") {
-        let b =
-            BoundResult::from_json_str(&v.to_string()).map_err(|e| error("C401", e.to_string()))?;
+        let m = if req.get("model").is_some() {
+            model(req)?
+        } else {
+            let embedded = b.model.clone().ok_or_else(|| {
+                error(
+                    "C401",
+                    "bounds contain no embedded model and no model was supplied; certificates are reconstructed and verified against the model and are never returned unverified — supply the model",
+                )
+            })?;
+            co_model::Model::from_json_value(embedded)
+                .map_err(|e| error("C401", format!("embedded model in bounds is invalid: {e}")))?
+        };
         let lp = co_cert::lp_of_result(&m, &b).map_err(|e| error("C401", e.to_string()))?;
         let mut certs = Certificates::default();
         for side in &selected {
@@ -562,8 +486,10 @@ pub(crate) fn certificates(req: &Value) -> ApiResult {
                 }
             }
         }
-        (b, lp, certs, vec![])
+        let diagnostics = version_warning(&b).into_iter().collect::<Vec<_>>();
+        (m, b, lp, certs, diagnostics)
     } else {
+        let m = model(req)?;
         let solved = co_bounds::solve(&m, &SolveOptions::default(), &CddBackend)
             .map_err(|e| model_spans(e.diagnostics, &m))?;
         let lp = BoundsLp::from_problem(solved.compiled.problem())
@@ -576,7 +502,7 @@ pub(crate) fn certificates(req: &Value) -> ApiResult {
             &CddBackend,
         )
         .map_err(|e| error("C401", e.to_string()))?;
-        (solved.result, lp, certs, solved.diagnostics)
+        (m, solved.result, lp, certs, solved.diagnostics)
     };
     if let Some(at) = req.get("at") {
         let p = probabilities(at, &lp, &result)?;
@@ -613,7 +539,20 @@ pub(crate) fn certificates(req: &Value) -> ApiResult {
     certs.validity.retain(|c| selected.contains(&c.side));
     certs.sharpness.retain(|c| selected.contains(&c.side));
     certs.unattained.retain(|(s, _)| selected.contains(s));
-    Ok((certs.to_json(&lp), model_spans(diagnostics, &m)))
+    let mut value = certs.to_json(&lp);
+    let origin = if req.get("at").is_some() {
+        "data"
+    } else {
+        "attained"
+    };
+    if let Some(witnesses) = value.get_mut("sharpness").and_then(Value::as_array_mut) {
+        for witness in witnesses {
+            if let Some(obj) = witness.as_object_mut() {
+                obj.insert("origin".into(), json!(origin));
+            }
+        }
+    }
+    Ok((value, model_spans(diagnostics, &m)))
 }
 
 #[cfg(test)]
@@ -802,76 +741,131 @@ mod tests {
         assert_eq!(response["diagnostics"][0]["code"], "C401");
     }
 
-    #[test]
-    fn bounds_only_returns_stored_filtered_unverified_certificates() {
+    fn embedded_bounds() -> (Value, Value) {
         let m = model_json();
         let response = crate::solve_api::solve(
             &json!({"model":m,"options":{"certificates":true,"prune":false}}),
         )
         .unwrap()
         .0;
-        let original = response["certificates"].clone();
-        let (returned, warnings) = certificates(&json!({"bounds":response})).unwrap();
-        assert_eq!(returned, original);
-        assert_eq!(warnings[0].code, "W401");
-        let envelope: Value = serde_json::from_str(&crate::api::certificates(
-            &json!({"api_version":"1","bounds":response,"side":"upper"}).to_string(),
-        ))
-        .unwrap();
-        assert_eq!(envelope["ok"], true);
-        assert_eq!(envelope["diagnostics"][0]["code"], "W401");
-        assert!(envelope["result"]["validity"]
+        let mut embedded = response.clone();
+        embedded
+            .as_object_mut()
+            .unwrap()
+            .insert("model".into(), m.clone());
+        // An embedded model requires schema 1.4 (see `BoundResult::validate`).
+        embedded["schema_version"] = json!("1.4.0");
+        (m, embedded)
+    }
+
+    fn result_and_lp(embedded: &Value) -> (BoundResult, BoundsLp) {
+        let b = BoundResult::from_json_str(&embedded.to_string()).unwrap();
+        let model = co_model::Model::from_json_value(embedded["model"].clone()).unwrap();
+        let lp = co_cert::lp_of_result(&model, &b).unwrap();
+        (b, lp)
+    }
+
+    #[test]
+    fn bounds_only_embedded_model_roundtrip_verifies() {
+        let (_m, embedded) = embedded_bounds();
+        let (returned, diagnostics) = certificates(&json!({"bounds":embedded})).unwrap();
+        assert!(
+            diagnostics
+                .iter()
+                .all(|d| !d.message.contains("without verification")),
+            "verified certificates must not warn unverified: {diagnostics:?}"
+        );
+        let (b, lp) = result_and_lp(&embedded);
+        let mut with_certs = b.clone();
+        with_certs.certificates = Some(returned);
+        co_cert::verify_bound_result(&with_certs, &lp).unwrap();
+        let (filtered, _) = certificates(&json!({"bounds":embedded,"side":"upper"})).unwrap();
+        assert!(filtered["validity"]
             .as_array()
             .unwrap()
             .iter()
             .all(|v| v["bound"] == "upper"));
-        for side in ["lower", "upper"] {
-            let (filtered, _) = certificates(&json!({"bounds":response,"side":side})).unwrap();
-            for field in ["validity", "sharpness", "unattained"] {
-                if let Some(values) = filtered.get(field).and_then(Value::as_array) {
-                    let expected = original[field]
-                        .as_array()
-                        .unwrap()
-                        .iter()
-                        .filter(|x| x["bound"] == side)
-                        .cloned()
-                        .collect::<Vec<_>>();
-                    assert_eq!(*values, expected);
-                }
-            }
-        }
+        let mut q = vec![num::zero(); lp.n_cols()];
+        q[0] = num::one();
+        let point = lp.p_of(&q);
+        let at: Map<String, Value> = lp
+            .symbols
+            .iter()
+            .zip(&point)
+            .map(|(s, p)| (s.clone(), json!(num::to_string(p))))
+            .collect();
+        let (at_certs, _) =
+            certificates(&json!({"bounds":embedded,"at":at,"side":"lower"})).unwrap();
+        let parsed = Certificates::from_json(&at_certs, &lp).unwrap();
+        assert_eq!(parsed.sharpness.len(), 1);
+        assert_eq!(parsed.sharpness[0].side, Side::Lower);
+        assert_eq!(parsed.sharpness[0].at, point);
+        co_cert::verify_witness(
+            &lp,
+            &lp.dense_term(&b.lower.terms[parsed.sharpness[0].term])
+                .unwrap(),
+            &parsed.sharpness[0].at,
+            &parsed.sharpness[0].q,
+        )
+        .unwrap();
+    }
+
+    #[test]
+    fn bounds_only_embedded_model_tamper_is_c401() {
+        let (_m, embedded) = embedded_bounds();
+        let mut tampered = embedded.clone();
+        tampered["model"]["query"] = json!("ATE(Y -> X)");
+        let err = certificates(&json!({"bounds":tampered})).unwrap_err();
+        assert_eq!(err[0].code, "C401");
+        assert!(err[0].message.contains("model hash"), "{}", err[0].message);
+        let mut tampered = embedded.clone();
+        tampered["provenance"]["model_hash"] =
+            json!("sha256:0000000000000000000000000000000000000000000000000000000000000000");
+        let err = certificates(&json!({"bounds":tampered})).unwrap_err();
+        assert_eq!(err[0].code, "C401");
+    }
+
+    #[test]
+    fn bounds_only_without_embedded_model_is_c401_never_unverified() {
+        let m = model_json();
+        let response = crate::solve_api::solve(
+            &json!({"model":m,"options":{"certificates":true,"prune":false,"omit_model":true}}),
+        )
+        .unwrap()
+        .0;
+        assert!(response.get("model").is_none());
+        let err = certificates(&json!({"bounds":response})).unwrap_err();
+        assert_eq!(err[0].code, "C401");
         assert!(
-            certificates(&json!({"bounds":response,"at":{}})).unwrap_err()[0]
-                .message
-                .contains("model")
+            err[0].message.contains("no embedded model"),
+            "{}",
+            err[0].message
         );
-        let mut missing = response.clone();
-        missing.as_object_mut().unwrap().remove("certificates");
-        assert!(certificates(&json!({"bounds":missing})).is_err());
-        let mut incomplete = response.clone();
-        incomplete["certificates"]["validity"] = json!([]);
-        assert!(certificates(&json!({"bounds":incomplete})).is_err());
-        let mut one_side = response.clone();
-        one_side["certificates"]["validity"]
-            .as_array_mut()
+        let err = certificates(&json!({"bounds":response,"at":{}})).unwrap_err();
+        assert_eq!(err[0].code, "C401");
+        let (ok, _) = certificates(&json!({"model":m,"bounds":response,"side":"lower"})).unwrap();
+        assert!(ok["validity"]
+            .as_array()
             .unwrap()
-            .retain(|v| v["bound"] == "lower");
-        assert!(certificates(&json!({"bounds":one_side,"side":"lower"})).is_ok());
-        assert!(certificates(&json!({"bounds":one_side,"side":"upper"})).is_err());
-        let mut unattained = response.clone();
-        unattained["certificates"]["unattained"] =
-            json!([{"bound":"lower","term":0},{"bound":"upper","term":0}]);
-        let (only_upper, _) = certificates(&json!({"bounds":unattained,"side":"upper"})).unwrap();
-        assert_eq!(
-            only_upper["unattained"],
-            json!([{"bound":"upper","term":0}])
+            .iter()
+            .all(|v| v["bound"] == "lower"));
+    }
+
+    #[test]
+    fn bounds_engine_version_mismatch_warns_but_verifies() {
+        let (_m, mut embedded) = embedded_bounds();
+        embedded["provenance"]["engine_version"] = json!("0.0.0-old");
+        let (returned, diagnostics) = certificates(&json!({"bounds":embedded})).unwrap();
+        assert!(
+            diagnostics.iter().any(|d| d.code == "W401"
+                && d.message.contains("0.0.0-old")
+                && d.message.contains(env!("CARGO_PKG_VERSION"))),
+            "{diagnostics:?}"
         );
-        let mut malformed = response.clone();
-        malformed["certificates"]["validity"][0]["term"] = json!(999999);
-        assert!(certificates(&json!({"bounds":malformed})).is_err());
-        let mut malformed = response.clone();
-        malformed["certificates"]["sharpness"][0]["at"] = json!({});
-        assert!(certificates(&json!({"bounds":malformed})).is_err());
+        let (b, lp) = result_and_lp(&embedded);
+        let mut with_certs = b.clone();
+        with_certs.certificates = Some(returned);
+        co_cert::verify_bound_result(&with_certs, &lp).unwrap();
     }
 
     #[test]

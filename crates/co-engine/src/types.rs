@@ -337,10 +337,16 @@ pub struct BoundResult {
     pub joint_domain: Option<Vec<JointConstraint>>,
     pub sharpness: Sharpness,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "unknown")]
+    pub relaxation: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_used: Option<ModelUsed>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "unknown")]
     pub certificates: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "Cobound")]
+    pub model: Option<Value>,
     pub provenance: Provenance,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "Record<string, unknown>")]
@@ -371,10 +377,16 @@ pub struct AnyBoundResult {
     pub joint_domain: Option<Vec<JointConstraint>>,
     pub sharpness: Sharpness,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "unknown")]
+    pub relaxation: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_used: Option<ModelUsed>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "unknown")]
     pub certificates: Option<Value>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "Cobound")]
+    pub model: Option<Value>,
     pub provenance: Provenance,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "Record<string, unknown>")]
@@ -430,6 +442,10 @@ pub struct SolveOptions {
     pub hyperarc: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificates: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub omit_model: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub include_model: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[ts(type = "number")]
     pub timeout_ms: Option<u64>,

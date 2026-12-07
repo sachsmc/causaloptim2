@@ -41,7 +41,9 @@ implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
   codes `L2##` (E4, `co_lp::codes`) and solve codes `B3##` (E5, `co_bounds::codes`: `B301` backend failure, `B302` a
   dual polyhedron without vertices, `B303` no query, `B304` canonical model not buildable, `B305` contradictory
   constraints, `B306` hyperarc work limit exceeded (P3), `B307` hyperarc requested for a model with symbolic
-  parameters (P3)) and the certificate code `C401` (a certificate could not be produced or does not verify; CLI).
+  parameters (P3)) and the certificate code `C401` (a certificate could not be produced or does not verify; CLI) and the
+  certificate warning `W401` (the bound result was produced by a different engine version than the one verifying it;
+  verification still runs, §7).
   Pruning is solve-time only and is skipped for parameterised models (the dominance LP runs over the observable
   polytope only); `provenance.options.prune` records what actually ran, so it is `false` there.
 
@@ -151,20 +153,45 @@ All evaluation functions accept exactly one of `probs`, `counts` or `data`, and 
 
 Engine (card C1, `crates/co-cert`, MIT): `co_cert::certify` / `attach_certificates` (all terms; fills the bound result's
 `certificates`), `certify_at` (witnesses for the active terms at `p`), `verify_bound_result` with `lp_of_result` (exact
-re-check from the bound result and its model, no LP), `mint_at` (exact primal LP at `p`), and the 1.x vertex API
+re-check from the bound result and its model, no LP solved), `mint_at` (exact primal LP at `p`), and the 1.x vertex API
 `prepare_certificates`, `cell_certificate`, `cell_certificate_at_p`, `verify`. CLI: `causaloptim2 solve --certificates`,
-`causaloptim2 verify <bounds.json> --model <file.cobound>`. JSON shape: `bound-result.schema.json` `$defs/certificates`.
+`causaloptim2 verify <bounds.json>` (the bounds file alone is enough when it embeds its model, see below; `--model
+<file.cobound>` verifies against an external model instead). JSON shape: `bound-result.schema.json` `$defs/certificates`.
 
-Engine bounds-only requests return existing certificates for the selected side(s), with warning `W401`: the bound result
-does not contain the LP needed to verify them. Missing certificates, incomplete per-term validity, and bounds-only
-requests with `at` are rejected (`C401`); provide the model to construct or verify certificates and data-specific
-witnesses. Stored `unattained` entries are not certificates.
+#### Embedded model and certificate verification (schema 1.4)
+
+A bound result may carry the full model it was solved from in the top-level `model` member (bound-result schema 1.4; the
+`.cobound` document verbatim, presentation fields included). The canonical hash of that embedded model is required:
+`provenance.model_hash` must equal the canonical model hash (`spec/README.md` §4) of the embedded `model`, and readers,
+`validate.py` and certificate verification recompute it on every read/verify path — a tampered or mismatched embedded model
+fails validation and certificate verification even if the certificates themselves check out. Presentation fields
+(`metadata`, `layout`, `extensions`, variable labels and notes) travel with the embedded model and are preserved verbatim
+in the raw input, but they are ignored by the canonical hash, so they never change `model_hash`.
+
+Certificate requests over a bounds-only result reconstruct and verify, never trust: given `bounds` alone, the engine
+rebuilds the LP from the embedded model (or from an explicitly supplied `model`), re-derives the validity certificates
+and sharpness witnesses for the selected side(s) and verifies them exactly against that LP. Stored certificates are never
+returned unverified. If neither an embedded model nor a supplied `model` is available, the request is rejected with
+`C401`. If `provenance.engine_version` differs from the running engine's version, the response carries warning `W401`
+(producing engine vs running engine) and verification still runs and may succeed.
+
+Every sharpness witness carries an `origin` tag (an additional property of the sharpness item; the schema permits
+additional properties and documents the enum, `$defs/certificates` in `bound-result.schema.json`): generic witnesses
+produced by `solve --certificates` are tagged `origin: "attained"`; witnesses produced at one data point (`certify_at`,
+the engine `certificates` call with `at`) are explicitly tagged `origin: "data"`. Witnesses written by older versions
+carry no `origin`: their provenance is uncertain, so privacy-stripping treats them conservatively (below).
+
+Export privacy: `export --strip-data-certificates` (CLI) and the engine `export` options `strip_data_certificates` /
+`strip_data_specific_certificates` remove data-specific sharpness witnesses (`origin: "data"`), and — conservatively, for
+privacy — old untagged witnesses whose origin cannot be established. Generic `origin: "attained"` witnesses, validity
+certificates and `unattained` entries are kept, as is the embedded model. Stripping is the way to publish bounds without
+leaking the data point a witness was computed at; validity certificates contain no data-specific information.
 
 ## 8. Export
 
 | Purpose | R | Python | Formats |
 |---|---|---|---|
-| bounds as text or code | `export(b, format, file = NULL, ...)` | `co.export(b, format, file=None, **opts)` | `"latex"` (options `prob = "P"` or `"Pr"`, `env = "cases"` or `"align"`, `notation = "full"` (`P(X = 1 \| Z = 0)`) or `"subscript"` (`p_{1\|0}` plus a legend), `standalone`, `uppercase`), `"mathml"` (`prob`, `notation`, `standalone`, `uppercase`), `"markdown"` (`math = TRUE` for LaTeX blocks), `"text"` (`style = "report"` or `"1x"`, the causaloptim 1.x `MAX {...}` strings with 1.x parameter names, whose digit order is `order =` the 1.x graph variable order), `"json"` (bound-result), `"r"`, `"python"`, `"js"`, `"stan"`, `"julia"` (generated functions `NAME_lower`, `NAME_upper`, `NAME_check`, `NAME` named by `name =` (default `"bounds"`), observables as arguments in identifier form, the dictionary and model hash in comments). Rust: `co_bounds::export::{export, ExportOptions, Format}`; CLI: `causaloptim2 export <bounds.json> --format ...` |
+| bounds as text or code | `export(b, format, file = NULL, ...)` | `co.export(b, format, file=None, **opts)` | `"latex"` (options `prob = "P"` or `"Pr"`, `env = "cases"` or `"align"`, `notation = "full"` (`P(X = 1 \| Z = 0)`) or `"subscript"` (`p_{1\|0}` plus a legend), `standalone`, `uppercase`), `"mathml"` (`prob`, `notation`, `standalone`, `uppercase`), `"markdown"` (`math = TRUE` for LaTeX blocks), `"text"` (`style = "report"` or `"1x"`, the causaloptim 1.x `MAX {...}` strings with 1.x parameter names, whose digit order is `order =` the 1.x graph variable order), `"json"` (bound-result), `"r"`, `"python"`, `"js"`, `"stan"`, `"julia"` (generated functions `NAME_lower`, `NAME_upper`, `NAME_check`, `NAME` named by `name =` (default `"bounds"`), observables as arguments in identifier form, the dictionary and model hash in comments). Rust: `co_bounds::export::{export, ExportOptions, Format}`; CLI: `causaloptim2 export <bounds.json> --format ...` (with `--strip-data-certificates` for the §7 privacy stripping) |
 | LaTeX shortcut | `latex(b, prob = "P")` | `co.latex(b, prob="P")` | Same as `export(b, "latex")` |
 | LP files | `export_lp(problem, format, file = NULL, side = "lower", at = NULL)` | `co.export_lp(problem, format, file=None, side="lower", at=None)` | `"cdd_ine"` (dual H-rep, as fed to cddlib), `"lrs"`, `"mps"`, `"lp"` (CPLEX LP; numeric at `at = probs`), `"json"` |
 
@@ -228,7 +255,7 @@ only when co is sharp; equality at samples is reported only when both endpoints 
 | Purpose | R | Python | Notes |
 |---|---|---|---|
 | read/write project | `read_cobound(path)`, `write_cobound(m, path)` | `co.read_cobound(path)`, `co.write_cobound(m, path)` | Validates against `cobound.schema.json` plus the normative checks. Writes 2-space-indented UTF-8 JSON and keeps `metadata`/`layout`/`extensions` |
-| read/write results | `read_bounds(path)`, `write_bounds(b, path)` | `co.read_bounds(path)`, `co.write_bounds(b, path)` | bound-result JSON. `read_bounds()` → `evaluate()` needs no re-derivation (proposal §0) |
+| read/write results | `read_bounds(path)`, `write_bounds(b, path)` | `co.read_bounds(path)`, `co.write_bounds(b, path)` | bound-result JSON. `read_bounds()` → `evaluate()` needs no re-derivation (proposal §0). A schema 1.4 result with an embedded `model` round-trips verbatim; on read its canonical hash is required to match `provenance.model_hash` (§7) |
 | JSON strings | `to_json(x)`, `from_json(text)` | `x.to_json()`, `co.from_json(text)` | Model or bounds, dispatched on content |
 | model hash | `model_hash(m)` | `m.model_hash()` | `"sha256:…"` per `README.md` §4 |
 | 1.x conversion | `from_causaloptim(x, effectt = NULL, constraints = NULL)` | `co.from_causaloptim(graph, effectt, constraints=None)` | R: `x` is a 1.x `linearcausalproblem` (from `analyze_graph`/`create_linearcausalproblem`), a `causalmodel`, or an igraph with 1.x attributes (`leftside`, `latent`, `nvals`, `edge.monotone`). Python: `graph` is a 1.x-style edge list such as `"Z -+ X, X -+ Y, Ur -+ X, Ur -+ Y"`, or a dict exported by R `to_json(from_causaloptim(...))`. Returns the model plus `renames` (variable names changed for the 2.0 name rule) and `rewrites` (queries rewritten so that 2.0 path completion reproduces 1.1.0's, `query-language.md` §5.7). 1.x `Ul`/`Ur` vertices become latent sets, and `leftside` becomes a `sides` override only if it differs from the automatic assignment |
@@ -255,25 +282,29 @@ for condition explanations.
 
 **Long-running calls** (`solve`, `certificates`) accept `"timeout_ms"`. In the worker they post progress messages
 `{"type": "progress", "phase": "construct" | "enumerate" | "prune" | "certify", "fraction": 0.4}`. Cancellation
-terminates the worker (WASM) or calls `engine_cancel(job_id)` (Tauri; each request may carry `"job_id"`).
+terminates the worker (WASM) or calls `engine_cancel(job_id)` (Tauri; each request may carry `"job_id"`). Note the
+limit: on the native (Tauri) backend, `engine_cancel` cannot interrupt an in-flight cdd vertex enumeration — a job
+already enumerating in cdd runs to completion rather than being aborted mid-enumeration.
 
 | Function | Request fields | `result` |
 |---|---|---|
 | `compile` | `model` (a .cobound object), `options` (`hyperarc`, `merge_columns`) | `{"model_hash", "query_expanded", "constraints_canonical", "sides": {"left", "right"}, "alternatives": [...], "model_used": {...}, "sizes": {"n_response_types", "n_observables"}, "only_r": [{"term", "holds"}], "sharpness_preview": {...}}`. Never enumerates vertices: cheap enough to run on every edit for live diagnostics |
-| `solve` | `model`, `options` (`backend`, `prune`, `hyperarc`, `certificates`, `timeout_ms`) | a bound-result object (`bound-result.schema.json`) |
+| `solve` | `model`, `options` (`backend`, `prune`, `hyperarc`, `certificates`, `timeout_ms`, `omit_model`, `include_model`); by default the result embeds the full model (`model` member, raw input preserved verbatim, schema 1.4) — `omit_model: true` or `include_model: false` suppresses it, `include_model: true` forces it, giving both is an error; the CLI mirrors this: `causaloptim2 solve --certificates` embeds by default, with `--omit-model` to suppress and `--include-model` to force embedding even without `--certificates` (core `solve()` in §3 does not embed; callers opt in via `embed_model`) | a bound-result object (`bound-result.schema.json`) §7 |
 | `evaluate` | `bounds` (bound-result), exactly one of `probabilities` (`{symbol: rational or number}` or an array of such), `counts` (`{"variables": [...], "rows": [[levels..., count], ...]}`), `rows` (individual data: `{"variables": [...], "rows": [[levels...], ...]}`); `exact` | Affine: `{"rows": [{"lower", "upper", "lower_term", "upper_term", "lower_active", "upper_active", "valid", "violations": [index...]}]}`. Averaged: rows have `lower`, `upper`, `lower_detail`, `upper_detail`, `valid`, `violations`; details recursively contain `{value, active}` or `{value, strata: [{level, weight, bound}]}`. A zero-weight stratum has `bound: null`. Rationals are strings when `exact`, numbers otherwise |
 | `evaluate_with_parameters` | `bounds` (a schema 1.2 parameterized bound result), `probabilities` (one object, exactly the result's observables), `parameters` (named map of every declared parameter; see below), `exact` | one evaluation row `{"lower", "upper", "lower_term", "upper_term", "lower_active", "upper_active", "valid", "violations"}` (rational strings when `exact`, numbers otherwise). `valid` is always `true` and `violations` empty: the joint domain is checked before evaluating, so an infeasible, missing/unknown-parameter or otherwise invalid point fails the call (`ok: false`, diagnostic code `infeasible` / `invalid`) and is never returned as bounds |
 | `evaluate_parameter_grid` | `bounds` (schema 1.2), `probabilities` (one object; validated once at request level, not per point), `points` (array of named parameter maps, possibly empty), `exact` | `{"points": [{"index", "result", "error"}...]}` with **one entry per input point, in input order** (`index` = position in the request array). `result` is an evaluation row as above or `null`; `error` is `{"code": "infeasible" \| "invalid", "message": <Rust error string>}` or `null` — exactly one is non-null. A malformed `probabilities` object (missing/unknown observables) fails the whole request (`ok: false`, diagnostic code `invalid_request`), not each point |
-| `export` | `bounds` or `model` (for LP formats); `format` (`latex`, `mathml`, `markdown`, `text`, `json`, `r`, `python`, `js`, `stan`, `julia`, `cdd_ine`, `lrs`, `mps`, `lp`); `options` | `{"text", "mime", "filename"}` |
+| `export` | `bounds` or `model` (for LP formats); `format` (`latex`, `mathml`, `markdown`, `text`, `json`, `r`, `python`, `js`, `stan`, `julia`, `cdd_ine`, `lrs`, `mps`, `lp`); `options`, including `strip_data_certificates` / `strip_data_specific_certificates` (privacy stripping of §7; a no-op for formats that emit no certificates) | `{"text", "mime", "filename"}` |
 | `explain_data` | `model`, `steps` (subset of `response_types`, `p_matrix`, `alpha`, `lp`, `dual_vertices`, `term_map`), `limits` (max rows/cols) | `{"response_types": {"columns", "rows", "labels"}, "p_matrix": {"row_names", "col_names", "entries" (sparse [i, j, value])}, "alpha": {...}, "lp": {...}, "dual_vertices": {...}, "term_map": [{"vertex", "bound", "term"}], "citations": [{"step", "proposition", "theorem"}]}`. Entries as rational strings |
-| `certificates` | `model` or `bounds`, optional `at` (probabilities), `side` | the `certificates` object of the bound-result schema |
+| `certificates` | `model`, or `bounds` alone (LP reconstructed from the embedded `model`, or from an explicitly supplied `model`; neither → `C401`), optional `at` (probabilities; the witness produced is tagged `origin: "data"`), `side`. A producing-engine version mismatch yields warning `W401` and verification still runs (§7) | the `certificates` object of the bound-result schema (§7) |
 | `covariates` | `model` (the S-augmented model, covariate placed, or the base model for role ancillary), optional `base` (the base model for a placed covariate; default: `model` with S deleted), `covariate`, `levels` (role ancillary), optional `data` (`{"counts": …}` or `{"rows": …}` over the observed variables including S), `samples`, `seed`, `exact` | `co_cov::CovariateAnalysis::to_json`: `{"covariate", "levels", "role", "cm" (bound result), "ca" (bound result with `average` nodes, schema 1.1), "co": {"status": "available" \| "unavailable" \| "not_applicable", "result" \| "reason"}, "hint" ({"label", "holds", "checks"}), "at_data", "audit", "verdicts": {"ordering", "validity", "sharpness"}, "notes"}`. Card V1; Rust `co_cov::api::covariates(request, backend)`. Codes `V501` input, `V502` engine |
 | `check` *(also exposed)* | `model` | `{"diagnostics": [...]}` only: graph and condition checks for the graph editor (A2), without the query |
 | `parse` *(also exposed)* | `text`, `start` (`"query"` or `"constraint"`), optional `model` for name resolution | `{"canonical", "ast", "diagnostics"}` for the query editor (A3) |
 | `version` *(also exposed)* | — | `{"engine_version", "schema_versions": {"cobound", "bound_result"}, "backends": [...], "api_version": "1"}` |
 
 The R and Python packages call the same core functions directly, without JSON round trips. Their results are identical
-to the engine API: the corpus tests (B4/B5) compare `to_json(solve(m))` with the engine's `solve` output.
+to the engine API once the embedded-model option is accounted for (core `solve()` does not embed; the engine `solve`
+embeds by default, §7 — pass `omit_model` for a byte-identical core result): the corpus tests (B4/B5) compare
+`to_json(solve(m))` with the engine's `solve` output with embedding omitted.
 
 ### Parameter grids over JSON (X2)
 

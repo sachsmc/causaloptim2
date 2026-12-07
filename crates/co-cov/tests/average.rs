@@ -198,7 +198,7 @@ fn normative_checks_reject_malformed_averages() {
     let p = tampered(|v| v["schema_version"] = "1.0.0".into());
     assert!(p.iter().any(|m| m.contains("1.1")), "{p:?}");
     // a newer minor version is rejected
-    let p = tampered(|v| v["schema_version"] = "1.4.0".into());
+    let p = tampered(|v| v["schema_version"] = "1.5.0".into());
     assert!(p.iter().any(|m| m.contains("newer")), "{p:?}");
     // the weight must be p(S = level)
     let p = tampered(|v| {
@@ -283,4 +283,30 @@ fn spec_example_is_up_to_date() {
         path.display()
     );
     AnyBoundResult::from_json_any(&doc).unwrap();
+}
+
+#[test]
+fn averaged_result_preserves_an_embedded_base_model() {
+    let mut b = base();
+    let model: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(data("jonzon_base.cobound")).unwrap())
+            .unwrap();
+    b.embed_model(model).unwrap();
+    assert_eq!(b.schema_version, "1.4.0");
+    // Conditioning clones the base result, so it keeps the embedded model.
+    let c = condition_bounds(&b, "S", 1).unwrap();
+    assert_eq!(c.model, b.model);
+    assert_eq!(c.schema_version, "1.4.0");
+    assert!(c.validate().is_empty(), "{:?}", c.validate());
+    // Averaging preserves the embedded model and reports schema 1.4.
+    let ca = average_bounds(&b, "S", 2).unwrap();
+    assert_eq!(ca.model, b.model);
+    assert_eq!(ca.schema_version, "1.4.0");
+    assert!(ca.validate().is_empty(), "{:?}", ca.validate());
+    let back = AnyBoundResult::from_json_any(&ca.to_json_pretty()).unwrap();
+    assert_eq!(back, ca);
+    // Without an embedded model the average stays a plain 1.1 document.
+    let plain = average_bounds(&base(), "S", 2).unwrap();
+    assert!(plain.model.is_none());
+    assert_eq!(plain.schema_version, "1.1.0");
 }

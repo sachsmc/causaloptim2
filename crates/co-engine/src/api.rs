@@ -119,7 +119,7 @@ pub fn covariates(request: &str) -> String {
 pub fn version(request: &str) -> String {
     invoke(request, |_v| {
         Ok((
-            json!({"engine_version":env!("CARGO_PKG_VERSION"),"schema_versions":{"cobound":"1.2.0","bound_result":"1.2.0"},"backends":["cddlib"],"api_version":"1"}),
+            json!({"engine_version":env!("CARGO_PKG_VERSION"),"schema_versions":{"cobound":"1.2.0","bound_result":"1.4.0"},"backends":["cddlib"],"api_version":"1"}),
             vec![],
         ))
     })

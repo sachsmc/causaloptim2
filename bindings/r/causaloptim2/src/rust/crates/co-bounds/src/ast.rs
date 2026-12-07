@@ -24,13 +24,15 @@ pub const SCHEMA_VERSION_1_1: &str = "1.1.0";
 /// Schema version for results containing an average bound.
 pub const SCHEMA_VERSION_AVERAGE: &str = SCHEMA_VERSION_1_1;
 /// The newest bound-result minor version this reader implements.
-pub const SCHEMA_MINOR: u32 = 3;
+pub const SCHEMA_MINOR: u32 = 4;
 /// Alias for the newest supported minor version.
 pub const SUPPORTED_MINOR: u32 = SCHEMA_MINOR;
 /// Bound-result version with parameter coefficients and a joint domain.
 pub const SCHEMA_VERSION_1_2: &str = "1.2.0";
 /// Bound-result version with the relaxation report (card X3).
 pub const SCHEMA_VERSION_1_3: &str = "1.3.0";
+/// Bound-result version with the embedded model (optional top-level `model`).
+pub const SCHEMA_VERSION_1_4: &str = "1.4.0";
 
 /// An exact rational that serialises as a canonical reduced string and only deserialises from
 /// one (bound-result schema `rational`).
@@ -1152,7 +1154,10 @@ pub struct JointConstraint {
 ///
 /// `B` is the type of the two bounds: the affine [`Bound`] for results of `solve` (schema
 /// 1.0, the default), or [`BoundExpr`] for results that may contain covariate-averaged
-/// bounds ([`AnyBoundResult`], schema 1.1).
+/// bounds ([`AnyBoundResult`], schema 1.1). Schema 1.4 adds the optional top-level
+/// [`model`](BoundResult::model): the full `.cobound` document the bounds were solved
+/// from, as JSON (including `metadata`/`layout`); when present, its canonical hash
+/// ([`crate::hash::model_hash_value`]) must equal `provenance.model_hash`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct BoundResult<B = Bound> {
@@ -1192,6 +1197,13 @@ pub struct BoundResult<B = Bound> {
     /// The relaxation report (schema 1.3, card X3); present only when something was relaxed.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub relaxation: Option<Relaxation>,
+    /// The full `.cobound` document the bounds were solved from, as JSON (schema 1.4,
+    /// including `metadata`/`layout`). Optional; when present, its canonical hash
+    /// ([`crate::hash::model_hash_value`]) must equal `provenance.model_hash`. Writers set
+    /// this by embedding a model explicitly ([`BoundResult::embed_model`]); core `solve`
+    /// never does so automatically.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub model: Option<Value>,
     /// Certificates (provisional, card C1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificates: Option<Value>,
@@ -1273,6 +1285,33 @@ impl<B: BoundNode + Serialize> BoundResult<B> {
         let mut s = serde_json::to_string_pretty(self).expect("bound results serialize");
         s.push('\n');
         s
+    }
+
+    /// Validate and embed the full `.cobound` document `model` (including metadata/layout).
+    /// Its canonical hash must already match the result's provenance; embedding never
+    /// changes the provenance or reassigns bounds to a different model. On error the
+    /// result is unchanged.
+    pub fn embed_model(&mut self, model: Value) -> Result<(), crate::hash::HashError> {
+        let hash = crate::hash::model_hash_value(&model)?;
+        if hash != self.provenance.model_hash {
+            return Err(crate::hash::HashError(format!(
+                "embedded model hash {hash} differs from provenance.model_hash {}",
+                self.provenance.model_hash
+            )));
+        }
+        self.model = Some(model);
+        self.schema_version = SCHEMA_VERSION_1_4.to_string();
+        Ok(())
+    }
+
+    /// [`BoundResult::embed_model`] for a parsed `.cobound` document.
+    pub fn embed_cobound(
+        &mut self,
+        doc: &co_model::CoboundFile,
+    ) -> Result<(), crate::hash::HashError> {
+        let model = serde_json::to_value(doc)
+            .map_err(|e| crate::hash::HashError(format!("the model does not serialise: {e}")))?;
+        self.embed_model(model)
     }
 
     /// The normative checks beyond the serde shape. Returns the problems (empty if valid).
@@ -1428,6 +1467,29 @@ impl<B: BoundNode + Serialize> BoundResult<B> {
                 self.provenance.model_hash
             ));
         }
+        // Embedded model (schema 1.4): its canonical hash must be the recorded model hash,
+        // recomputed on every read/validate/verify path (`from_json_str`, `from_json_any`
+        // and co-cert's verify entry points all go through `validate` or this same check).
+        // Presentation changes (metadata, layout, labels, declaration order) do not change
+        // the canonical hash and so still validate; any semantic change does.
+        if let Some(model) = &self.model {
+            let minor = self
+                .schema_version
+                .split('.')
+                .nth(1)
+                .and_then(|m| m.parse::<u32>().ok());
+            if minor.is_none_or(|m| m < 4) {
+                out.push("the embedded model requires schema 1.4".into());
+            }
+            match crate::hash::model_hash_value(model) {
+                Ok(h) if h != self.provenance.model_hash => out.push(format!(
+                    "embedded model hash {h} differs from provenance.model_hash {}",
+                    self.provenance.model_hash
+                )),
+                Ok(_) => {}
+                Err(e) => out.push(format!("embedded model: {e}")),
+            }
+        }
         if let Some(ext) = &self.extensions {
             for k in ext.keys() {
                 let ok = k.strip_prefix("x-").is_some_and(|r| {
@@ -1550,6 +1612,7 @@ impl<B> BoundResult<B> {
             sharpness: self.sharpness,
             model_used: self.model_used,
             relaxation: self.relaxation,
+            model: self.model,
             certificates: self.certificates,
             provenance: self.provenance,
             extensions: self.extensions,
@@ -1558,7 +1621,7 @@ impl<B> BoundResult<B> {
 }
 
 impl AnyBoundResult {
-    /// Parse and validate a bound-result document of any kind (schema 1.0–1.2).
+    /// Parse and validate a bound-result document of any kind (schema 1.0–1.4).
     /// Documents mixing `average` bounds with parameter fields are rejected by
     /// [`BoundResult::validate`] (no runtime support for nested parameters).
     pub fn from_json_any(text: &str) -> Result<AnyBoundResult, ReadError> {
