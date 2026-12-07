@@ -1,0 +1,51 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Instrument confounded with the treatment: Z -> X -> Y, Z <-> X, X <-> Y (P(Y(X = 1) = 1))",
+    "description": "Card X3 relaxation case: a graph of Bellot (2026) that lies outside the Sachs et al. (2023) class, drawn with its own latent sets and no sides override. 2.0 solves the per-side merge of Conditions 3-4 and reports the relaxation; corpus/relaxation/README.md gives the expected label and the causaloptim 1.1.0 reference.",
+    "citation": "Bellot (2026), arXiv:2611.33950v1, section 4.2 (table 14)",
+    "corpus": {
+      "case": "bellot_iv_zx",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {
+      "name": "Z",
+      "levels": 2
+    },
+    {
+      "name": "X",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "X",
+      "to": "Y"
+    },
+    {
+      "from": "Z",
+      "to": "X"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "X",
+        "Y"
+      ]
+    },
+    {
+      "members": [
+        "X",
+        "Z"
+      ]
+    }
+  ],
+  "query": "p{Y(X = 1) = 1}"
+}

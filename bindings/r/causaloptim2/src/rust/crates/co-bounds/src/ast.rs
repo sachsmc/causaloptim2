@@ -24,11 +24,13 @@ pub const SCHEMA_VERSION_1_1: &str = "1.1.0";
 /// Schema version for results containing an average bound.
 pub const SCHEMA_VERSION_AVERAGE: &str = SCHEMA_VERSION_1_1;
 /// The newest bound-result minor version this reader implements.
-pub const SCHEMA_MINOR: u32 = 2;
+pub const SCHEMA_MINOR: u32 = 3;
 /// Alias for the newest supported minor version.
 pub const SUPPORTED_MINOR: u32 = SCHEMA_MINOR;
 /// Bound-result version with parameter coefficients and a joint domain.
 pub const SCHEMA_VERSION_1_2: &str = "1.2.0";
+/// Bound-result version with the relaxation report (card X3).
+pub const SCHEMA_VERSION_1_3: &str = "1.3.0";
 
 /// An exact rational that serialises as a canonical reduced string and only deserialises from
 /// one (bound-result schema `rational`).
@@ -987,6 +989,123 @@ pub struct ModelUsed {
     pub n_observables: Option<u64>,
 }
 
+/// One assumption of the drawn model that the merged model drops (`relaxation`, schema 1.3).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct DroppedAssumption {
+    /// `left` or `right`.
+    pub side: String,
+    /// `no_common_cause` or `independent_latents`.
+    pub kind: String,
+    /// The variables involved, sorted.
+    pub variables: Vec<String>,
+    /// For `independent_latents`: the merged drawn latent sets.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub latent_sets: Vec<Vec<String>>,
+    /// The assumption in words.
+    pub statement: String,
+}
+
+/// The relaxation report (schema 1.3, card X3): what the engine relaxed relative to the drawn
+/// model and the resulting label. Present only when something was relaxed (confounding added on
+/// either side by the merge of Conditions 3–4, or the right side enlarged).
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Relaxation {
+    /// Equal to `sharpness.label`.
+    pub label: SharpnessLabel,
+    /// The label as display text: "sharp (Prop. 4)" or "valid; sharpness not guaranteed
+    /// (Corollary 2)".
+    pub summary: String,
+    /// `automatic`, `override` or `enlarged`.
+    pub side_origin: String,
+    /// The smallest admissible right side, when the engine enlarged it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub automatic_right: Option<Vec<String>>,
+    /// Variables moved to the right side beyond the smallest admissible one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub enlarged_by: Vec<String>,
+    /// Confounding imposed by the merge that the drawn model does not assert.
+    pub added_confounding: Vec<AddedLatent>,
+    /// Assumptions of the drawn model the merged model does not use.
+    pub dropped_assumptions: Vec<DroppedAssumption>,
+    /// Why the label is what it is (decided by the right side only).
+    pub reasons: Vec<SharpnessReason>,
+    /// Relaxations that do not affect the label.
+    #[serde(default)]
+    pub notes: Vec<SharpnessReason>,
+}
+
+/// Display text of a label.
+pub fn label_text(label: SharpnessLabel) -> &'static str {
+    match label {
+        SharpnessLabel::Sharp => "sharp (Prop. 4)",
+        SharpnessLabel::ValidNotGuaranteedSharp => "valid; sharpness not guaranteed (Corollary 2)",
+    }
+}
+
+impl Relaxation {
+    fn problems(&self, sharpness: &Sharpness, out: &mut Vec<String>) {
+        if self.label != sharpness.label {
+            out.push("relaxation.label differs from sharpness.label".into());
+        }
+        if self.summary != label_text(self.label) {
+            out.push(format!(
+                "relaxation.summary {:?} is not the display text of its label ({:?})",
+                self.summary,
+                label_text(self.label)
+            ));
+        }
+        if !["automatic", "override", "enlarged"].contains(&self.side_origin.as_str()) {
+            out.push(format!(
+                "relaxation.side_origin {:?} is not automatic, override or enlarged",
+                self.side_origin
+            ));
+        }
+        if self.added_confounding.is_empty() && self.enlarged_by.is_empty() {
+            out.push(
+                "relaxation is present but relaxes nothing (no added confounding, no enlargement)"
+                    .into(),
+            );
+        }
+        let r_added = self.added_confounding.iter().any(|a| a.side == "right");
+        let expected = if r_added {
+            SharpnessLabel::ValidNotGuaranteedSharp
+        } else {
+            SharpnessLabel::Sharp
+        };
+        if self.label != expected {
+            out.push(
+                "relaxation.label must be valid_not_guaranteed_sharp exactly when right-side confounding is added (Corollary 2)"
+                    .into(),
+            );
+        }
+        for a in &self.added_confounding {
+            if a.side != "left" && a.side != "right" {
+                out.push(format!("relaxation: invalid side {:?}", a.side));
+            }
+            if a.members.len() < 2 {
+                out.push("relaxation: added confounding needs at least two members".into());
+            }
+        }
+        for d in &self.dropped_assumptions {
+            if d.side != "left" && d.side != "right" {
+                out.push(format!("relaxation: invalid side {:?}", d.side));
+            }
+            match d.kind.as_str() {
+                "no_common_cause" if d.variables.len() == 2 && d.latent_sets.is_empty() => {}
+                "independent_latents" if d.latent_sets.len() >= 2 => {}
+                k => out.push(format!(
+                    "relaxation: dropped assumption of kind {k:?} is malformed"
+                )),
+            }
+        }
+        if self.reasons.is_empty() {
+            out.push("relaxation.reasons is empty".into());
+        }
+    }
+}
+
 /// Provenance of a result.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -1070,6 +1189,9 @@ pub struct BoundResult<B = Bound> {
     /// The model actually used.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub model_used: Option<ModelUsed>,
+    /// The relaxation report (schema 1.3, card X3); present only when something was relaxed.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub relaxation: Option<Relaxation>,
     /// Certificates (provisional, card C1).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificates: Option<Value>,
@@ -1324,6 +1446,37 @@ impl<B: BoundNode + Serialize> BoundResult<B> {
         if self.sharpness.reasons.is_empty() {
             out.push("sharpness.reasons is empty".into());
         }
+        if let Some(r) = &self.relaxation {
+            let minor = self
+                .schema_version
+                .split('.')
+                .nth(1)
+                .and_then(|m| m.parse::<u32>().ok());
+            if minor.is_none_or(|m| m < 3) {
+                out.push("relaxation requires schema 1.3".into());
+            }
+            r.problems(&self.sharpness, &mut out);
+            if let Some(added) = self
+                .model_used
+                .as_ref()
+                .and_then(|m| m.latent_sets_added.as_ref())
+            {
+                let key = |v: &[AddedLatent]| {
+                    let mut k: Vec<(String, Vec<String>)> = v
+                        .iter()
+                        .map(|a| (a.side.clone(), a.members.clone()))
+                        .collect();
+                    k.sort();
+                    k
+                };
+                if key(added) != key(&r.added_confounding) {
+                    out.push(
+                        "relaxation.added_confounding differs from model_used.latent_sets_added"
+                            .into(),
+                    );
+                }
+            }
+        }
         out
     }
 }
@@ -1396,6 +1549,7 @@ impl<B> BoundResult<B> {
             joint_domain: self.joint_domain,
             sharpness: self.sharpness,
             model_used: self.model_used,
+            relaxation: self.relaxation,
             certificates: self.certificates,
             provenance: self.provenance,
             extensions: self.extensions,

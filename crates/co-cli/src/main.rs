@@ -480,6 +480,66 @@ fn cmd_verify(bounds: &Path, model_path: &Path, format: Format) -> Result<(), Fa
 /// does not verify).
 const CERT_FAILED: &str = "C401";
 
+/// The relaxation report as text (card X3): the label, what was relaxed, and why.
+fn relaxation_text(r: &co_model::RelaxationReport) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    let _ = writeln!(s, "Guarantee: {}", r.summary);
+    if !r.relaxed() {
+        let _ = writeln!(
+            s,
+            "Relaxation: none (the model used is the drawn model; Conditions 1-4 hold as drawn)."
+        );
+    } else {
+        let _ = writeln!(s, "Relaxation (model used vs model drawn):");
+        if !r.enlarged_by.is_empty() {
+            let _ = writeln!(
+                s,
+                "  outcome side enlarged by {} (smallest admissible outcome side {{{}}})",
+                r.enlarged_by.join(", "),
+                r.automatic_right.as_deref().unwrap_or(&[]).join(", ")
+            );
+        }
+        for a in &r.added_confounding {
+            let side = match a.side {
+                co_model::Side::Left => "conditioning",
+                co_model::Side::Right => "outcome",
+            };
+            let _ = writeln!(
+                s,
+                "  added confounding ({side} side): {{{}}}",
+                a.members.join(", ")
+            );
+        }
+        for d in &r.dropped_assumptions {
+            let _ = writeln!(s, "  assumption not used: {}", d.statement);
+        }
+    }
+    for it in &r.reasons {
+        let _ = writeln!(
+            s,
+            "  reason [{}]: {}{}",
+            it.code,
+            it.message,
+            it.theorem
+                .as_deref()
+                .map_or(String::new(), |t| format!(" ({t})"))
+        );
+    }
+    for it in &r.notes {
+        let _ = writeln!(
+            s,
+            "  note [{}]: {}{}",
+            it.code,
+            it.message,
+            it.theorem
+                .as_deref()
+                .map_or(String::new(), |t| format!(" ({t})"))
+        );
+    }
+    s
+}
+
 fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
     let model = load_model(file, format)?;
     let c = co_lp::compile(&model, &CompileOptions::default())
@@ -495,6 +555,7 @@ fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
         "constraints_expanded": c.constraints_expanded,
         "only_r": c.only_r,
         "sharpness_reasons": c.sharpness_reasons,
+        "relaxation": c.relaxation,
         "size": {
             "estimate": size,
             "n_response_types": c.types.n_types,
@@ -536,6 +597,7 @@ fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
                 report["size"]["estimate"]["n_response_types"]
             );
             println!("Sharpness reasons: {}", c.sharpness_reasons.join(", "));
+            print!("{}", relaxation_text(&c.relaxation));
             for d in &c.diagnostics {
                 println!("{}", diag_text(d));
             }

@@ -1,0 +1,235 @@
+{
+  "schema_version": "1.3.0",
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "query_expanded": "p{Y(W(X = 1)) = 1} - p{Y(W(X = 0)) = 1}",
+  "constraints": [],
+  "lower": {
+    "kind": "max",
+    "terms": [
+      {
+        "constant": "0",
+        "coefficients": {
+          "p_W_0_X_0_Y_1": "-1",
+          "p_W_0_X_1_Y_0": "-1",
+          "p_W_1_X_0_Y_1": "-1",
+          "p_W_1_X_1_Y_0": "-1"
+        }
+      }
+    ]
+  },
+  "upper": {
+    "kind": "min",
+    "terms": [
+      {
+        "constant": "1",
+        "coefficients": {
+          "p_W_0_X_0_Y_1": "-1",
+          "p_W_0_X_1_Y_0": "-1",
+          "p_W_1_X_0_Y_1": "-1",
+          "p_W_1_X_1_Y_0": "-1"
+        }
+      }
+    ]
+  },
+  "observables": {
+    "p_W_0_X_0_Y_0": {
+      "event": {
+        "W": 0,
+        "X": 0,
+        "Y": 0
+      },
+      "given": {},
+      "display": "p[W=0,X=0,Y=0]"
+    },
+    "p_W_0_X_1_Y_0": {
+      "event": {
+        "W": 0,
+        "X": 1,
+        "Y": 0
+      },
+      "given": {},
+      "display": "p[W=0,X=1,Y=0]"
+    },
+    "p_W_1_X_0_Y_0": {
+      "event": {
+        "W": 1,
+        "X": 0,
+        "Y": 0
+      },
+      "given": {},
+      "display": "p[W=1,X=0,Y=0]"
+    },
+    "p_W_1_X_1_Y_0": {
+      "event": {
+        "W": 1,
+        "X": 1,
+        "Y": 0
+      },
+      "given": {},
+      "display": "p[W=1,X=1,Y=0]"
+    },
+    "p_W_0_X_0_Y_1": {
+      "event": {
+        "W": 0,
+        "X": 0,
+        "Y": 1
+      },
+      "given": {},
+      "display": "p[W=0,X=0,Y=1]"
+    },
+    "p_W_0_X_1_Y_1": {
+      "event": {
+        "W": 0,
+        "X": 1,
+        "Y": 1
+      },
+      "given": {},
+      "display": "p[W=0,X=1,Y=1]"
+    },
+    "p_W_1_X_0_Y_1": {
+      "event": {
+        "W": 1,
+        "X": 0,
+        "Y": 1
+      },
+      "given": {},
+      "display": "p[W=1,X=0,Y=1]"
+    },
+    "p_W_1_X_1_Y_1": {
+      "event": {
+        "W": 1,
+        "X": 1,
+        "Y": 1
+      },
+      "given": {},
+      "display": "p[W=1,X=1,Y=1]"
+    }
+  },
+  "observable_constraints": [],
+  "sharpness": {
+    "label": "valid_not_guaranteed_sharp",
+    "reasons": [
+      {
+        "code": "r_confounding_added",
+        "message": "Left side {}, right side {W, X, Y}. The per-side merge of Conditions 3-4 adds right-side confounding the drawn model does not assert ({W, Y}, {X, Y}); the bounds are valid for the drawn model but may not be attained (Corollary 2).",
+        "theorem": "CausalOptim.Bound.proposition4_valid"
+      },
+      {
+        "code": "only_r_holds",
+        "message": "Every probability in the query depends only on the right-side response functions (Conditions 5-6 hold syntactically; checked exactly by enumeration).",
+        "theorem": "CausalOptim.Query.AtomicQuery.proposition3"
+      }
+    ]
+  },
+  "model_used": {
+    "sides": {
+      "left": [],
+      "right": [
+        "W",
+        "X",
+        "Y"
+      ]
+    },
+    "latent_sets_used": [
+      [
+        "W",
+        "X",
+        "Y"
+      ]
+    ],
+    "latent_sets_added": [
+      {
+        "side": "right",
+        "members": [
+          "W",
+          "Y"
+        ]
+      },
+      {
+        "side": "right",
+        "members": [
+          "X",
+          "Y"
+        ]
+      }
+    ],
+    "n_response_types": 16,
+    "n_observables": 8
+  },
+  "relaxation": {
+    "label": "valid_not_guaranteed_sharp",
+    "summary": "valid; sharpness not guaranteed (Corollary 2)",
+    "side_origin": "enlarged",
+    "automatic_right": [
+      "Y"
+    ],
+    "enlarged_by": [
+      "W",
+      "X"
+    ],
+    "added_confounding": [
+      {
+        "side": "right",
+        "members": [
+          "W",
+          "Y"
+        ]
+      },
+      {
+        "side": "right",
+        "members": [
+          "X",
+          "Y"
+        ]
+      }
+    ],
+    "dropped_assumptions": [
+      {
+        "side": "right",
+        "kind": "no_common_cause",
+        "variables": [
+          "W",
+          "Y"
+        ],
+        "statement": "W and Y have no unmeasured common cause"
+      },
+      {
+        "side": "right",
+        "kind": "no_common_cause",
+        "variables": [
+          "X",
+          "Y"
+        ],
+        "statement": "X and Y have no unmeasured common cause"
+      }
+    ],
+    "reasons": [
+      {
+        "code": "r_confounding_added",
+        "message": "Condition 4 merges all confounding on the outcome side into one latent common cause of W, X and Y, but the drawn model asserts less (added: {W, Y} and {X, Y}). The drawn model therefore restricts the joint distribution of the outcome-side response functions beyond what the linear program uses, so its feasible set is contained in the program's: the bounds are valid for the drawn model, but their end points may be attained only by models it excludes (Corollary 2).",
+        "theorem": "CausalOptim.Bound.proposition4_valid"
+      }
+    ],
+    "notes": [
+      {
+        "code": "right_side_enlarged",
+        "message": "The smallest admissible outcome side for the query is {Y}; the engine enlarged it by W and X (see the diagnostics for the cause). The bounds are computed for the partition left {}, right {W, X, Y}; Conditions 1-2 hold for it, so they are valid for the drawn model (Corollary 2). The variables moved share no drawn latent set with the outcome side, so the enlargement adds outcome-side confounding, which the label reflects.",
+        "theorem": "CausalOptim.Bound.proposition4_valid"
+      }
+    ]
+  },
+  "provenance": {
+    "engine": "causaloptim2",
+    "engine_version": "0.1.0",
+    "model_hash": "sha256:e434d3f1f77c699823a7cd29a93b3488819105a62c7b905595c24d84a4871be5",
+    "backend": "cddlib",
+    "options": {
+      "backend": "cddlib",
+      "hyperarc": false,
+      "merge_columns": true,
+      "prune": true,
+      "redundancy": "duplicates",
+      "relax_sides": true
+    }
+  }
+}

@@ -61,6 +61,33 @@ valid for one code format is valid for all, except that Stan also rejects Stan M
 probability suffixes `_lpdf`, `_cdf`, …. In Julia, a name equal to a `Base` function that the session has already
 used (e.g. `sort`) cannot be redefined in `Main`; include the file into a module or pick another name.
 
+## Reductions (card P3)
+
+* **Dominance pruning (`SolveOptions::prune`, default `true`; CLI `--prune`/`--no-prune`).** After the canonical
+  unpruned bound is built, `dominance::prune_bound` drops a term when an exact LP shows it is never strictly active
+  over `{P q : q ≥ 0, 1ᵀq = 1, B q (≤|=) d}` (witness search over the simplex may prove a term active without an LP;
+  a missed witness always falls back to the LP, never to deletion). The unpruned bound stays available as
+  `DualSide::unpruned_bound`, with `kept_indices` / `old_to_new` mapping old to new indices and
+  `DualSide::result_term_of_vertex` giving the result-bound index of a dual vertex (`None` if its term was pruned).
+  `provenance.options.prune` records what actually ran. For a model with symbolic parameters pruning is
+  skipped (the dominance LP runs over the observable polytope only and does not handle
+  `parameter_coefficients` or the joint (observable, δ) domain), so `provenance.options.prune` is
+  `false` there and `kept_indices`/`old_to_new` are the identity.
+* **Hyperarc encoding (`SolveOptions::hyperarc_max_work: Option<u64>`, default `None`; CLI `--hyperarc`).**
+  `Compiled::hyperarc_encoding(limit)` (co-lp) groups full response types into fibers of
+  (hyperarc, `P` column, `B` column) and returns side-specific LPs whose per-fiber objective coefficient is the
+  minimum (lower) or maximum (upper) over the fiber, so each LP has the same optimum as the full LP in its direction.
+  `Solved::hyperarc` carries the encoding (`groups`, `fiber_of`, `lower`/`upper`, per-side representatives);
+  `DualSide::problem` is then the dual of the side's hyperarc LP, while the full LP remains in `Solved::compiled`.
+  Exceeding the limit is diagnostic `B306`. Combining hyperarc with a model that declares symbolic
+  parameters is rejected with `B307` (the hyperarc duals lack the full-LP coordinates the sensitivity
+  construction needs). `matrices::{to_json, to_csv}` export the hyperarc LPs, representatives
+  and both the pruned and unpruned vertex→term maps.
+* **Active terms.** `eval::evaluate` returns `lower_term`/`upper_term` (first attaining index, 0-based, in the
+  result bound's term list) and `lower_active`/`upper_active` (all attaining indices, exact ties), also in JSON.
+  `eval::evaluate_with_parameters` (X2) composes the same indices with the parameter values: its active
+  lists are computed over the joint terms including `parameter_coefficients`.
+
 ## Deviations from causaloptim 1.1.0
 
 * **D-OC1 (observable constraints).** 1.x drops a facet as "non-negativity" when it has exactly one `-1`
@@ -87,10 +114,15 @@ used (e.g. `sort`) cannot be redefined in `Main`; include the file into a module
 
 Model (`M…`), query (`Q…`, `W…`) and construction (`L…`) codes come from co-model, co-query and co-lp. co-bounds adds
 `B301` (backend failure), `B302` (a dual polyhedron without vertices), `B303` (no query), `B304` (canonical model not
-buildable) and `B305` (contradictory constraints). (`B306`,
-an invalid hidden variable of the provisional `extensions."x-hidden"`, is gone: card X1 replaced that extension by the
-`.cobound` 1.1 observation regimes, whose diagnostics are `M060`–`M063` and `L209`/`L210`;
-`spec/observation-regimes.md`.)
+buildable) and `B305` (contradictory constraints), and reports `Q121` for parameterised probability constraints.
+`B306` (hyperarc construction exceeded its work limit or overflowed; card P3) is reported when
+`SolveOptions::hyperarc_max_work` is set and the hyperarc encoding of the compiled LP exceeds it.
+`B307` (hyperarc encoding requested for a model with symbolic parameters) is reported when
+`SolveOptions::hyperarc_max_work` is set and the model declares parameters: the side-specific hyperarc duals
+do not carry the full-LP coordinates `sensitivity::from_enumerated` needs.
+(The former provisional `B306` for an invalid hidden variable of `extensions."x-hidden"` was retired
+when card X1 replaced that extension by the `.cobound` 1.1 observation regimes, whose diagnostics are
+`M060`–`M063` and `L209`/`L210`; `spec/observation-regimes.md`.)
 
 ## Licensing
 

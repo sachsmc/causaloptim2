@@ -527,7 +527,10 @@ Workflow in the app ("Add covariate"):
 > * Bellot's four "outside the Sachs class" graphs as A4 corpus cases (card X3). Three must be labelled "valid; sharpness
 >   not guaranteed": the mediated chain, Z ↔ X, and the pair chain. Two independent instruments is labelled sharp, because
 >   Corollary 2 concerns Condition 4 (R side) only: L-side confounding does not affect the conditional bounds. *Planner's
->   reading of JCGS Cor. 2 and Lean `proposition4_tight` (uniform μL); X3 verifies it.*
+>   reading of JCGS Cor. 2 and Lean `proposition4_tight` (uniform μL); X3 verifies it.* **Verified (X3):** Cor. 2 is
+>   stated for Condition 4 only (JCGS §5), and `proposition4_tight` attains the bounds via `compatible_of_feasible`,
+>   whose μL is uniform on the product of the L-side response-function spaces (independent L-side response functions),
+>   which every drawn L-side structure allows. Cases: `corpus/relaxation/`; labels: `corpus/sharpness-labels.json`.
 
 ### 10.1 What the paper does
 

@@ -150,6 +150,30 @@ pub fn render_any_with(b: &AnyBoundResult, uppercase: bool) -> String {
         .map(|r| r.code.as_str())
         .collect();
     let _ = writeln!(out, "Sharpness: {label} ({})", codes.join(", "));
+    if let Some(r) = &b.relaxation {
+        let _ = writeln!(out, "Relaxation: {}", r.summary);
+        if !r.enlarged_by.is_empty() {
+            let _ = writeln!(
+                out,
+                "  outcome side enlarged by {}",
+                r.enlarged_by.join(", ")
+            );
+        }
+        for a in &r.added_confounding {
+            let _ = writeln!(
+                out,
+                "  added confounding ({} side): {{{}}}",
+                a.side,
+                a.members.join(", ")
+            );
+        }
+        for d in &r.dropped_assumptions {
+            let _ = writeln!(out, "  assumption not used: {}", d.statement);
+        }
+        for n in &r.notes {
+            let _ = writeln!(out, "  note [{}]: {}", n.code, n.message);
+        }
+    }
     if let Some(mu) = &b.model_used {
         if let Some(s) = &mu.sides {
             let _ = writeln!(
