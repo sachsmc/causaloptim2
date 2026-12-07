@@ -1,0 +1,25 @@
+[package]
+name = "co-cert"
+description = "causaloptim2: validity and sharpness certificates"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+authors = ["Michael C Sachs"]
+repository = "https://github.com/sachsmc/causaloptim2"
+# MIT (decision D2): the LPs go through `co_bounds::PolyBackend`, so this crate does not link
+# cddlib itself. Only the tests use the cddlib backend.
+license = "MIT"
+
+[dependencies]
+co-bounds = { path = "../co-bounds" }
+co-lp = { path = "../co-lp" }
+co-model = { path = "../co-model" }
+num-traits = "0.2"
+serde_json = "1"
+
+[dev-dependencies]
+co-bounds = { path = "../co-bounds", features = ["cdd"] }
+
+[features]
+# Run the corpus certification with lrslib in the backend selection (vendored lrslib).
+lrs = ["co-bounds/lrs"]

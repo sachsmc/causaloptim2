@@ -1,0 +1,173 @@
+---
+title: "Migrating from causaloptim"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Migrating from causaloptim}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(causaloptim2)
+set.seed(1)
+```
+
+`causaloptim2` computes the same sharp bounds as `causaloptim` 1.x, with the same exact
+arithmetic, and it exposes the whole engine instead of a single entry point. This vignette maps
+the 1.x workflow onto 2.0 and lists the differences that matter when you migrate an analysis.
+
+## The 1.x workflow
+
+A 1.x analysis had four steps:
+
+```r
+# causaloptim 1.x
+b <- graph_from_literal(X -+ Y, Ur -+ X, Ur -+ Y)
+V(b)$nvals <- c(3, 2, 2)
+obj <- analyze_graph(b, constraints = NULL, effectt = "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}")
+bounds <- optimize_effect_2(obj)
+f <- interpret_bounds(bounds$bounds, obj$parameters)
+f(0.1, 0.2, 0.3, 0.4, 0.5, 0.6)
+```
+
+The graph carries the model in vertex attributes (`leftside`, `latent`, `nvals`) and edge
+attributes (`rlconnect`, `edge.monotone`); the effect is a string; `optimize_effect_2()` returns
+the vertex expressions and `interpret_bounds()` turns them into a function of the observables.
+
+## The same analysis in 2.0
+
+`from_causaloptim()` takes exactly those inputs — a 1.x igraph, a `causalmodel` or a
+`linearcausalproblem` — and returns a 2.0 model:
+
+```{r}
+b <- igraph::graph_from_literal(X -+ Y, Ur -+ X, Ur -+ Y)
+igraph::V(b)$nvals <- c(3, 2, 2)
+
+m <- from_causaloptim(b, effectt = "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}")
+m
+```
+
+The model is an ordinary 2.0 model, so everything else in the package works on it. Solving and
+evaluating at the 1.x sample points gives the same numbers:
+
+```{r}
+bnd <- solve(m)
+bnd
+```
+
+`evaluate()` accepts the 1.x parameter names (`p00_`, `p10_`, ...) for a converted model, the 2.0
+identifier form (`p_X_0_Y_0`) and the display form (`p[X=0,Y=0]`):
+
+```{r}
+evaluate(bnd, probs = c(p00_ = "1/10", p10_ = "2/10", p20_ = "1/10",
+                        p01_ = "2/10", p11_ = "2/10", p21_ = "2/10"))
+```
+
+## What is different
+
+### Variable names
+
+1.x accepted any R name. 2.0 requires `[A-Za-z][A-Za-z0-9]*` so that observable identifiers are
+invertible. `from_causaloptim()` renames what it must and returns the map in `attr(m, "renames")`.
+
+### Path completion in the query
+
+1.1.0 completes a query: in a mediation DAG, `p{Y(M(X = 1)) = 1}` also forces the direct path
+`X -> Y`. 2.0 reads a query literally (Rule P), so `from_causaloptim()` rewrites the 1.x string
+into the explicit nested form and reports it:
+
+```{r}
+g <- igraph::graph_from_literal(X -+ M, M -+ Y, X -+ Y)
+mm <- from_causaloptim(g, effectt = "p{Y(M(X = 1)) = 1}")
+attr(mm, "rewrites")
+```
+
+The converter drops legacy assignments the 1.1.0 solver never reached. If a surviving
+intervention would spill into a parent that the legacy query kept natural, the rewrite sums
+over that parent's factual levels. When 1.1.0's completion leaves a query that genuinely depends
+on the conditioning side (D4), `from_causaloptim()` refuses with diagnostic `X101` rather than
+returning different bounds. With an empty left side, a no-op intervention can become a factual
+event instead.
+
+### Variable-valued restrictions
+
+In a legacy restriction such as `Y(X = 1, M = M) >= Y(X = 0, M = M)`, 1.x crosses the
+binary values of `M` on the two sides, imposing four restrictions. `from_causaloptim()`
+writes all four explicitly. In a new 2.0 model the same string instead pairs each level of
+`M` with itself. Pass old strings through the converter to retain their meaning.
+
+### Queries about unmeasured outcomes
+
+An unmeasured outcome is not the same as an exogenous noise variable. In the 1.x
+measurement-error example, the converter retains the true outcome `Y` as a graph node
+and omits it from the observed table; only `X` and the proxy `Y2` are observed. Root
+noise nodes `Ul` and `Ur` become latent sets, so they cannot themselves be queried.
+
+```{r}
+g <- igraph::graph_from_literal(Ul -+ X -+ Y -+ Y2, Ur -+ Y:Y2)
+igraph::V(g)$latent <- c(1L, 0L, 1L, 0L, 1L)
+igraph::V(g)$leftside <- c(1L, 1L, 0L, 0L, 0L)
+meas <- from_causaloptim(g, "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+                        "Y2(Y = 1) >= Y2(Y = 0)")
+observables(solve(meas), display = TRUE)
+```
+
+### Exactness
+
+The engine is exact. A `p` given as doubles is read as its shortest decimal rational, so a
+distribution computed in floating point (including `sample_distribution()`) is generally a hair
+outside the model and `solve_at()` / `certify_at()` report it as infeasible. `evaluate()` has no
+such requirement — it only evaluates the bound terms at `p`. For the LP paths, pass exact
+rationals:
+
+```{r}
+p <- sample_distribution_rational(m, n = 1, denominator = 1000L)
+p
+solve_at(m, unlist(p[1, ]))$lower
+```
+
+### Bounds that are not attained
+
+1.x reported bounds for models where the query cannot be attained on the constraint rows
+(`interventional_direct` is the standard example). 2.0 keeps the validity bound but marks the
+term `unattained` in the certificates; the value can differ from 1.x there. Everywhere else the
+covered examples agree at the tested points within floating-point precision.
+
+## Beyond 1.x
+
+The 2.0 API exposes what 1.x kept internal:
+
+```{r}
+pr <- compile_model(m)
+head(response_types(pr), 4)
+p_matrix(pr)[1:3, 1:3]
+objective(pr)$total[1:3]
+```
+
+and it adds data handling that 1.x left to the user:
+
+```{r}
+d <- data.frame(X = rep(0:2, each = 20), Y = rbinom(60, 1, 0.4))
+evaluate(bnd, data = d)
+bo <- bootstrap(bnd, data = d, n_boot = 25, seed = 1)
+bo$ci
+```
+
+Use the model's declared labels or zero-based level indices in empirical data. R bound-result
+files retain declared labels so that factor order does not change results after reloading.
+If the bounds use conditional probabilities and the conditioning-stratum sample sizes were
+fixed by design, pass the conditioning columns in `strata` for either rows or counts. For an
+i.i.d. bootstrap, missing required strata make some draws undefined; `missing_strata = "na"`
+retains those draws and leaves the confidence intervals undefined rather than dropping them.
+
+Bounds can be exported as LaTeX, as code in several languages, or as LP files for cddlib,
+lrslib and MPS solvers:
+
+```{r, results = "asis"}
+latex(bnd, notation = "subscript")
+```
+
+See `?export`, `?export_lp`, `?certificates` and `?compile_model` for the full surface, and
+`spec/api.md` in the source repository for the contract that both the R and the Python packages
+implement.
