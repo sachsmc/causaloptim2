@@ -1,7 +1,7 @@
 //! `causaloptim2`: command line interface.
 //!
 //! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
-//!   auto|cdd|lrs] [--redundancy none|duplicates|full]`: symbolic bounds
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune]`: symbolic bounds
 //!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
 //!   exact validity and sharpness certificates (co-cert).
 //! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
@@ -118,6 +118,15 @@ enum Command {
         /// Do not merge identical columns of the LP.
         #[arg(long)]
         no_merge: bool,
+        /// Reduce the LP using hyperarc fibers (up to 10 million type/configuration pairs).
+        #[arg(long)]
+        hyperarc: bool,
+        /// Enable exact dominance pruning of bound terms.
+        #[arg(long, conflicts_with = "no_prune")]
+        prune: bool,
+        /// Disable dominance pruning of bound terms.
+        #[arg(long, conflicts_with = "prune")]
+        no_prune: bool,
         /// Skip the observable constraints (V->H of the columns of P).
         #[arg(long)]
         no_observable_constraints: bool,
@@ -384,12 +393,16 @@ fn cmd_solve(
     format: Format,
     out: Option<&Path>,
     no_merge: bool,
+    hyperarc: bool,
+    prune: bool,
+    no_prune: bool,
     no_obs: bool,
     certificates: bool,
     backend: BackendArg,
     redundancy: RedundancyArg,
 ) -> Result<(), Failure> {
     let model = load_model(file, format)?;
+    let defaults = SolveOptions::default();
     let opts = SolveOptions {
         compile: CompileOptions {
             merge_columns: !no_merge,
@@ -398,6 +411,14 @@ fn cmd_solve(
         observable_constraints: !no_obs,
         created: None,
         redundancy: redundancy.redundancy(),
+        hyperarc_max_work: hyperarc.then_some(10_000_000),
+        prune: if prune {
+            true
+        } else if no_prune {
+            false
+        } else {
+            defaults.prune
+        },
     };
     let backend = backend.backend();
     let mut s =
@@ -459,6 +480,66 @@ fn cmd_verify(bounds: &Path, model_path: &Path, format: Format) -> Result<(), Fa
 /// does not verify).
 const CERT_FAILED: &str = "C401";
 
+/// The relaxation report as text (card X3): the label, what was relaxed, and why.
+fn relaxation_text(r: &co_model::RelaxationReport) -> String {
+    use std::fmt::Write as _;
+    let mut s = String::new();
+    let _ = writeln!(s, "Guarantee: {}", r.summary);
+    if !r.relaxed() {
+        let _ = writeln!(
+            s,
+            "Relaxation: none (the model used is the drawn model; Conditions 1-4 hold as drawn)."
+        );
+    } else {
+        let _ = writeln!(s, "Relaxation (model used vs model drawn):");
+        if !r.enlarged_by.is_empty() {
+            let _ = writeln!(
+                s,
+                "  outcome side enlarged by {} (smallest admissible outcome side {{{}}})",
+                r.enlarged_by.join(", "),
+                r.automatic_right.as_deref().unwrap_or(&[]).join(", ")
+            );
+        }
+        for a in &r.added_confounding {
+            let side = match a.side {
+                co_model::Side::Left => "conditioning",
+                co_model::Side::Right => "outcome",
+            };
+            let _ = writeln!(
+                s,
+                "  added confounding ({side} side): {{{}}}",
+                a.members.join(", ")
+            );
+        }
+        for d in &r.dropped_assumptions {
+            let _ = writeln!(s, "  assumption not used: {}", d.statement);
+        }
+    }
+    for it in &r.reasons {
+        let _ = writeln!(
+            s,
+            "  reason [{}]: {}{}",
+            it.code,
+            it.message,
+            it.theorem
+                .as_deref()
+                .map_or(String::new(), |t| format!(" ({t})"))
+        );
+    }
+    for it in &r.notes {
+        let _ = writeln!(
+            s,
+            "  note [{}]: {}{}",
+            it.code,
+            it.message,
+            it.theorem
+                .as_deref()
+                .map_or(String::new(), |t| format!(" ({t})"))
+        );
+    }
+    s
+}
+
 fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
     let model = load_model(file, format)?;
     let c = co_lp::compile(&model, &CompileOptions::default())
@@ -474,6 +555,7 @@ fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
         "constraints_expanded": c.constraints_expanded,
         "only_r": c.only_r,
         "sharpness_reasons": c.sharpness_reasons,
+        "relaxation": c.relaxation,
         "size": {
             "estimate": size,
             "n_response_types": c.types.n_types,
@@ -515,6 +597,7 @@ fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
                 report["size"]["estimate"]["n_response_types"]
             );
             println!("Sharpness reasons: {}", c.sharpness_reasons.join(", "));
+            print!("{}", relaxation_text(&c.relaxation));
             for d in &c.diagnostics {
                 println!("{}", diag_text(d));
             }
@@ -843,6 +926,9 @@ fn run(cli: Cli) -> Result<(), Failure> {
             format,
             out,
             no_merge,
+            hyperarc,
+            prune,
+            no_prune,
             no_observable_constraints,
             certificates,
             backend,
@@ -852,6 +938,9 @@ fn run(cli: Cli) -> Result<(), Failure> {
             format,
             out.as_deref(),
             no_merge,
+            hyperarc,
+            prune,
+            no_prune,
             no_observable_constraints,
             certificates,
             backend,

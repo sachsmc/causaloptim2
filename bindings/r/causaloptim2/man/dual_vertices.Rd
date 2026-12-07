@@ -18,7 +18,7 @@ via \code{colnames()} in both cases (see \code{\link[=p_matrix]{p_matrix()}} for
 A list with \code{coordinates} (the dual coordinate names: \code{"1"}, the observables and
 \code{"constraint <i>"}), \code{vertices} (a matrix, one row per vertex), \code{term_of_vertex}
 (one-based IDs indexing \code{\link[=lower_terms]{lower_terms()}} or \code{\link[=upper_terms]{upper_terms()}} for the same problem), and
-\code{hrep} (the H-representation in rcdd layout).
+\code{hrep} (the H-representation in rcdd layout). A vertex whose term was pruned has an \code{NA} ID.
 }
 \description{
 Enumerates the dual polyhedron of one side and reports its vertices with the bound term each

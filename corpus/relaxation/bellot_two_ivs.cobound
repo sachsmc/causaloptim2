@@ -1,0 +1,53 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Two independent instruments Z1 -> X <- Z2, X -> Y, X <-> Y (ATE)",
+    "description": "Card X3 relaxation case: a graph of Bellot (2026) that lies outside the Sachs et al. (2023) class, drawn with its own latent sets and no sides override. 2.0 solves the per-side merge of Conditions 3-4 and reports the relaxation; corpus/relaxation/README.md gives the expected label and the causaloptim 1.1.0 reference.",
+    "citation": "Bellot (2026), arXiv:2611.33950v1, section 4.3 (table 15)",
+    "corpus": {
+      "case": "bellot_two_ivs",
+      "status": "ok"
+    }
+  },
+  "variables": [
+    {
+      "name": "Z1",
+      "levels": 2
+    },
+    {
+      "name": "Z2",
+      "levels": 2
+    },
+    {
+      "name": "X",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "X",
+      "to": "Y"
+    },
+    {
+      "from": "Z1",
+      "to": "X"
+    },
+    {
+      "from": "Z2",
+      "to": "X"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "X",
+        "Y"
+      ]
+    }
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

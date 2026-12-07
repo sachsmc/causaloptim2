@@ -99,6 +99,9 @@ pub struct Compiled {
     /// `only_r_holds` when a probability satisfies `OnlyR` but not the syntactic Conditions
     /// 5–6.
     pub sharpness_reasons: Vec<String>,
+    /// The relaxation report (card X3): what the merge of Conditions 3–4 and any enlargement of
+    /// the right side relaxed, and the resulting guarantee label.
+    pub relaxation: co_model::RelaxationReport,
     /// Warnings and information.
     pub diagnostics: Vec<Diagnostic>,
 }
@@ -1026,6 +1029,7 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
         .collect();
     diags.extend(side_info);
     let mut model_used = model.model_used(&sa);
+    let relaxation = model.relaxation_report(&sa);
     let problem = merged.as_ref().unwrap_or(&full);
     model_used.n_response_types = Some(problem.n_cols() as u64);
     model_used.n_observables = Some(problem.p.n_rows() as u64);
@@ -1047,6 +1051,7 @@ pub fn compile(model: &Model, opts: &CompileOptions) -> Result<Compiled, Compile
         only_r,
         structural_zeros,
         sharpness_reasons,
+        relaxation,
         diagnostics: diags,
     })
 }

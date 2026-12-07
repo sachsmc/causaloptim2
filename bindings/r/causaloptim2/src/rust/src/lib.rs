@@ -54,6 +54,8 @@ type Reply = Result<(Value, Vec<Value>), Vec<Value>>;
 
 /// Diagnostic code of a certificate failure (`spec/api.md` §0).
 const CERT_FAILED: &str = "C401";
+// Match the CLI's work limit for the optional side-specific reduction.
+const HYPERARC_MAX_WORK: u64 = 10_000_000;
 
 // ---------------------------------------------------------------------------- envelopes
 
@@ -174,6 +176,21 @@ fn redundancy_of(options: &Value) -> co_bounds::Redundancy {
         Some("none") => co_bounds::Redundancy::None,
         Some("full") => co_bounds::Redundancy::Full,
         _ => co_bounds::Redundancy::Duplicates,
+    }
+}
+
+fn hyperarc_limit(options: &Value) -> Option<u64> {
+    (options["hyperarc"].as_bool() == Some(true)).then_some(HYPERARC_MAX_WORK)
+}
+
+fn solve_opts(options: &Value) -> SolveOptions {
+    SolveOptions {
+        compile: compile_opts(options),
+        observable_constraints: options["observable_constraints"].as_bool().unwrap_or(true),
+        created: None,
+        redundancy: redundancy_of(options),
+        hyperarc_max_work: hyperarc_limit(options),
+        prune: options["prune"].as_bool().unwrap_or(true),
     }
 }
 
@@ -301,11 +318,18 @@ fn op_compile(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     let model = parse_model(&req["model"])?;
     let opts = compile_opts(&req["options"]);
     let c = compile(&model, &opts).map_err(|e| diag_values(e.diagnostics))?;
+    let hyperarc_counts = hyperarc_limit(&req["options"])
+        .map(|limit| {
+            c.hyperarc_encoding(limit)
+                .map(|h| (h.n_hyperarcs, h.groups.len()))
+        })
+        .transpose()
+        .map_err(|e| vec![err_value(co_bounds::codes::HYPERARC_LIMIT, e.to_string())])?;
     let hash = co_bounds::model_hash(model.document())
         .map_err(|e| vec![err_value("M001", e.to_string())])?;
     let size = model.size_estimate(&c.sides.right);
     let problem = c.problem();
-    let result = json!({
+    let mut result = json!({
         "model_hash": hash,
         "sides": {"left": c.sides.left_names(&model), "right": c.sides.right_names(&model)},
         "side_origin": c.sides.origin,
@@ -341,8 +365,11 @@ fn op_compile(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         "structural_zeros": c.structural_zeros.iter().map(|o| o.symbol.clone()).collect::<Vec<_>>(),
         "variables": model.variables().iter().map(|v| json!({"name": v.name, "levels": v.levels, "labels": v.labels})).collect::<Vec<_>>(),
     });
-    let diagnostics = diag_values(c.diagnostics);
-    Ok((result, diagnostics))
+    if let Some((arcs, fibers)) = hyperarc_counts {
+        result["sizes"]["n_hyperarcs"] = json!(arcs);
+        result["sizes"]["n_hyperarc_fibers"] = json!(fibers);
+    }
+    Ok((result, diag_values(c.diagnostics)))
 }
 
 fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
@@ -358,14 +385,7 @@ fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             )])
         }
     });
-    let opts = SolveOptions {
-        compile: compile_opts(&req["options"]),
-        observable_constraints: req["options"]["observable_constraints"]
-            .as_bool()
-            .unwrap_or(true),
-        created: None,
-        redundancy: redundancy_of(&req["options"]),
-    };
+    let opts = solve_opts(&req["options"]);
     let mut solved = solve(&model, &opts, &backend).map_err(|e| diag_values(e.diagnostics))?;
     let diagnostics = diag_values(solved.diagnostics.clone());
     if req["options"]["certificates"].as_bool().unwrap_or(false) {
@@ -565,7 +585,7 @@ fn op_check_constraints(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> 
             let t = co_bounds::Term {
                 constant: c.constant.clone(),
                 coefficients: c.coefficients.clone(),
-                parameter_coefficients: c.parameter_coefficients.clone(),
+                parameter_coefficients: BTreeMap::new(),
                 label: None,
                 active: None,
             };
@@ -614,12 +634,7 @@ fn op_export(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
 
 fn op_matrices(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     let model = parse_model(&req["model"])?;
-    let opts = SolveOptions {
-        compile: compile_opts(&req["options"]),
-        observable_constraints: true,
-        created: None,
-        redundancy: redundancy_of(&req["options"]),
-    };
+    let opts = solve_opts(&req["options"]);
     let solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
     let diagnostics = diag_values(solved.diagnostics.clone());
     Ok((matrices::to_json(&solved), diagnostics))
@@ -1003,12 +1018,7 @@ fn op_certificates(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         )]);
     }
     let model = parse_model(&req["model"])?;
-    let opts = SolveOptions {
-        compile: compile_opts(&req["options"]),
-        observable_constraints: true,
-        created: None,
-        redundancy: redundancy_of(&req["options"]),
-    };
+    let opts = solve_opts(&req["options"]);
     let supplied = req.get("bounds").map(parse_bounds).transpose()?;
     let sides: Vec<Side> = match req.get("side") {
         Some(Value::String(s)) => vec![side_of(s)?],

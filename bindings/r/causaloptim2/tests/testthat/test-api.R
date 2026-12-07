@@ -269,11 +269,8 @@ test_that("IO and 1.x conversion", {
   expect_false(withVisible(print(e))$visible)
 })
 
-test_that("unsupported backends and encodings are co_error diagnostics", {
+test_that("an unsupported backend gives a co_error diagnostic", {
   e <- tryCatch(solve(m, backend = "native"), error = function(e) e)
-  expect_s3_class(e, "co_error")
-  expect_equal(e$diagnostics$code[1], "B301")
-  e <- tryCatch(compile_model(m, hyperarc = TRUE), error = function(e) e)
   expect_s3_class(e, "co_error")
   expect_equal(e$diagnostics$code[1], "B301")
 })

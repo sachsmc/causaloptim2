@@ -198,7 +198,7 @@ fn normative_checks_reject_malformed_averages() {
     let p = tampered(|v| v["schema_version"] = "1.0.0".into());
     assert!(p.iter().any(|m| m.contains("1.1")), "{p:?}");
     // a newer minor version is rejected
-    let p = tampered(|v| v["schema_version"] = "1.3.0".into());
+    let p = tampered(|v| v["schema_version"] = "1.4.0".into());
     assert!(p.iter().any(|m| m.contains("newer")), "{p:?}");
     // the weight must be p(S = level)
     let p = tampered(|v| {

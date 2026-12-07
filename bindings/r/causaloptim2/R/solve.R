@@ -9,9 +9,10 @@
 #' @param b Right-hand side for the base matrix solver, not used with a `co_model`.
 #' @param backend `"cddlib"`, `"lrslib"`, or `"auto"` to choose between them using the engine's
 #'   heuristic. `"native"` is reserved for a future backend.
-#' @param prune Reserved for optional LP-based pruning (card P3). The engine always performs
-#'   its built-in term normalization.
-#' @param hyperarc Use the hyperarc encoding (card P3; not available in this build).
+#' @param prune Remove terms dominated on the feasible observable domain. Skipped for
+#'   sensitivity models; canonical term normalization still runs in all cases.
+#' @param hyperarc Use the side-specific hyperarc reduction. Not supported for sensitivity
+#'   models. This reduction still constructs full response types before grouping them.
 #' @param certificates Also compute the validity certificates and sharpness witnesses
 #'   (`co_cert`); they are stored in `b$result$certificates`.
 #' @param timeout Wall-clock limit in seconds, including startup of the isolated R worker used
@@ -43,18 +44,14 @@ solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALS
   if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) || timeout <= 0) {
     stop("`timeout` must be a positive number of seconds or Inf", call. = FALSE)
   }
-  if (isTRUE(hyperarc)) {
-    .co_abort(list(list(
-      code = "B301", severity = "error",
-      message = "the hyperarc encoding is not available in this build (card P3); use hyperarc = FALSE"
-    )))
-  }
   res <- .co_call("solve",
     model = m$json,
     .timeout = timeout,
     options = list(
       backend = backend,
       merge_columns = TRUE,
+      prune = isTRUE(prune),
+      hyperarc = isTRUE(hyperarc),
       certificates = isTRUE(certificates),
       observable_constraints = TRUE
     )
@@ -197,7 +194,8 @@ solve_at <- function(m, probs, exact = FALSE) {
 #' @param b A `co_bounds`.
 #' @param exact Return `gmp::bigq` coefficients instead of doubles.
 #' @return A data frame with one row per term: `term`, `constant`, and `coefficients` (a list
-#'   column of named numeric vectors).
+#'   column of named numeric vectors). For sensitivity bounds, `parameter_coefficients`
+#'   contains the coefficients of the declared parameters.
 #' @export
 lower_terms <- function(b, exact = FALSE) .co_terms(b, "lower", exact)
 
@@ -216,12 +214,16 @@ upper_terms <- function(b, exact = FALSE) .co_terms(b, "upper", exact)
       coefficients = I(list()), stringsAsFactors = FALSE
     ))
   }
-  data.frame(
+  out <- data.frame(
     term = seq_along(terms),
     constant = .co_num(lapply(terms, `[[`, "constant"), exact),
     coefficients = I(lapply(terms, function(t) .co_num_map(t$coefficients, exact))),
     stringsAsFactors = FALSE
   )
+  if (length(b$result$parameters)) {
+    out$parameter_coefficients <- I(lapply(terms, function(t) .co_num_map(t$parameter_coefficients, exact)))
+  }
+  out
 }
 
 #' Observables of a bound result
@@ -278,7 +280,7 @@ observable_constraints <- function(x, exact = FALSE) {
 #' Sharpness label of a bound result
 #'
 #' @param b A `co_bounds`.
-#' @return A list with `label` (`"sharp"` or `"valid_not_guaranteed_sharp"`) and `reasons` (a
+#' @return A list with `label` (for example `"sharp"` or `"valid_not_guaranteed_sharp"`) and `reasons` (a
 #'   data frame with `code`, `message`, `theorem`).
 #' @export
 sharpness <- function(b) {
@@ -334,13 +336,15 @@ same_bounds <- function(b1, b2, tol = 0) {
 
 #' @keywords internal
 .co_term_key <- function(term) {
-  co <- term$coefficients %||% list()
-  nm <- sort(names(co))
-  vals <- vapply(nm, function(n) as.character(co[[n]]), character(1))
-  keep <- !.co_is_zero(vals)
+  key <- function(co) {
+    nm <- sort(names(co))
+    vals <- vapply(nm, function(n) as.character(co[[n]]), character(1))
+    keep <- !.co_is_zero(vals)
+    paste(paste0(nm[keep], "=", vals[keep]), collapse = ";")
+  }
   paste0(
     as.character(term$constant %||% "0"), "|",
-    paste(paste0(nm[keep], "=", vals[keep]), collapse = ";")
+    key(term$coefficients), "|", key(term$parameter_coefficients)
   )
 }
 
@@ -382,7 +386,7 @@ format.co_bounds <- function(x, notation = c("display", "symbol"), ...) {
     bd <- x$result[[side]]
     kw <- if (identical(bd$kind, "max")) "MAX" else "MIN"
     lines <- vapply(bd$terms, function(t) {
-      co <- t$coefficients %||% list()
+      co <- c(t$coefficients, t$parameter_coefficients)
       nm <- names(co)
       parts <- character(0)
       if (!.co_is_zero(t$constant)) parts <- c(parts, as.character(t$constant))

@@ -10,7 +10,7 @@ sharpness(b)
 \item{b}{A \code{co_bounds}.}
 }
 \value{
-A list with \code{label} (\code{"sharp"} or \code{"valid_not_guaranteed_sharp"}) and \code{reasons} (a
+A list with \code{label} (for example \code{"sharp"} or \code{"valid_not_guaranteed_sharp"}) and \code{reasons} (a
 data frame with \code{code}, \code{message}, \code{theorem}).
 }
 \description{

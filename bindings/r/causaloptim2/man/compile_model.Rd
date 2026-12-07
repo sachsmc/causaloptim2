@@ -9,8 +9,9 @@ compile_model(m, hyperarc = FALSE, merge_columns = TRUE)
 \arguments{
 \item{m}{A \code{co_model}.}
 
-\item{hyperarc}{Use the hyperarc encoding (\verb{|H| <= |R|} LP variables). Not available in this
-build: the encoding is card P3.}
+\item{hyperarc}{Include the number of distinct hyperarcs and LP fibers in
+\code{problem$compile$sizes}. The ordinary response types and matrices remain
+available; \code{\link[=explain]{explain()}} also reports the side-specific problems.}
 
 \item{merge_columns}{Merge identical columns of \verb{[P; B; alpha]} (the merged problem is the one
 solved by default).}

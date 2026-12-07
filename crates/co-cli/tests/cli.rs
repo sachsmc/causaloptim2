@@ -282,6 +282,88 @@ fn check_reports_sides_only_r_and_size() {
         .stderr(predicate::str::contains("Q120"));
 }
 
+fn relaxation_case(case: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join(format!("../../corpus/relaxation/{case}.cobound"))
+}
+
+#[test]
+fn check_and_solve_report_the_relaxation() {
+    // Bellot's mediated chain: enlarged outcome side, right-side confounding added.
+    cli()
+        .args(["check"])
+        .arg(relaxation_case("bellot_mediated_chain"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Guarantee: valid; sharpness not guaranteed (Corollary 2)",
+        ))
+        .stdout(predicate::str::contains(
+            "outcome side enlarged by W, X (smallest admissible outcome side {Y})",
+        ))
+        .stdout(predicate::str::contains(
+            "added confounding (outcome side): {W, Y}",
+        ))
+        .stdout(predicate::str::contains(
+            "assumption not used: X and Y have no unmeasured common cause",
+        ))
+        .stdout(predicate::str::contains("reason [r_confounding_added]"));
+    // Two independent instruments: sharp, with the left-side note.
+    cli()
+        .args(["check"])
+        .arg(relaxation_case("bellot_two_ivs"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Guarantee: sharp (Prop. 4)"))
+        .stdout(predicate::str::contains(
+            "added confounding (conditioning side): {Z1, Z2}",
+        ))
+        .stdout(predicate::str::contains("note [l_confounding_added]"));
+    // A model inside the class: nothing relaxed.
+    cli()
+        .args(["check"])
+        .arg(corpus("iv_ate"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains("Guarantee: sharp (Prop. 4)"))
+        .stdout(predicate::str::contains("Relaxation: none"));
+    // JSON: check and solve carry the report; solve uses schema 1.3 only when relaxed.
+    let out = cli()
+        .args(["check", "--format", "json"])
+        .arg(relaxation_case("bellot_pair_chain_pns"))
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let v: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(v["relaxation"]["label"], "valid_not_guaranteed_sharp");
+    assert_eq!(
+        v["relaxation"]["dropped_assumptions"][1]["kind"],
+        "independent_latents"
+    );
+    let out = cli()
+        .args(["solve"])
+        .arg(relaxation_case("bellot_pair_chain_pns"))
+        .output()
+        .unwrap();
+    assert!(out.status.success());
+    let b: Value = serde_json::from_slice(&out.stdout).unwrap();
+    assert_eq!(b["schema_version"], "1.3.0");
+    assert_eq!(b["sharpness"]["label"], "valid_not_guaranteed_sharp");
+    assert_eq!(
+        b["relaxation"]["summary"],
+        "valid; sharpness not guaranteed (Corollary 2)"
+    );
+    assert!(solve_json("iv_ate").get("relaxation").is_none());
+    cli()
+        .args(["solve", "--format", "text"])
+        .arg(relaxation_case("bellot_pair_chain_pns"))
+        .assert()
+        .success()
+        .stdout(predicate::str::contains(
+            "Relaxation: valid; sharpness not guaranteed (Corollary 2)",
+        ));
+}
+
 fn bounds_file(dir: &tempfile::TempDir) -> PathBuf {
     let p = dir.path().join("iv.bound.json");
     cli()
@@ -730,6 +812,38 @@ fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
         .args(extra)
         .output()
         .unwrap()
+}
+
+#[test]
+fn solve_hyperarc_and_pruning_flags_match_library_options() {
+    let model = co_model::Model::from_json_str(&std::fs::read_to_string(corpus("iv_ate")).unwrap())
+        .unwrap();
+    for (args, hyperarc, prune) in [
+        (vec![], false, co_bounds::SolveOptions::default().prune),
+        (vec!["--prune"], false, true),
+        (vec!["--no-prune"], false, false),
+        (vec!["--hyperarc", "--prune"], true, true),
+        (vec!["--hyperarc", "--no-prune"], true, false),
+    ] {
+        let out = solve_with("iv_ate", &args);
+        assert!(
+            out.status.success(),
+            "{args:?}: {} {}",
+            String::from_utf8_lossy(&out.stdout),
+            String::from_utf8_lossy(&out.stderr)
+        );
+        let actual: Value = serde_json::from_slice(&out.stdout).unwrap();
+        let opts = co_bounds::SolveOptions {
+            hyperarc_max_work: hyperarc.then_some(10_000_000),
+            prune,
+            ..Default::default()
+        };
+        let expected = co_bounds::solve(&model, &opts, &co_bounds::AutoBackend::default()).unwrap();
+        let expected: Value = serde_json::from_str(&expected.result.to_json_pretty()).unwrap();
+        assert_eq!(actual, expected, "{args:?}");
+    }
+    let out = solve_with("iv_ate", &["--prune", "--no-prune"]);
+    assert_eq!(out.status.code(), Some(2));
 }
 
 #[test]

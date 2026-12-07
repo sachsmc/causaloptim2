@@ -49,6 +49,7 @@ reference:
   - solve
   - solve_many
   - solve_at
+  - solve_cobound
   - lower_terms
   - upper_terms
   - observables
@@ -64,6 +65,8 @@ reference:
   contents:
   - evaluate
   - observable_probs
+  - evaluate_bounds
+  - evaluate_parameter_grid
   - check_observable_constraints
   - as_function
   - bootstrap

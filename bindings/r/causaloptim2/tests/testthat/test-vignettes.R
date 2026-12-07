@@ -38,14 +38,23 @@ test_that("example-code compares both IV encodings on the same vignette draws", 
   }
 })
 
-test_that("hyperarc-example matches both 1.x encodings with the local backend", {
+test_that("hyperarc-example matches both 1.x encodings", {
   case <- cases[["hyperarc-local"]]
   m <- migrate(case)
   ref <- attr(fixture, "hyperarc")
   expect_equal(ncol(p_matrix(compile_model(m, merge_columns = FALSE))), ref$local)
   expect_equal(ref$local - ref$compact, 4L)
-  b <- solve(m)
+  h <- compile_model(m, hyperarc = TRUE)
+  expect_equal(h$compile$sizes$n_hyperarcs, ref$compact)
+  expect_lte(h$compile$sizes$n_hyperarc_fibers, ref$local)
+  expect_equal(explain(h)$hyperarc$n_hyperarcs, ref$compact)
+  local <- solve(m, prune = FALSE)
+  b <- solve(m, hyperarc = TRUE, prune = TRUE)
+  expect_false(provenance(local)$options$prune)
+  expect_true(provenance(b)$options$prune)
+  expect_true(provenance(b)$options$hyperarc)
   for (i in seq_along(case$points)) {
+    within_1e12(endpoints(evaluate(local, probs = case$points[[i]]$p)), ref$values[[i]])
     within_1e12(endpoints(evaluate(b, probs = case$points[[i]]$p)), ref$values[[i]])
   }
 })

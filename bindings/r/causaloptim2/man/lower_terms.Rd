@@ -16,7 +16,8 @@ upper_terms(b, exact = FALSE)
 }
 \value{
 A data frame with one row per term: \code{term}, \code{constant}, and \code{coefficients} (a list
-column of named numeric vectors).
+column of named numeric vectors). For sensitivity bounds, \code{parameter_coefficients}
+contains the coefficients of the declared parameters.
 }
 \description{
 Bound terms

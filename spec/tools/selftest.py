@@ -174,6 +174,19 @@ must_fail(bpr, lambda d: d["lower"].update(kind="support_function"), "unknown bo
 must_fail(bpr, lambda d: d["provenance"].update(model_hash="sha256:" + "0" * 64), "model hash mismatch")
 must_fail(bpr, lambda d: d["sharpness"].update(label="probably"), "unknown sharpness label")
 must_fail(bpr, lambda d: d["observable_constraints"][0].update(relation="<="), "observable constraint relation <=")
+# relaxation report (schema 1.3, card X3): Bellot's pair chain, valid_not_guaranteed_sharp
+relax = SPEC.parent / "corpus" / "relaxation" / "bellot_pair_chain_pns.bound.json"
+check(not validate.validate_file(relax, validators), "relaxation fixture validates")
+check(not validate.validate_file(relax.with_name("bellot_mediated_chain.bound.json"), validators), "enlarged relaxation fixture validates")
+must_fail(relax, lambda d: d.update(schema_version="1.2.0"), "relaxation in a 1.2 result")
+must_fail(relax, lambda d: d["relaxation"].update(label="sharp"), "relaxation label differs from sharpness")
+must_fail(relax, lambda d: d["relaxation"].update(summary="sharp (Prop. 4)"), "relaxation summary of the other label")
+must_fail(relax, lambda d: (d["relaxation"].update(label="sharp", summary="sharp (Prop. 4)"), d["sharpness"].update(label="sharp")), "sharp label with right-side confounding added")
+must_fail(relax, lambda d: d["relaxation"].update(added_confounding=[]), "relaxation that relaxes nothing")
+must_fail(relax, lambda d: d["relaxation"]["dropped_assumptions"][0]["variables"].append("W"), "no_common_cause with three variables")
+must_fail(relax, lambda d: d["relaxation"]["dropped_assumptions"][1].update(latent_sets=[["W", "X"]]), "independent_latents with one latent set")
+must_fail(relax, lambda d: d["relaxation"].update(side_origin="drawn"), "unknown side origin")
+must_fail(relax, lambda d: d["model_used"]["latent_sets_added"].clear(), "added confounding differs from model_used")
 # A valid average cannot be combined with sensitivity fields until joint-domain
 # conditioning and evaluation are implemented. Keep Python and Rust in sync.
 average = json.loads((ex / "balke-pearl-covariate-average.bound.json").read_text(encoding="utf-8"))

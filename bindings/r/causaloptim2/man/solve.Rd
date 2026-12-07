@@ -28,10 +28,11 @@ solve(a, b, ...)
 \item{backend}{\code{"cddlib"}, \code{"lrslib"}, or \code{"auto"} to choose between them using the engine's
 heuristic. \code{"native"} is reserved for a future backend.}
 
-\item{prune}{Reserved for optional LP-based pruning (card P3). The engine always performs
-its built-in term normalization.}
+\item{prune}{Remove terms dominated on the feasible observable domain. Skipped for
+sensitivity models; canonical term normalization still runs in all cases.}
 
-\item{hyperarc}{Use the hyperarc encoding (card P3; not available in this build).}
+\item{hyperarc}{Use the side-specific hyperarc reduction. Not supported for sensitivity
+models. This reduction still constructs full response types before grouping them.}
 
 \item{certificates}{Also compute the validity certificates and sharpness witnesses
 (\code{co_cert}); they are stored in \code{b$result$certificates}.}

@@ -6,7 +6,8 @@
 #' @param path_or_json Path to a `.cobound` file or the model as JSON text.
 #' @return A `co_bounds` object, with the parsed bound result in `result` and
 #'   its JSON in `json`. The bound-result fields can also be read directly with
-#'   `$` for compatibility (e.g. `b$schema_version`).
+#'   `$` for compatibility (e.g. `b$schema_version`); the JSON is also in the
+#'   `json` attribute. This wrapper retains the unpruned term order.
 #' @export
 #' @examples
 #' b <- solve_cobound(system.file("extdata", "iv_ate.cobound", package = "causaloptim2"))
@@ -20,7 +21,9 @@ solve_cobound <- function(path_or_json) {
   } else {
     read_cobound(path_or_json)
   }
-  solve(m, backend = "cddlib")
+  b <- solve(m, backend = "cddlib", prune = FALSE)
+  attr(b, "json") <- b$json
+  b
 }
 
 #' Evaluate exact bounds at one point

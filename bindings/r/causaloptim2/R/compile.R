@@ -5,8 +5,9 @@
 #' [model_size()].
 #'
 #' @param m A `co_model`.
-#' @param hyperarc Use the hyperarc encoding (`|H| <= |R|` LP variables). Not available in this
-#'   build: the encoding is card P3.
+#' @param hyperarc Include the number of distinct hyperarcs and LP fibers in
+#'   `problem$compile$sizes`. The ordinary response types and matrices remain
+#'   available; [explain()] also reports the side-specific problems.
 #' @param merge_columns Merge identical columns of `[P; B; alpha]` (the merged problem is the one
 #'   solved by default).
 #' @return A `co_problem`.
@@ -14,18 +15,10 @@
 #' @export
 compile_model <- function(m, hyperarc = FALSE, merge_columns = TRUE) {
   .co_check_model(m)
-  if (isTRUE(hyperarc)) {
-    .co_abort(list(list(
-      code = "B301", severity = "error",
-      message = "the hyperarc encoding is not available in this build (card P3); use hyperarc = FALSE"
-    )))
-  }
-  res <- .co_call("compile",
-    model = m$json,
-    options = list(merge_columns = isTRUE(merge_columns), hyperarc = FALSE)
-  )
+  options <- list(hyperarc = isTRUE(hyperarc), merge_columns = isTRUE(merge_columns))
+  res <- .co_call("compile", model = m$json, options = options)
   structure(
-    list(model = m, compile = res, options = list(hyperarc = FALSE, merge_columns = isTRUE(merge_columns))),
+    list(model = m, compile = res, options = options),
     class = "co_problem"
   )
 }
@@ -45,6 +38,9 @@ print.co_problem <- function(x, ...) {
     " (unmerged", c$sizes$n_columns_full, ")",
     " | observables:", c$sizes$n_observables, "\n", sep = ""
   )
+  if (!is.null(c$sizes$n_hyperarcs)) {
+    cat("  hyperarcs: ", c$sizes$n_hyperarcs, " | LP fibers: ", c$sizes$n_hyperarc_fibers, "\n", sep = "")
+  }
   cat("  sharpness:", paste(unlist(c$sharpness_reasons), collapse = ", "), "\n")
   invisible(x)
 }
@@ -352,7 +348,7 @@ lp <- function(problem, exact = FALSE, side = c("lower", "upper")) {
 #' @return A list with `coordinates` (the dual coordinate names: `"1"`, the observables and
 #'   `"constraint <i>"`), `vertices` (a matrix, one row per vertex), `term_of_vertex`
 #'   (one-based IDs indexing [lower_terms()] or [upper_terms()] for the same problem), and
-#'   `hrep` (the H-representation in rcdd layout).
+#'   `hrep` (the H-representation in rcdd layout). A vertex whose term was pruned has an `NA` ID.
 #' @export
 dual_vertices <- function(problem, side = c("lower", "upper"), exact = TRUE) {
   .co_check_problem(problem)
@@ -375,7 +371,7 @@ dual_vertices <- function(problem, side = c("lower", "upper"), exact = TRUE) {
   list(
     coordinates = coords,
     vertices = mat,
-    term_of_vertex = as.integer(unlist(d$term_of_vertex)) + 1L,
+    term_of_vertex = vapply(d$term_of_vertex, function(i) if (is.null(i)) NA_integer_ else as.integer(i) + 1L, integer(1)),
     hrep = d$hrep,
     rays = d$rays,
     lines = d$lines
@@ -399,7 +395,7 @@ explain <- function(problem) {
 #' @keywords internal
 matrices <- function(problem) {
   .co_check_problem(problem)
-  .co_call("matrices", model = problem$model$json, options = problem$options[c("merge_columns")])
+  .co_call("matrices", model = problem$model$json, options = problem$options)
 }
 
 #' @keywords internal
