@@ -2,23 +2,24 @@
 % Please edit documentation in R/bounds.R
 \name{evaluate_parameter_grid}
 \alias{evaluate_parameter_grid}
-\title{Evaluate a grid of parameter points}
+\title{Evaluate a sensitivity parameter grid}
 \usage{
 evaluate_parameter_grid(bounds, probs, points)
 }
 \arguments{
-\item{bounds}{A \code{co_bounds} object from \code{\link[=solve_cobound]{solve_cobound()}}.}
+\item{bounds}{A \code{co_bounds} object from a sensitivity model.}
 
-\item{probs}{Named observable probabilities, as numbers or exact strings.}
+\item{probs}{One named vector or list of observable probabilities (as in \code{\link[=evaluate_bounds]{evaluate_bounds()}}).}
 
 \item{points}{A list of named parameter vectors or lists, one per point.}
 }
 \value{
-A list of entries, each with \code{result} (as in \code{\link[=evaluate_bounds]{evaluate_bounds()}})
-and \code{error}; exactly one is NULL. Result arrays are lists, and indices
-are zero-based.
+A list in input order, with entries containing \code{result} (as in
+\code{\link[=evaluate_bounds]{evaluate_bounds()}}, but index arrays are lists) and \code{error} (a message).
+Exactly one of these fields is \code{NULL} per point.
 }
 \description{
-Each point is evaluated independently in the complete joint feasibility
-domain. The output preserves input order and reports errors per point.
+Points are evaluated independently in the complete joint feasibility domain.
+Missing or unknown parameters, malformed values and infeasible points are
+reported per point, without interrupting the rest of the grid.
 }
