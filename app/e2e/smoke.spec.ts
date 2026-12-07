@@ -1,14 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('shell smoke test (web build)', () => {
-  test('renders the layout, the mock engine and the theme switch', async ({ page }) => {
+  test('renders the layout, the WASM engine and the theme switch', async ({ page }) => {
     await page.goto('/');
     await expect(page).toHaveTitle('causaloptim2');
     await expect(page.getByRole('heading', { level: 1, name: 'causaloptim2' })).toBeVisible();
     for (const name of ['Graph', 'Query', 'Constraints', 'Results']) {
       await expect(page.getByRole('region', { name })).toBeVisible();
     }
-    await expect(page.getByTestId('status-engine')).toHaveText('Engine: mock');
+    await expect(page.getByTestId('status-engine')).toHaveText('Engine: wasm');
     await expect(page.getByTestId('status-file')).toHaveText('No project open');
 
     await page.getByTestId('theme-select').selectOption('dark');
@@ -17,9 +17,13 @@ test.describe('shell smoke test (web build)', () => {
     await expect(page.locator('html')).toHaveAttribute('data-theme', 'light');
   });
 
-  test('opens the Balke-Pearl example, solves it through the mock engine and shows the bounds', async ({
-    page,
-  }) => {
+  test('opens the Balke-Pearl example and solves it in a real WASM worker', async ({ page }) => {
+    const workers: string[] = [];
+    const wasmStatuses: number[] = [];
+    page.on('worker', (worker) => workers.push(worker.url()));
+    page.on('response', (response) => {
+      if (new URL(response.url()).pathname.endsWith('.wasm')) wasmStatuses.push(response.status());
+    });
     await page.goto('/');
     await page.getByText('Examples', { exact: true }).click();
     await page.getByTestId('example-balke-pearl').click();
@@ -38,6 +42,8 @@ test.describe('shell smoke test (web build)', () => {
     await page.getByTestId('toggle-explain').click();
     await expect(page.getByRole('region', { name: 'Explain' })).toBeVisible();
     await expect(page.getByTestId('response-types').getByRole('row')).toHaveCount(17);
+    expect(workers.length).toBeGreaterThan(0);
+    expect(wasmStatuses).toContain(200);
   });
 
   test('editing the query marks the project as changed and reports unknown variables', async ({
@@ -48,7 +54,7 @@ test.describe('shell smoke test (web build)', () => {
     await page.getByTestId('example-balke-pearl').click();
     await page.getByTestId('query-editor').click();
     await page.keyboard.press('Control+End');
-    await page.keyboard.type(' + p{W');
+    await page.keyboard.type(' + p{W = 1');
     await expect(page.getByTestId('status-file')).toContainText('unsaved changes');
     await expect(page.getByRole('list', { name: 'Query diagnostics' })).toContainText('Q101');
   });

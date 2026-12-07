@@ -1,0 +1,32 @@
+[package]
+name = "co-tauri-cmds"
+description = "causaloptim2: Tauri 2 command functions (engine_*) bridging the desktop shell to the native engine facade (spec/api.md §12), with job registry and cancellation/timeout semantics"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+repository.workspace = true
+# The shell and any binary linking the engine facade are GPL-2.0-or-later: the facade
+# reaches co-poly (vendored cddlib, GPL-2.0-or-later, decision D2). This crate itself
+# only shells out to the facade, but it is built to be linked into the GPL shell, so it
+# carries the same licence (see app/src-tauri/Cargo.toml).
+license = "GPL-2.0-or-later"
+
+[dependencies]
+co-engine = { path = "../co-engine" }
+# Same Tauri 2 major as app/src-tauri. Tauri command fns are always compiled (no feature
+# gate): the core job/timeout logic only needs std + tokio sync/time, but the
+# #[tauri::command] wrappers are the crate's whole purpose, so there is no reason to
+# build it without them. Note this pulls the GTK/WebKit system stack into the root
+# workspace (the app shell already requires it; see README.md "System packages").
+# Locked to the shell's version (app/src-tauri/Cargo.lock): tauri 2.13+ needs
+# rustc 1.92, the workspace pins 1.90 (rust-toolchain.toml). Bump both together.
+tauri = { version = "=2.12.7", features = [] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# oneshot (job replies) + time (timeout race) only; no runtime is built here, Tauri's
+# async runtime drives the commands (and tests use tauri::async_runtime::block_on).
+tokio = { version = "1", features = ["sync", "time"] }
+
+[dev-dependencies]
+# No extra dev-deps: tests use std atomics/threads plus tauri::async_runtime::block_on.

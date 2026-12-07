@@ -9,9 +9,13 @@
   "properties": {
     "$schema": {"type": "string"},
     "schema_version": {
-      "description": "Semantic version of the bound-result format; 1.1 adds the bound kind 'average' (card V1) and experimental `do`, 1.2 adds parameter coefficients and the joint feasibility domain (card X2), 1.3 adds the relaxation report (card X3). Writers use the oldest applicable version (1.0.0 when none of these features is present). Same compatibility policy as .cobound (spec/README.md §3).",
+      "description": "Semantic version of the bound-result format; 1.1 adds the bound kind 'average' (card V1) and experimental `do`, 1.2 adds parameter coefficients and the joint feasibility domain (card X2), 1.3 adds the relaxation report (card X3), 1.4 adds the embedded model `model` (the solved .cobound, including presentation fields). Writers use the oldest applicable version (1.0.0 when none of these features is present). Same compatibility policy as .cobound (spec/README.md §3).",
       "type": "string",
       "pattern": "^1\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "model": {
+      "description": "Optional embedded model (schema 1.4): the full solved .cobound document, including presentation fields (`metadata`, `layout`, `extensions`) that are ignored by the canonical hash. Requires schema_version 1.4.0 or later (see the `allOf` guard below); validate.py recomputes the canonical hash of `model` (spec/README.md §4) and requires `provenance.model_hash` to equal it, and validates `model` against the .cobound schema and its normative checks.",
+      "$ref": "urn:causaloptim2:spec:cobound:1"
     },
     "query": {
       "description": "The query as written in the model.",
@@ -114,6 +118,11 @@
     {
       "if": {"properties": {"upper": {"properties": {"kind": {"enum": ["max", "min"]}}}}},
       "then": {"properties": {"upper": {"properties": {"kind": {"const": "min"}}}}}
+    },
+    {
+      "description": "The embedded model `model` (schema 1.4) requires schema_version 1.4.0 or later; bound results without `model` keep their old versions (1.0.0-1.3.x).",
+      "if": {"required": ["model"]},
+      "then": {"properties": {"schema_version": {"pattern": "^1\\.([4-9]|[1-9][0-9]+)\\.(0|[1-9][0-9]*)$"}}, "required": ["schema_version"]}
     }
   ],
   "$defs": {
@@ -339,7 +348,7 @@
           }
         },
         "sharpness": {
-          "description": "Witnesses. `solve --certificates` gives one per term, at a point of the model where the term is attained (at = P q); witnesses at the user's data come from certify_at.",
+          "description": "Witnesses. `solve --certificates` gives one per term, at a point of the model where the term is attained (at = P q), tagged `origin: \"attained\"`; witnesses at the user's data come from certify_at and are explicitly tagged `origin: \"data\"`. Witnesses written by older versions carry no `origin`; their provenance is uncertain, so privacy stripping (`export --strip-data-certificates`) removes them conservatively alongside data-specific witnesses.",
           "type": "array",
           "items": {
             "type": "object",
@@ -348,6 +357,10 @@
             "properties": {
               "bound": {"enum": ["lower", "upper"]},
               "term": {"type": "integer", "minimum": 0},
+              "origin": {
+                "description": "Provenance of the witness: 'attained' for a generic witness (a point of the model where the term is attained, from `solve --certificates`); 'data' for a witness computed at one data point (certify_at). Absent on pre-1.4 witnesses: uncertain origin, removed by privacy stripping.",
+                "enum": ["attained", "data"]
+              },
               "method": {"description": "How the witness was found: 'restricted_lp' (the LP restricted to the face where the term is attained; 1.x cell_certificate_at_p).", "type": "string"},
               "at": {"description": "The observable distribution p, keyed by observable symbols (all listed).", "type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}},
               "primal": {"description": "q, keyed by response-type (column) names of the LP.", "type": "object", "additionalProperties": {"$ref": "#/$defs/rational"}}
@@ -380,7 +393,7 @@
         },
         "engine_version": {"type": "string"},
         "model_hash": {
-          "description": "'sha256:' + hex SHA-256 of the canonical model JSON of the solved .cobound (spec/README.md §4).",
+          "description": "'sha256:' + hex SHA-256 of the canonical model JSON of the solved .cobound (spec/README.md §4). When the result embeds `model` (schema 1.4), this is the canonical hash of the embedded `model`.",
           "type": "string",
           "pattern": "^sha256:[0-9a-f]{64}$"
         },

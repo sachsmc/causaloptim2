@@ -1,3 +1,14 @@
+# Emit a version-skew warning without suppressing exact verification.
+.co_certificate_version_warning <- function(b) {
+  if (!inherits(b, "co_bounds")) return(invisible(NULL))
+  produced <- b$result$provenance$engine_version
+  running <- .co_call("version")$engine_version
+  if (!is.null(produced) && !identical(produced, running)) {
+    warning(sprintf("W401: result engine version %s differs from running version %s; verifying anyway", produced, running), call. = FALSE)
+  }
+  invisible(NULL)
+}
+
 #' Certificates of a bound result
 #'
 #' Computes the exact certificates of every bound term (`co_cert`): a **validity** certificate
@@ -16,6 +27,7 @@
 #' @seealso [certify_at()], [verify_certificate()]
 #' @export
 certificates <- function(x, side = c("lower", "upper"), witnesses = TRUE, exact = TRUE) {
+  .co_certificate_version_warning(x)
   side <- match.arg(side, c("lower", "upper"), several.ok = TRUE)
   m <- .co_model_of(x)
   res <- .co_call("certificates",
@@ -89,6 +101,7 @@ print.co_certificates <- function(x, ...) {
 #'   `at` and `q` (the attaining response-type distribution).
 #' @export
 certify_at <- function(x, probs, side = c("lower", "upper"), exact = TRUE) {
+  .co_certificate_version_warning(x)
   side <- match.arg(side, c("lower", "upper"), several.ok = TRUE)
   m <- .co_model_of(x)
   b <- if (inherits(x, "co_bounds")) x else NULL
@@ -128,6 +141,7 @@ certify_at <- function(x, probs, side = c("lower", "upper"), exact = TRUE) {
 #' @export
 verify_certificate <- function(cert, probs = NULL) {
   if (inherits(cert, "co_bounds")) {
+    .co_certificate_version_warning(cert)
     m <- cert$model
     if (is.null(m)) {
       stop("the bound result does not carry its model: re-solve it, or verify a co_problem", call. = FALSE)
@@ -143,6 +157,7 @@ verify_certificate <- function(cert, probs = NULL) {
   }
   if (inherits(cert, "co_certificates")) {
     b <- attr(cert, "bounds")
+    .co_certificate_version_warning(b)
     if (is.null(b$model)) stop("certificate has no model", call. = FALSE)
     rat_map <- function(x) {
       if (!length(x)) return(structure(list(), names = character()))

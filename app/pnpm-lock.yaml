@@ -166,6 +166,9 @@ importers:
 
   .:
     dependencies:
+      '@causaloptim2/engine':
+        specifier: workspace:*
+        version: link:packages/engine
       '@codemirror/commands':
         specifier: ^6.11.2
         version: 6.11.2
@@ -275,6 +278,15 @@ importers:
       vite:
         specifier: ^8.4.1
         version: 8.4.1(@types/node@26.6.11)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.1(@types/node@26.6.11))
+
+  packages/engine:
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
       vitest:
         specifier: ^5.1.2
         version: 5.1.2(@types/node@26.6.11)(jsdom@31.0.1)(vite@8.4.1(@types/node@26.6.11))

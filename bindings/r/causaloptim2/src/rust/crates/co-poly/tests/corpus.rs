@@ -1,4 +1,5 @@
-//! Acceptance tests against the golden corpus (card E3).
+//! Acceptance tests against the original golden corpus (card E3).
+//! E6 differential cases are covered separately by the co-bounds E5 harness.
 //!
 //! 1. For every `ok` corpus case and both sides, H→V of the stored dual H-representation gives
 //!    exactly the stored rcdd vertex set (as a set of exact rational vectors). It is in fact
@@ -21,12 +22,30 @@ use common::*;
 #[test]
 fn corpus_has_expected_shape() {
     let all = corpus_cases();
-    assert_eq!(
-        all.len(),
-        42,
-        "corpus case count (38 from 1.x, 4 observation-regime cases of card X1)"
+    // Baseline is 38 cases from 1.x plus 4 observation-regime cases of card X1
+    // (42 total / 38 ok); E6 adds 254 differential (diff-*) cases on top, so totals
+    // are asserted as floors, not exact counts, and X1 cases are checked by name
+    // (a floor alone would not notice X1 cases being dropped under the E6 bulk).
+    assert!(
+        all.len() >= 42,
+        "corpus is missing baseline cases: {}",
+        all.len()
     );
-    assert_eq!(ok_cases().len(), 38, "ok case count");
+    assert!(
+        ok_cases().len() >= 38,
+        "corpus is missing baseline ok cases"
+    );
+    for x1 in [
+        "iv_bivariate",
+        "iv_experimental_arm",
+        "iv_missing_cell",
+        "iv_missing_x1_z1",
+    ] {
+        assert!(
+            all.iter().any(|(id, _)| id.as_str() == x1),
+            "card X1 case missing from corpus: {x1}"
+        );
+    }
 }
 
 #[test]
@@ -71,7 +90,7 @@ fn h_to_v_reproduces_rcdd_vertices_on_every_corpus_case() {
             checked += 1;
         }
     }
-    assert_eq!(checked, 76);
+    assert_eq!(checked, 2 * ok_cases().len());
 }
 
 fn points(d: &serde_json::Value) -> Vec<(Vec<Rational>, Rational, Rational, bool)> {

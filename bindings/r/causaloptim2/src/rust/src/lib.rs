@@ -1207,7 +1207,7 @@ fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     Ok((
         json!({
             "engine_version": env!("CARGO_PKG_VERSION"),
-            "schema_versions": {"cobound": "1.1.0", "bound_result": "1.2.0"},
+            "schema_versions": {"cobound": "1.2.0", "bound_result": "1.4.0"},
             "backends": ["cddlib", "lrslib"],
             "api_version": "1",
             "r_package": env!("CARGO_PKG_VERSION"),
@@ -1222,6 +1222,15 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     let op = req["op"].as_str().unwrap_or("");
     match op {
         "model" => op_model(req),
+        "validate_bounds" => {
+            let text = match &req["bounds"] {
+                Value::String(s) => s.clone(),
+                value => value.to_string(),
+            };
+            let b = co_bounds::AnyBoundResult::from_json_any(&text)
+                .map_err(|e| vec![err_value("M001", format!("invalid bound result: {e}"))])?;
+            Ok((json!({"model_json": b.model.map(|m| m.to_string())}), vec![]))
+        },
         "compile" => op_compile(req),
         "check" => inspection::check(req),
         "query_paths" => inspection::query_paths(req),

@@ -42,6 +42,7 @@ pub mod matrices;
 pub mod normalize;
 pub mod num;
 pub mod observable;
+pub mod sample;
 pub mod sensitivity;
 pub mod solve;
 pub mod text;
@@ -58,7 +59,7 @@ pub use backend::{AutoBackend, BackendChoice, CddBackend};
 pub use backend::{BackendError, Generators, HMatrix, LpOutcome, PolyBackend, Redundancy};
 pub use dual::{DualProblem, Side};
 pub use eval::{evaluate, evaluate_parameter_grid, evaluate_with_parameters, EvalRow};
-pub use hash::{canonical_model, model_hash};
+pub use hash::{canonical_model, canonical_model_value, model_hash, model_hash_value, HashError};
 pub use normalize::Domain;
 pub use solve::{codes, solve, DualSide, SolveError, SolveOptions, Solved, Timings};
 

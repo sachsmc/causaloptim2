@@ -34,9 +34,11 @@ pub fn corpus_cases() -> Vec<(String, Value)> {
 }
 
 pub fn ok_cases() -> Vec<(String, Value)> {
+    // E3's expensive rcdd primal/dual round trips are a fixed baseline; E6's
+    // much larger differential corpus is verified by the co-bounds E5 harness.
     corpus_cases()
         .into_iter()
-        .filter(|(_, v)| v["status"] == "ok")
+        .filter(|(id, v)| v["status"] == "ok" && !id.starts_with("diff-"))
         .collect()
 }
 

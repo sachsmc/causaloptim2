@@ -66,7 +66,7 @@ if (RELAX) {
 # taken from cs$seed_id when given.
 src <- readLines(file.path(TOOLS_DD, "extract.R"))
 src <- sub("^file_arg <- .*$", sprintf("file_arg <- %s", deparse(file.path(TOOLS_DD, "extract.R"))), src)
-stopifnot(identical(src[length(src)], "main()"))
+stopifnot(grepl("main()", src[length(src)], fixed = TRUE))   # last line is the (X3-guarded) main() call
 src <- src[-length(src)]
 seed_line <- grep("seed <- as.integer\\(\\(sum\\(utf8ToInt\\(id\\)", src)
 stopifnot(length(seed_line) == 1L)

@@ -1,9 +1,12 @@
 //! `causaloptim2`: command line interface.
 //!
 //! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
-//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune]`: symbolic bounds
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune]
+//!   [--omit-model|--include-model]`: symbolic bounds
 //!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
-//!   exact validity and sharpness certificates (co-cert).
+//!   exact validity and sharpness certificates (co-cert). JSON output embeds the full model
+//!   (schema 1.4, `model` member, raw input preserved) by default when `--certificates` is
+//!   given; `--include-model` forces it, `--omit-model` suppresses it.
 //! * `verify <bounds.json> --model <file.cobound> [--format json|text]`: re-check the
 //!   certificates of a bound result exactly (no LP solved).
 //! * `check <file.cobound> [--format json|text]`: model validation, side assignment and the
@@ -17,8 +20,11 @@
 //!   (co-cov, card V1). `eval` also evaluates the covariate-averaged bound results it writes.
 //! * `export <bounds.json> --format latex|mathml|markdown|text|json|r|python|js|stan|julia
 //!   [--out FILE] [--name NAME] [--prob P|Pr] [--notation full|subscript] [--env cases|align]
-//!   [--standalone] [--uppercase] [--style report|1x] [--order X,Y,...] [--math]`: documents
-//!   and generated code (`co_bounds::export`).
+//!   [--standalone] [--uppercase] [--style report|1x] [--order X,Y,...] [--math]
+//!   [--strip-data-certificates]`: documents and generated code (`co_bounds::export`).
+//!   `--strip-data-certificates` removes only sharpness witnesses explicitly tagged as
+//!   specific to one data point (`origin: "data"`); generic attained witnesses and validity
+//!   certificates are kept.
 //! * `gen [--seed N] [--count N] [--out-dir DIR] [--prefix F] [--min-vars N] [--max-vars N]`
 //!   `[--max-levels N] [--max-q N] [--max-p N] [--max-all N] [--auto-sides]`
 //!   `[--no-monotonicity] [--no-compat-1x] [--template T]`: random `.cobound` problems
@@ -137,6 +143,14 @@ enum Command {
         /// Add exact validity and sharpness certificates (the `certificates` member).
         #[arg(long)]
         certificates: bool,
+        /// Omit the embedded model from JSON output (the default with `--certificates` is to
+        /// embed the full model, schema 1.4). Conflicts with `--include-model`.
+        #[arg(long, conflicts_with = "include_model")]
+        omit_model: bool,
+        /// Embed the full model in JSON output (schema 1.4, raw input preserved), even without
+        /// `--certificates`. Conflicts with `--omit-model`.
+        #[arg(long, conflicts_with = "omit_model")]
+        include_model: bool,
         /// Vertex-enumeration backend: `auto` picks cddlib or lrslib per dual polyhedron
         /// (spec/decisions/backend-selection.md); `lrs` needs a build with the `lrs` feature.
         #[arg(long, value_enum, default_value_t = BackendArg::Auto)]
@@ -149,9 +163,9 @@ enum Command {
     Verify {
         /// A bound-result JSON file with certificates (from `solve --certificates`).
         bounds: PathBuf,
-        /// The .cobound model it was solved from.
+        /// The .cobound model, required only when it is not embedded in the result.
         #[arg(long)]
-        model: PathBuf,
+        model: Option<PathBuf>,
         /// Output format.
         #[arg(long, value_enum, default_value_t = Format::Text)]
         format: Format,
@@ -321,6 +335,10 @@ enum Command {
         /// Markdown: bounds as LaTeX math blocks.
         #[arg(long)]
         math: bool,
+        /// Remove data-specific and untagged sharpness witnesses from the exported document.
+        /// Tagged generic attained witnesses and validity certificates are kept.
+        #[arg(long, visible_alias = "strip-data-specific-certificates")]
+        strip_data_certificates: bool,
     },
 }
 
@@ -415,9 +433,16 @@ fn print_warnings(diags: &[Diagnostic]) {
 }
 
 fn load_model(path: &Path, format: Format) -> Result<Model, Failure> {
+    Ok(load_model_with_raw(path, format)?.0)
+}
+
+/// Load a model together with its raw JSON value (the input document verbatim, so embedding
+/// the model preserves `metadata`/`layout` exactly as given).
+fn load_model_with_raw(path: &Path, format: Format) -> Result<(Model, Value), Failure> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", path.display())))?;
-    Model::from_json_str(&text).map_err(|e| {
+    let raw = serde_json::from_str::<Value>(&text).unwrap_or(Value::Null);
+    let model = Model::from_json_str(&text).map_err(|e| {
         Failure::Rejected(
             e.diagnostics
                 .into_iter()
@@ -425,7 +450,57 @@ fn load_model(path: &Path, format: Format) -> Result<Model, Failure> {
                 .collect(),
             format,
         )
-    })
+    })?;
+    Ok((model, raw))
+}
+
+/// Bound-result schema version of a result with the full model embedded (schema 1.4).
+const EMBEDDED_SCHEMA_VERSION: &str = "1.4.0";
+
+/// Generic witnesses produced by `solve --certificates` are tagged `origin: "attained"`;
+/// `certify_at` witnesses are tagged `origin: "data"`. Untagged witnesses are
+/// conservatively treated as data-specific.
+fn is_data_specific_witness(entry: &Value) -> bool {
+    if entry.get("origin").and_then(Value::as_str) != Some("attained") {
+        return true;
+    }
+    if entry.get("data_specific").and_then(Value::as_bool) == Some(true) {
+        return true;
+    }
+    matches!(
+        entry.get("method").and_then(Value::as_str),
+        Some("at_data" | "certify_at" | "data" | "at")
+    )
+}
+
+/// Tag every untagged sharpness witness of a solved result as generic (`origin: "attained"`),
+/// so later stripping can tell it apart from a data-specific witness. Schema-compatible:
+/// sharpness items allow additional properties.
+fn tag_attained_witnesses(v: &mut Value) {
+    if let Some(sharpness) = v
+        .get_mut("certificates")
+        .and_then(|c| c.get_mut("sharpness"))
+        .and_then(Value::as_array_mut)
+    {
+        for entry in sharpness.iter_mut() {
+            if entry.get("origin").is_none() {
+                if let Some(obj) = entry.as_object_mut() {
+                    obj.insert("origin".into(), Value::String("attained".into()));
+                }
+            }
+        }
+    }
+}
+
+/// Remove data-specific and untagged sharpness witnesses, retaining tagged generic ones.
+fn strip_data_witnesses(v: &mut Value) {
+    if let Some(sharpness) = v
+        .get_mut("certificates")
+        .and_then(|c| c.get_mut("sharpness"))
+        .and_then(Value::as_array_mut)
+    {
+        sharpness.retain(|entry| !is_data_specific_witness(entry));
+    }
 }
 
 fn write_out(out: Option<&Path>, text: &str) -> Result<(), Failure> {
@@ -450,10 +525,12 @@ fn cmd_solve(
     no_prune: bool,
     no_obs: bool,
     certificates: bool,
+    omit_model: bool,
+    include_model: bool,
     backend: BackendArg,
     redundancy: RedundancyArg,
 ) -> Result<(), Failure> {
-    let model = load_model(file, format)?;
+    let (model, raw_model) = load_model_with_raw(file, format)?;
     let defaults = SolveOptions::default();
     let opts = SolveOptions {
         compile: CompileOptions {
@@ -482,17 +559,52 @@ fn cmd_solve(
         })?;
     }
     let text = match format {
-        Format::Json => s.result.to_json_pretty(),
+        Format::Json => {
+            // JSON output is built as a value so the embedded model (schema 1.4) is
+            // preserved verbatim, including metadata/layout from the raw input.
+            let mut v = serde_json::to_value(&s.result).expect("bound result serializes");
+            if certificates {
+                tag_attained_witnesses(&mut v);
+            }
+            let embed = if omit_model {
+                false
+            } else if include_model {
+                true
+            } else {
+                certificates
+            };
+            if embed {
+                if let Some(obj) = v.as_object_mut() {
+                    obj.insert("model".into(), raw_model);
+                    obj.insert(
+                        "schema_version".into(),
+                        Value::String(EMBEDDED_SCHEMA_VERSION.into()),
+                    );
+                }
+            }
+            let mut t = serde_json::to_string_pretty(&v).expect("json");
+            t.push('\n');
+            t
+        }
         Format::Text => text::render(&s.result),
     };
     write_out(out, &text)
 }
 
-fn cmd_verify(bounds: &Path, model_path: &Path, format: Format) -> Result<(), Failure> {
+fn cmd_verify(bounds: &Path, model_path: Option<&Path>, format: Format) -> Result<(), Failure> {
     let btext = std::fs::read_to_string(bounds)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
     let b = BoundResult::from_json_str(&btext).map_err(|e| Failure::Input(e.to_string()))?;
-    let model = load_model(model_path, format)?;
+    let model = match model_path {
+        Some(path) => load_model(path, format)?,
+        None => Model::from_json_value(b.model.clone().ok_or_else(|| {
+            Failure::Input("bounds contain no embedded model; provide --model".into())
+        })?)
+        .map_err(|e| Failure::Input(format!("invalid embedded model: {e}")))?,
+    };
+    if b.provenance.engine_version != env!("CARGO_PKG_VERSION") {
+        eprintln!("warning[W401]: result engine version {} differs from running version {}; verifying anyway", b.provenance.engine_version, env!("CARGO_PKG_VERSION"));
+    }
     let lp = co_cert::lp_of_result(&model, &b).map_err(|e| {
         Failure::Rejected(vec![Diagnostic::error(CERT_FAILED, e.to_string())], format)
     })?;
@@ -816,11 +928,19 @@ fn cmd_export(
     bounds: &Path,
     format: export::Format,
     opts: &export::ExportOptions,
+    strip_data_certificates: bool,
     out: Option<&Path>,
 ) -> Result<(), Failure> {
     let btext = std::fs::read_to_string(bounds)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
-    let b = AnyBoundResult::from_json_any(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    let mut b = AnyBoundResult::from_json_any(&btext).map_err(|e| Failure::Input(e.to_string()))?;
+    if strip_data_certificates {
+        if let Some(certificates) = &mut b.certificates {
+            let mut container = json!({"certificates": certificates});
+            strip_data_witnesses(&mut container);
+            *certificates = container["certificates"].clone();
+        }
+    }
     let r = export::export_any(&b, format, opts).map_err(|e| Failure::Usage(e.to_string()))?;
     write_out(out, &r.text)
 }
@@ -1080,6 +1200,7 @@ fn run(cli: Cli) -> Result<(), Failure> {
             style,
             order,
             math,
+            strip_data_certificates,
         } => {
             let opts = export::ExportOptions {
                 name,
@@ -1101,7 +1222,13 @@ fn run(cli: Cli) -> Result<(), Failure> {
                 order,
                 math,
             };
-            cmd_export(&bounds, format.into(), &opts, out.as_deref())
+            cmd_export(
+                &bounds,
+                format.into(),
+                &opts,
+                strip_data_certificates,
+                out.as_deref(),
+            )
         }
         Command::Solve {
             file,
@@ -1113,6 +1240,8 @@ fn run(cli: Cli) -> Result<(), Failure> {
             no_prune,
             no_observable_constraints,
             certificates,
+            omit_model,
+            include_model,
             backend,
             redundancy,
         } => cmd_solve(
@@ -1125,6 +1254,8 @@ fn run(cli: Cli) -> Result<(), Failure> {
             no_prune,
             no_observable_constraints,
             certificates,
+            omit_model,
+            include_model,
             backend,
             redundancy,
         ),
@@ -1132,7 +1263,7 @@ fn run(cli: Cli) -> Result<(), Failure> {
             bounds,
             model,
             format,
-        } => cmd_verify(&bounds, &model, format),
+        } => cmd_verify(&bounds, model.as_deref(), format),
         Command::Check { file, format } => cmd_check(&file, format),
         Command::Eval {
             bounds,

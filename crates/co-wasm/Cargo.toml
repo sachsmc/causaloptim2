@@ -1,12 +1,18 @@
 [package]
 name = "co-wasm"
-description = "causaloptim2: WebAssembly bindings (placeholder)"
+description = "causaloptim2: WebAssembly bindings (wasm-bindgen) forwarding to co-engine"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
 authors.workspace = true
 repository.workspace = true
-license = "MIT"
+# GPL: this crate depends on co-engine -> co-poly -> vendored cddlib (decision D2).
+# As a distributed binary it is GPL-2.0-or-later (see LICENSING.md).
+license = "GPL-2.0-or-later"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+co-engine = { path = "../co-engine" }
+wasm-bindgen = "=0.2.130"

@@ -15,8 +15,8 @@ write_bounds(b, path)
 \item{b}{A \code{co_bounds}.}
 }
 \value{
-\code{read_bounds()} returns a \code{co_bounds} (without its model, so evaluation and export
-work but certificates need the model); \code{write_bounds()} returns \code{path} invisibly.
+\code{read_bounds()} returns a \code{co_bounds}; an embedded model is hash-checked and restored
+so certificates can be reconstructed. \code{write_bounds()} returns \code{path} invisibly.
 }
 \description{
 R writes the model's level labels and cardinalities as a namespaced JSON extension, when
