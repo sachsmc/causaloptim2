@@ -1,44 +1,7 @@
 
 running 1 test
-test corpus_parity ... checking confounded_x3_2v0
-checking diff-103
-checking diff-110
-checking diff-118
-checking diff-125
-checking diff-132
-checking diff-14
-checking diff-147
-checking diff-154
-checking diff-161
-checking diff-169
-checking diff-176
-checking diff-183
-checking diff-190
-checking diff-198
-checking diff-204
-checking diff-211
-checking diff-219
-checking diff-226
-checking diff-233
-checking diff-240
-checking diff-248
-checking diff-26
-checking diff-33
-checking diff-40
-checking diff-48
-checking diff-55
-checking diff-62
-checking diff-7
-checking diff-77
-checking diff-84
-checking diff-91
-checking diff-99
-checking iv_med_explicit
-checking iv_y3_eff2
-checking med_nde_arvid
-checking ods_iv
 corpus parity: 37/37 runnable cases of 296
-ok
+test corpus_parity ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 19.74s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 11.20s
 

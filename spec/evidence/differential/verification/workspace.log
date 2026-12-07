@@ -1,4 +1,5 @@
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+   Compiling co-bounds v0.1.0 (/home/micsac/Code/causaloptim2/.worktrees/t_1eaa1d12/crates/co-bounds)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.62s
      Running unittests src/lib.rs (target/debug/deps/co_bench-efdfa392438e26ad)
 
 running 2 tests
@@ -16,42 +17,48 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
      Running tests/gate.rs (target/debug/deps/gate-296d97c66c6644cd)
 
 running 10 tests
-test injected_enumeration_slowdown_fails_the_gate ... ok
-test missing_benchmark_is_incomplete ... ok
+test injected_e2e_slowdown_fails_the_gate ... ok
 test fast_subset_requires_only_the_subset ... ok
 test passes_when_every_case_is_faster ... ok
+test injected_enumeration_slowdown_fails_the_gate ... ok
+test missing_benchmark_is_incomplete ... ok
 test bad_input_is_a_usage_error ... ok
-test injected_e2e_slowdown_fails_the_gate ... ok
 test slowdown_within_the_noise_tolerance_passes ... ok
 test cases_without_baseline_are_informational ... ok
 test auto_scale_rescales_the_baseline_by_the_calibration_ratio ... ok
 test repeated_runs_use_the_minimum_median ... ok
 
-test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.13s
 
      Running unittests src/lib.rs (target/debug/deps/co_bounds-f3a50d5a750778ed)
 
-running 18 tests
+running 24 tests
+test dominance::tests::timing_fast_corpus ... ignored
 test export::mathml::tests::comments_never_contain_double_dashes ... ok
+test dominance::tests::propagates_backend_failure ... ok
+test dominance::tests::rejects_infeasible_parameters_and_unknown_symbols ... ok
 test export::tests::format_names_round_trip ... ok
 test export::tests::identifier_parse_fallback ... ok
 test export::tests::options_from_json ... ok
-test hash::tests::balke_pearl_example_hash_matches_spec ... ok
-test normalize::tests::balke_pearl_last_cell_is_eliminated ... ok
 test num::tests::canonical_strings ... ok
-test hash::tests::presentation_does_not_change_the_hash ... ok
-test tests::crate_name_matches_package ... ok
 test export::code::tests::stan_math_list_is_parsed ... ok
-test export::tests::markdown_and_text ... ok
-test num::tests::null_space_of_block_sums ... ok
+test hash::tests::balke_pearl_example_hash_matches_spec ... ok
 test num::tests::primitive_scaling ... ok
+test tests::crate_name_matches_package ... ok
+test normalize::tests::balke_pearl_last_cell_is_eliminated ... ok
+test hash::tests::presentation_does_not_change_the_hash ... ok
+test num::tests::null_space_of_block_sums ... ok
+test dominance::tests::witnesses_obey_constraints_and_strictness ... ok
+test export::tests::markdown_and_text ... ok
+test dominance::tests::ties_constraints_equalities_and_last_term ... ok
 test sample::tests::iv_sample_is_a_conditional_distribution ... ok
 test export::tests::latex_notations ... ok
-test export::tests::function_names_are_checked ... ok
+test dominance::tests::joint_dominance_both_sides_and_exact_values ... ok
 test sample::tests::weights_floor_to_thousandths_and_normalise_exactly ... ok
+test export::tests::function_names_are_checked ... ok
 test export::code::tests::free_identifiers_are_rejected ... ok
 
-test result: ok. 18 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 23 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
      Running tests/api_grid_example.rs (target/debug/deps/api_grid_example-798f3164978dc350)
 
@@ -71,7 +78,16 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test corpus_parity ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.73s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 12.97s
+
+     Running tests/eval_active.rs (target/debug/deps/eval_active-8165760bfb6850e1)
+
+running 3 tests
+test exact_ties_report_all_original_indices_and_first_index ... ok
+test missing_values_and_empty_bounds_return_errors ... ok
+test distinct_rationals_are_not_tied_even_when_float_precision_would_hide_difference ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/export.rs (target/debug/deps/export-9eef97ffcc5205cf)
 
@@ -86,27 +102,27 @@ test observation_regime_cases_export ... ok
 test generated_code_matches_exact_evaluation ... ok
 test generated_code_with_awkward_names ... ok
 
-test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.25s
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 31.57s
 
      Running tests/export_parameterized.rs (target/debug/deps/export_parameterized-f4956278961a41e0)
 
 running 1 test
 test joint_checks_and_parameter_terms ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.10s
 
      Running tests/observation.rs (target/debug/deps/observation-3db5bc4d9c3a1d2e)
 
 running 7 tests
-test experimental_data_add_testable_implications ... ok
 test pooled_tables_relax_or_fail_and_regimes_reach_every_subcommand_input ... ok
+test experimental_data_add_testable_implications ... ok
 test both_arms_identify_the_ate_and_one_missing_cell_loses_nothing ... ok
 test selection_regime_is_valid_and_tight_on_random_instances ... ok
 test marginal_regime_is_valid_and_tight_on_random_instances ... ok
 test missing_cells_regime_is_valid_and_tight_on_random_instances ... ok
 test experimental_arms_are_valid_and_tight_on_random_instances ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 22.30s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 14.00s
 
      Running tests/properties.rs (target/debug/deps/properties-65317da918f437be)
 
@@ -114,14 +130,33 @@ running 2 tests
 test validity_and_tightness_automatic_sides ... ok
 test validity_and_tightness_explicit_sides ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.58s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+
+     Running tests/reductions_acceptance.rs (target/debug/deps/reductions_acceptance-ec30754dba83ed94)
+
+running 1 test
+test corpus_reductions ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 30.91s
+
+     Running tests/relaxation_corpus.rs (target/debug/deps/relaxation_corpus-db1cf2ce6e7b904b)
+
+running 6 tests
+test relaxation_report_validation ... ok
+test mediated_chain_ate ... ok
+test pair_chain_pns_and_py1 ... ok
+test stored_bound_results_are_current ... ok
+test instrument_confounded_with_treatment ... ok
+test two_independent_instruments_equal_1x ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.79s
 
      Running tests/sensitivity.rs (target/debug/deps/sensitivity-4949f30875313429)
 
 running 1 test
 test exact_grid_matches_primal_and_iv_extremes ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.41s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.21s
 
      Running tests/sensitivity_backends.rs (target/debug/deps/sensitivity_backends-c8352cdd57be3d7c)
 
@@ -134,40 +169,50 @@ test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test sensitivity_corpus_exact_points ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
 
      Running tests/sensitivity_lines.rs (target/debug/deps/sensitivity_lines-aa20af511203c61c)
 
 running 1 test
 test joint_equalities_and_unused_parameters_are_enforced ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/sharpness_labels.rs (target/debug/deps/sharpness_labels-33b1c87d4986c407)
+
+running 1 test
+test every_corpus_model_has_its_label ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.35s
 
      Running tests/solve.rs (target/debug/deps/solve-095861f17eb02532)
 
-running 12 tests
-test matrices_dump_has_every_intermediate ... ok
-test bound_result_round_trips_and_validates ... ok
+running 15 tests
 test contradictory_constraints_give_a_structured_error ... ok
 test normalization_is_idempotent_and_order_free ... ok
+test parameterized_models_skip_pruning_and_reject_hyperarc ... ok
 test symbolic_parameters_are_supported ... ok
 test evaluation_from_counts_equals_probabilities ... ok
+test matrices_dump_has_every_intermediate ... ok
+test bound_result_round_trips_and_validates ... ok
 test provenance_hash_and_sharpness ... ok
 test unmerged_and_merged_problems_give_the_same_bounds ... ok
+test hyperarc_direction_specific_objectives_are_used ... ok
 test unconstrained_iv_is_tight_and_valid ... ok
 test ge_and_equality_constraints_are_tight ... ok
 test inequality_constraint_dual_is_tight ... ok
+test optional_reductions_preserve_exact_bounds_and_mappings ... ok
 test bounds_are_valid_for_random_q ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.36s
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.71s
 
      Running unittests src/lib.rs (target/debug/deps/co_cert-3384fce3a4ebb85d)
 
 running 4 tests
 test linalg::tests::combinations_and_binomials ... ok
+test linalg::tests::independent_rows_and_columns ... ok
 test tests::crate_name_matches_package ... ok
 test linalg::tests::inverse_is_a_matrix_inverse ... ok
-test linalg::tests::independent_rows_and_columns ... ok
 
 test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -175,20 +220,20 @@ test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
 running 6 tests
 test confounded_x3_certification_runs ... ok
-test confounded_xy_validity_and_bounds_agreement ... ok
 test iv_rejects_a_distribution_violating_the_instrumental_inequalities ... ok
+test confounded_xy_validity_and_bounds_agreement ... ok
 test guard_unsupported_problems_and_inequality_rows ... ok
 test mediator_cde_bounded_enumeration_and_point_certificate ... ok
 test iv_validity_degenerate_bases_and_point_certificate ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.60s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.51s
 
      Running tests/corpus.rs (target/debug/deps/corpus-fc5284f2609fa08c)
 
 running 1 test
 test every_corpus_term_is_certified_and_sharp_at_every_sample_point ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 35.22s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 32.96s
 
      Running tests/inequalities.rs (target/debug/deps/inequalities-43d2ec1091380a0f)
 
@@ -198,7 +243,15 @@ test tampered_certificates_are_rejected ... ok
 test validity_lp_path_without_hints ... ok
 test inequality_constraint_cases_are_certified ... ok
 
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.57s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.68s
+
+     Running tests/reductions.rs (target/debug/deps/reductions-ebf70fb7d733ee1c)
+
+running 2 tests
+test removed_and_shifted_vertex_indices_are_explicit ... ok
+test certificate_cell_and_matrix_mappings_across_reductions ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.39s
 
      Running unittests src/main.rs (target/debug/deps/causaloptim2-f34f3e6bb539684a)
 
@@ -210,29 +263,31 @@ test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 
      Running tests/cli.rs (target/debug/deps/cli-ac919bf5a99f5fb6)
 
-running 20 tests
-test solve_backend_lrs_without_the_feature_is_an_error ... ok
+running 22 tests
 test help_lists_the_subcommands ... ok
+test solve_backend_lrs_without_the_feature_is_an_error ... ok
 test check_reports_sides_only_r_and_size ... ok
 test invalid_cobound_and_missing_file ... ok
 test eval_rejects_bad_input ... ok
 test solve_json_is_a_valid_bound_result ... ok
-test solve_rejected_model_prints_diagnostics ... ok
-test export_options_and_out_file ... ok
 test gen_rejects_impossible_options_instead_of_silently_relaxing_them ... ok
-test solve_path_completion_case_equals_explicit ... ok
-test covariates_unavailable_ancillary_and_errors ... ok
-test solve_text_and_out_file ... ok
-test eval_probabilities_csv_and_counts_json ... ok
-test export_errors ... ok
+test solve_rejected_model_prints_diagnostics ... ok
 test matrices_json_and_csv ... ok
+test export_options_and_out_file ... ok
+test covariates_unavailable_ancillary_and_errors ... ok
+test solve_path_completion_case_equals_explicit ... ok
+test eval_probabilities_csv_and_counts_json ... ok
+test solve_text_and_out_file ... ok
+test export_errors ... ok
 test sensitivity_solve_and_evaluate_json ... ok
+test check_and_solve_report_the_relaxation ... ok
 test export_every_format ... ok
 test solve_backend_and_redundancy_flags_give_the_same_bounds ... ok
 test solve_with_certificates_and_verify ... ok
+test solve_hyperarc_and_pruning_flags_match_library_options ... ok
 test covariates_text_json_and_average_export ... ok
 
-test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.54s
+test result: ok. 22 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.93s
 
      Running unittests src/lib.rs (target/debug/deps/co_cov-a611281a68b3aa7b)
 
@@ -247,32 +302,32 @@ running 2 tests
 test ancillary_and_errors ... ok
 test placed_covariate_with_data ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.01s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.08s
 
      Running tests/average.rs (target/debug/deps/average-d86558aebf7d9dc6)
 
 running 7 tests
-test conditional_bound_rewrites_every_observable ... ok
 test averaged_result_evaluates_on_counts_with_an_empty_stratum ... ok
-test average_round_trips_through_json_and_text ... ok
 test spec_example_is_up_to_date ... ok
+test conditional_bound_rewrites_every_observable ... ok
+test average_round_trips_through_json_and_text ... ok
 test parameterized_and_average_paths_fail_closed ... ok
 test normative_checks_reject_malformed_averages ... ok
 test symbolic_average_equals_numeric_averaging ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.40s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.28s
 
      Running tests/jonzon.rs (target/debug/deps/jonzon-b235ed9000c05a72)
 
 running 6 tests
 test ancillary_role_gives_cm_and_ca_only ... ok
 test base_by_deletion ... ok
-test signed_gap_verdicts_and_witnesses ... ok
 test sharpness_verdict_requires_compatible_data ... ok
+test signed_gap_verdicts_and_witnesses ... ok
 test post_outcome_covariate_fails_the_validity_audit ... ok
 test settings_a_to_f_report ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 17.92s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 16.28s
 
      Running tests/observation_regimes.rs (target/debug/deps/observation_regimes-89563ebcde3e8fa3)
 
@@ -295,29 +350,29 @@ test tests::caps_are_respected_whenever_the_caps_are_feasible ... ok
 test tests::seeded_problems_are_deterministic_valid_and_within_limits ... ok
 test tests::restricted_templates_are_respected ... ok
 
-test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.35s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
 
      Running unittests src/lib.rs (target/debug/deps/co_lp-d26dc4226cf438f5)
 
 running 20 tests
 test tests::crate_name_matches_package ... ok
+test tests::interventional_matrix_matches_paper_fig2 ... ok
 test tests::ett_numerator_fails_only_r_for_the_iv_partition ... ok
 test tests::monotone_edges_remove_decreasing_functions ... ok
-test tests::interventional_matrix_matches_paper_fig2 ... ok
 test tests::iv_ate_matrices ... ok
-test tests::only_r_accepts_more_than_conditions_5_6 ... ok
-test tests::only_r_reduction_to_consulted_variables_matches_full_enumeration ... ok
 test tests::response_function_codes_follow_1x_numbering ... ok
-test tests::joint_restrictions_filter_types_and_monotone_edges_prune_functions ... ok
-test tests::ineffective_arguments_warn ... ok
-test tests::level_quantifiers_are_paired ... ok
 test tests::programs_consult_and_force_the_right_variables ... ok
-test tests::contaminated_iv_fails_only_r_with_fixed_sides_and_relaxes_otherwise ... ok
+test tests::ineffective_arguments_warn ... ok
+test tests::only_r_reduction_to_consulted_variables_matches_full_enumeration ... ok
 test tests::prob_constraints_give_b_and_d ... ok
 test tests::pnf_matches_the_spec_table ... ok
+test tests::only_r_accepts_more_than_conditions_5_6 ... ok
 test tests::structural_zero_rows_are_dropped ... ok
+test tests::level_quantifiers_are_paired ... ok
 test tests::column_merging_preserves_p_alpha_and_b ... ok
+test tests::joint_restrictions_filter_types_and_monotone_edges_prune_functions ... ok
 test tests::path_completion_cases_expand_and_match_explicit_nesting ... ok
+test tests::contaminated_iv_fails_only_r_with_fixed_sides_and_relaxes_otherwise ... ok
 test tests::non_root_base_variable_is_completed_where_1x_silently_was_not ... ok
 test tests::compiled_evaluation_equals_heval_and_pnf_on_the_worked_examples ... ok
 
@@ -328,7 +383,17 @@ test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 running 1 test
 test corpus_parity_only_r_and_timing ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.14s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 8.03s
+
+     Running tests/hyperarc.rs (target/debug/deps/hyperarc-cb59b7fc8429a22d)
+
+running 4 tests
+test joint_response_restrictions_remain_filtered ... ok
+test vignette_hyperarcs_and_side_specific_objectives ... ok
+test experimental_observations_split_fibers ... ok
+test constraints_split_fibers_and_joint_objective_is_extremized ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/proptest_lp.rs (target/debug/deps/proptest_lp-1a0390db85ff58b4)
 
@@ -337,49 +402,55 @@ test only_r_equals_its_definition ... ok
 test rule_p_program_equals_heval_and_pnf ... ok
 test p_matrix_is_proposition_2 ... ok
 
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.71s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.35s
 
      Running unittests src/lib.rs (target/debug/deps/co_model-25c87cbdbc8fbf82)
 
-running 36 tests
-test model::tests::names ... ok
+running 42 tests
 test model::tests::rationals ... ok
+test model::tests::names ... ok
 test model::tests::cycle_finder ... ok
 test tests::all_problems_are_collected ... ok
-test tests::auto_sides_iv ... ok
-test tests::condition_1_explanation_and_fixes ... ok
-test tests::brute_force_refuses_big_models ... ok
-test tests::condition_1_fix_lists_the_forced_closure_and_skips_impossible_left_moves ... ok
 test tests::auto_sides_descendants_and_chained_districts ... ok
-test tests::condition_2_explanation_and_fixes ... ok
+test tests::auto_sides_iv ... ok
 test tests::crate_name_matches_package ... ok
-test tests::cycle_is_reported_with_its_edges_and_fixes ... ok
+test tests::condition_1_explanation_and_fixes ... ok
 test tests::brute_force_and_alternatives_iv ... ok
-test tests::condition_5_outcome_on_left_and_combined_violations ... ok
+test tests::condition_1_fix_lists_the_forced_closure_and_skips_impossible_left_moves ... ok
+test tests::brute_force_refuses_big_models ... ok
+test tests::condition_2_explanation_and_fixes ... ok
+test tests::cycle_is_reported_with_its_edges_and_fixes ... ok
 test tests::diff_none_added_when_each_side_is_covered ... ok
+test tests::condition_5_outcome_on_left_and_combined_violations ... ok
 test tests::diff_left_added_does_not_affect_sharpness ... ok
-test tests::levels_below_two_labels_names_duplicates ... ok
 test tests::diff_pairwise_arcs_are_higher_order_addition ... ok
-test tests::diff_right_pairs_added ... ok
-test tests::monotone_edges_must_be_edges ... ok
-test tests::latent_sets_need_two_distinct_members ... ok
 test tests::enlarge_right ... ok
+test tests::levels_below_two_labels_names_duplicates ... ok
+test tests::latent_sets_need_two_distinct_members ... ok
 test tests::graph_queries ... ok
+test tests::override_is_used_and_larger_override_is_noted ... ok
+test tests::diff_right_pairs_added ... ok
 test tests::loads_balke_pearl_and_preserves_presentation_fields ... ok
-test tests::self_loop_and_duplicate_edge ... ok
 test tests::no_outcomes_warning ... ok
-test tests::sides_report_serializes ... ok
+test tests::monotone_edges_must_be_edges ... ok
+test tests::relaxation_left_only_is_sharp_with_a_note ... ok
+test tests::override_violations_surface_in_check_sides ... ok
+test tests::rejects_unknown_top_level_field_and_bad_json ... ok
+test tests::relaxation_enlarged_right_side_adds_confounding ... ok
+test tests::relaxation_none_when_conditions_hold ... ok
+test tests::relaxation_pair_chain_drops_independence_and_a_pair ... ok
+test tests::self_loop_and_duplicate_edge ... ok
+test tests::schema_versions ... ok
 test tests::parameters ... ok
 test tests::unknown_names_in_edges_latents_monotone_and_sides ... ok
-test tests::rejects_unknown_top_level_field_and_bad_json ... ok
-test tests::override_is_used_and_larger_override_is_noted ... ok
-test tests::override_violations_surface_in_check_sides ... ok
+test tests::relaxation_pairwise_arcs_only_independence ... ok
+test tests::relaxation_is_part_of_the_sides_report ... ok
+test tests::sides_report_serializes ... ok
 test tests::size_estimates ... ok
-test tests::schema_versions ... ok
 test tests::sides_must_partition ... ok
 test tests::observation_regimes ... ok
 
-test result: ok. 36 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 42 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
      Running tests/corpus.rs (target/debug/deps/corpus-94a894828bc91d61)
 
@@ -387,32 +458,32 @@ running 2 tests
 test outcome_extractor ... ok
 test corpus_loads_and_report_is_current ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.18s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.16s
 
      Running tests/proptest_sides.rs (target/debug/deps/proptest_sides-055ecd89d9768add)
 
 running 5 tests
-test checks_on_the_auto_partition_have_no_errors ... ok
 test suggested_move_right_fixes_resolve_the_violation ... ok
+test checks_on_the_auto_partition_have_no_errors ... ok
 test exhaustive_up_to_four_variables ... ok
-test auto_right_side_is_the_unique_minimal_admissible_one ... ok
 test enlarging_gives_the_minimal_admissible_superset ... ok
+test auto_right_side_is_the_unique_minimal_admissible_one ... ok
 
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.38s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 3.93s
 
      Running unittests src/lib.rs (target/debug/deps/co_poly-c58d10fd0cc12302)
 
 running 10 tests
+test equiv::tests::vrep_equivalence_ignores_representatives_scaling_and_order ... ok
 test rational::tests::canonical_strings ... ok
 test rational::tests::arithmetic ... ok
-test equiv::tests::vrep_equivalence_ignores_representatives_scaling_and_order ... ok
 test rational::tests::rejects_garbage ... ok
-test rep::tests::rejects_bad_input ... ok
 test rational::tests::serde_roundtrip ... ok
-test tests::crate_name_matches_package ... ok
 test equiv::tests::hrep_equivalence_modulo_equations ... ok
-test rep::tests::ine_roundtrip ... ok
+test rep::tests::rejects_bad_input ... ok
+test tests::crate_name_matches_package ... ok
 test rep::tests::vrep_rows ... ok
+test rep::tests::ine_roundtrip ... ok
 
 test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
 
@@ -423,28 +494,28 @@ test backend_identity ... ok
 test invalid_inputs_are_errors ... ok
 test cone_apex_is_reported ... ok
 test lp_with_equalities ... ok
-test redundancy_and_implicit_linearity ... ok
-test square_round_trip ... ok
-test empty_and_whole_space ... ok
 test serde_shapes ... ok
 test canonicalize_vrep ... ok
+test redundancy_and_implicit_linearity ... ok
+test empty_and_whole_space ... ok
 test rays_and_lines ... ok
+test square_round_trip ... ok
 test lp_optimal_unbounded_infeasible ... ok
 test concurrent_calls_are_serialised_and_correct ... ok
 
-test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.15s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
 
      Running tests/corpus.rs (target/debug/deps/corpus-333b319b23bc4e6e)
 
 running 5 tests
 test lp_primal_optima_at_every_point_full ... ignored, slow (about 2 minutes): every primal LP of iv_med_explicit; run with --ignored
 test corpus_has_expected_shape ... ok
-test h_to_v_reproduces_rcdd_vertices_on_every_corpus_case ... ok
 test redundancy_removal_keeps_the_vertex_set ... ok
+test h_to_v_reproduces_rcdd_vertices_on_every_corpus_case ... ok
 test lp_optima_equal_stored_bounds_at_every_point has been running for over 60 seconds
 test lp_optima_equal_stored_bounds_at_every_point ... ok
 
-test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 72.94s
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 69.30s
 
      Running tests/lrs.rs (target/debug/deps/lrs-6fc905a12d699f67)
 
@@ -461,38 +532,38 @@ test v_to_h_matches_rcdd ... ok
 test redundant_matches_rcdd ... ok
 test lpcdd_matches_rcdd ... ok
 
-test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.91s
+test result: ok. 4 passed; 0 failed; 1 ignored; 0 measured; 0 filtered out; finished in 4.56s
 
      Running tests/select.rs (target/debug/deps/select-beab8a65d513b30f)
 
 running 7 tests
 test choice_and_redundancy_parse_and_print ... ok
-test features_sizes_ranks_and_coefficients ... ok
 test without_the_lrs_feature_auto_is_cddlib_and_lrs_an_error ... ok
+test features_sizes_ranks_and_coefficients ... ok
 test features_rank_is_exact_on_vandermonde_rows ... ok
 test duplicate_rows_are_dropped_and_the_polyhedron_kept ... ok
 test h_to_v_with_every_choice_and_redundancy_option ... ok
 test features_of_the_corpus_duals ... ok
 
-test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.93s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 4.78s
 
      Running unittests src/lib.rs (target/debug/deps/co_query-9cf3c59822254cad)
 
 running 20 tests
-test diag::tests::api_json_uses_utf16 ... ok
-test diag::tests::suggestions ... ok
-test diag::tests::code_strings_round_trip ... ok
 test lexer::tests::lex_errors ... ok
+test diag::tests::suggestions ... ok
 test lexer::tests::tokens ... ok
-test rational::tests::literals ... ok
+test diag::tests::api_json_uses_utf16 ... ok
 test span::tests::utf16_conversion ... ok
-test tests::analysis_serialises ... ok
-test tests::canonical_printing ... ok
+test diag::tests::code_strings_round_trip ... ok
+test rational::tests::literals ... ok
 test tests::crate_name_matches_package ... ok
 test tests::constraint_dispatch ... ok
+test tests::analysis_serialises ... ok
 test tests::ast_shape_and_spans ... ok
-test tests::nde_plus_nie_is_ate ... ok
+test tests::canonical_printing ... ok
 test tests::rejects_what_the_grammar_rejects ... ok
+test tests::nde_plus_nie_is_ate ... ok
 test tests::vocabulary_from_cobound ... ok
 test tests::resolved_constraints ... ok
 test tests::resolution ... ok
@@ -506,40 +577,40 @@ test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fin
 
 running 35 tests
 test contradictory_events ... ok
-test bad_character ... ok
+test comma_between_events ... ok
+test dangling_operator ... ok
+test mismatched_brackets ... ok
+test level_too_large ... ok
+test dangling_via ... ok
+test double_equals_in_argument ... ok
 test conflicting_arguments ... ok
+test empty_input ... ok
+test bad_character ... ok
+test dangling_operator_constraint ... ok
 test counterfactual_outside_p ... ok
 test level_out_of_range ... ok
-test dangling_operator ... ok
-test dangling_via ... ok
-test mismatched_brackets ... ok
-test decimal_level ... ok
-test dangling_operator_constraint ... ok
-test level_too_large ... ok
-test comma_between_events ... ok
 test level_out_of_range_constraint ... ok
+test decimal_level ... ok
 test duplicate_argument ... ok
-test empty_input ... ok
-test double_equals_in_argument ... ok
 test not_equal ... ok
+test option_level_out_of_range ... ok
 test missing_level ... ok
 test own_outcome ... ok
 test missing_operator ... ok
-test option_level_out_of_range ... ok
-test quantifier_in_query ... ok
-test shorthand_misuse ... ok
-test unclosed_brace ... ok
-test reserved_name ... ok
-test undeclared_parameter ... ok
-test unknown_variable ... ok
 test parameter_in_query ... ok
-test unknown_variable_no_suggestion ... ok
-test unknown_option ... ok
-test unmatched_closer ... ok
+test quantifier_in_query ... ok
+test undeclared_parameter ... ok
 test unicode_minus ... ok
+test reserved_name ... ok
+test unknown_option ... ok
 test several_errors ... ok
-test strict_relation ... ok
+test shorthand_misuse ... ok
+test unknown_variable_no_suggestion ... ok
+test unclosed_brace ... ok
+test unknown_variable ... ok
 test zero_denominator ... ok
+test strict_relation ... ok
+test unmatched_closer ... ok
 
 test result: ok. 35 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
 
@@ -562,7 +633,7 @@ test never_panics_on_arbitrary_strings ... ok
 test query_round_trip ... ok
 test constraint_round_trip ... ok
 
-test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.76s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
 
      Running unittests src/lib.rs (target/debug/deps/co_wasm-2b2add11034ba633)
 
@@ -583,14 +654,14 @@ running 2 tests
 test crates/co-bounds/src/export/mod.rs - export (line 14) ... ok
 test crates/co-bounds/src/lib.rs - (line 19) ... ok
 
-test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.32s
 
    Doc-tests co_cert
 
 running 1 test
 test crates/co-cert/src/lib.rs - (line 32) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.43s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.45s
 
    Doc-tests co_cov
 
@@ -610,7 +681,7 @@ test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; fini
 running 1 test
 test crates/co-lp/src/lib.rs - (line 19) ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.23s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
 
    Doc-tests co_model
 

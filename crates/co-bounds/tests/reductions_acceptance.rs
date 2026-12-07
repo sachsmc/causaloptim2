@@ -247,6 +247,12 @@ fn corpus_reductions() {
     for path in paths {
         let exp: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let id = exp["case"].as_str().unwrap();
+        // The 254 E6 differential cases (diff-*) are exercised by the E5 harness
+        // (tests/corpus.rs, sharded); two of them have tens of thousands of terms, which
+        // makes this three-way solve impractical. Set CO_REDUCTIONS_DIFF=1 to include them.
+        if id.starts_with("diff-") && std::env::var_os("CO_REDUCTIONS_DIFF").is_none() {
+            continue;
+        }
         let fixture = fixtures.join(format!("{id}.cobound"));
         let modelpath = exp["model"]["cobound"]
             .as_str()

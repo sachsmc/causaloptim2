@@ -1,44 +1,8 @@
 
 running 1 test
-test corpus_parity ... checking diff-101
-checking diff-109
-checking diff-116
-checking diff-123
-checking diff-130
-checking diff-138
-checking diff-145
-checking diff-152
-checking diff-16
-checking diff-167
-checking diff-174
-checking diff-181
-checking diff-189
-checking diff-196
-checking diff-202
-checking diff-21
-checking diff-217
-checking diff-224
-checking diff-231
-checking diff-239
-checking diff-246
-checking diff-253
-checking diff-31
-checking diff-39
-checking diff-46
-checking diff-53
-checking diff-60
-checking diff-68
-checking diff-75
-checking diff-82
-checking diff-9
-checking diff-97
-checking iv_contaminated
-checking iv_treated_nonlinear
-checking med_cde_mono
-checking mr_ternary_iv
-checking unconfounded_xy
+test corpus_parity has been running for over 60 seconds
 corpus parity: 37/37 runnable cases of 296
-ok
+test corpus_parity ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 642.23s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 511.49s
 

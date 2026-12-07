@@ -235,6 +235,10 @@ fn corpus_parity() {
             // verify the computed bounds against the exact primal LP instead. This
             // intentionally does not claim observable-constraint parity.
             observable_constraints: !primal_only,
+            // The primal-LP check evaluates the (unpruned) bound at exact points and does
+            // not need minimal term lists. LP dominance pruning of diff-253's 46,656
+            // upper-bound terms takes over an hour, against ~7.5 min unpruned.
+            prune: !primal_only,
             ..SolveOptions::default()
         };
         let mut times = Vec::new();

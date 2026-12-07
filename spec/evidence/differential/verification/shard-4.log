@@ -1,44 +1,7 @@
 
 running 1 test
-test corpus_parity ... checking diff-1
-checking diff-106
-checking diff-113
-checking diff-120
-checking diff-128
-checking diff-135
-checking diff-142
-checking diff-15
-checking diff-157
-checking diff-164
-checking diff-171
-checking diff-179
-checking diff-186
-checking diff-193
-checking diff-20
-checking diff-207
-checking diff-214
-checking diff-221
-checking diff-229
-checking diff-236
-checking diff-243
-checking diff-250
-checking diff-29
-checking diff-36
-checking diff-43
-checking diff-50
-checking diff-58
-checking diff-65
-checking diff-72
-checking diff-8
-checking diff-87
-checking diff-94
-checking iv_ate
-checking iv_missing_x1_z1
-checking iv_z4
-checking med_total_alt
-checking rj_med_nde0
 corpus parity: 37/37 runnable cases of 296
-ok
+test corpus_parity ... ok
 
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 21.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 13.07s
 
