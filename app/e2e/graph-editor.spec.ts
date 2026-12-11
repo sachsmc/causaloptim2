@@ -162,34 +162,41 @@ test.describe('graph editor (WASM engine)', () => {
     await expect(page.getByTestId('no-errors')).toContainText('No diagnostics.');
   });
 
-  test('Condition 1: an R→L edge is diagnosed, highlighted, and one-click fixed', async ({
+  test('Condition 1: adding an R→L edge is diagnosed, highlighted, and one-click fixed', async ({
     page,
   }) => {
     await drawBalkePearl(page);
 
-    // Side override: move Z to the outcome side, then X to the conditioning side so the
-    // existing edge Z → X runs from R to L.
-    await page.getByTestId('side-Z-right').click();
-    await expect(page.getByTestId('side-left')).toContainText('—');
-    await page.getByTestId('side-X-left').click();
+    // The literal AC flow: pin the automatic sides (Z left; X, Y right) as an
+    // override, add W (which joins L under the override), then *add* an edge
+    // from the outcome side to the conditioning side — Y (R) → W (L).
+    await page.getByTestId('side-Z-left').click();
+    await expect(page.getByTestId('side-left')).toContainText('Z');
+    await expect(page.getByTestId('side-right')).toContainText('X, Y');
+    await page.getByTestId('new-var-name').fill('W');
+    await page.getByTestId('add-variable').click();
+    await page.getByTestId('add-edge-from').selectOption('Y');
+    await page.getByTestId('add-edge-to').selectOption('W');
+    await page.getByTestId('add-edge').click();
 
     const diag = page.getByTestId('diagnostic-M101');
     await expect(diag).toBeVisible();
     await expect(diag).toContainText('Condition 1');
-    await expect(diag).toContainText('Edge Z → X');
+    await expect(diag).toContainText('Edge Y → W');
 
-    // Offending node and edge highlight (Condition 2 also fires: {X, Y} spans the sides).
+    // Offending nodes and the added edge are highlighted.
     await expect(page.locator('.graph-node-diag')).not.toHaveCount(0);
-    await expect(page.locator('.edge-diag')).not.toHaveCount(0);
-    await expect(page.locator('.edge-diag').first()).toBeAttached();
-    await expect(page.getByTestId('diagnostic-M102')).toBeVisible();
+    await expect(page.locator('.react-flow__edge.edge-diag[data-id="e:Y->W"]')).toHaveCount(1);
 
-    // One-click suggested fix clears both diagnostics (moving X right closes over Y).
-    await page.getByTestId('diagnostic-M101').getByTestId('apply-fix').click();
+    // One-click suggested fix (move W to the outcome side) clears M101.
+    await diag.getByTestId('apply-fix').click();
     await expect(page.getByTestId('diagnostic-M101')).toHaveCount(0);
-    await expect(page.getByTestId('diagnostic-M102')).toHaveCount(0);
+    await expect(page.locator('.react-flow__edge.edge-diag[data-id="e:Y->W"]')).toHaveCount(0);
     // The larger-than-auto override note is an info diagnostic, not an error.
     await expect(page.getByTestId('no-errors')).toContainText('No errors.');
+    // The meter still equals the engine's numbers after the fix.
+    await expect(page.getByTestId('size-meter')).toContainText('|q| = 40');
+    await expect(page.getByTestId('size-meter')).toContainText('|p| = 16');
   });
 
   test('editing: rename, monotone toggle, undo, confounding group, drawn-vs-used', async ({

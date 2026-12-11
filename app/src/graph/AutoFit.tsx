@@ -26,7 +26,6 @@ export function AutoFit({
   useEffect(() => {
     if (!measured) return;
     void fitView({ padding });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ids, measured, fitView, padding]);
   useEffect(() => {
     const el = target.current;

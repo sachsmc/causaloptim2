@@ -59,7 +59,15 @@ const NODE_H = 60;
 export function graphOf(doc: Cobound): { nodes: PlacedNode[]; edges: PlacedEdge[] } {
   const auto = autoLayoutPositions(doc);
   const saved = doc.layout?.nodes ?? {};
+  // Seed the collision set with *all* pinned positions first: checking only
+  // variables placed earlier would let a later pinned node cover a re-layered
+  // auto node (e.g. Z pinned right of Y still coincides with a Y that an added
+  // Z → X edge re-layers to depth 2).
   const placed = new Map<string, { x: number; y: number }>();
+  for (const v of doc.variables) {
+    const pinned = saved[v.name];
+    if (pinned) placed.set(v.name, pinned);
+  }
   const pos = (name: string): { x: number; y: number } => {
     const pinned = saved[name];
     if (pinned) return pinned;

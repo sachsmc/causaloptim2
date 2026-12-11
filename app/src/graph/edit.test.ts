@@ -113,6 +113,52 @@ describe('variables', () => {
     expect(w && Math.abs(w.x - 0) < 120 && Math.abs(w.y - 90) < 60).toBe(false);
   });
 
+  it('never lets a re-layered auto node land on a later pinned node', () => {
+    // Round-3 repro 1: X, Y, Z with X → Y; Z dragged to (340, 0) — the slot
+    // auto-layout gives Y at depth 2. Drawing Z → X re-layers Y to depth 2,
+    // and Y must shift clear of the pinned Z (Z comes after Y in the list, so
+    // seeding only with earlier placements would still coincide them).
+    const d0: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+        { name: 'Z', levels: 2 },
+      ],
+      edges: [{ from: 'X', to: 'Y' }],
+      layout: { nodes: { Z: { x: 340, y: 0 } } },
+    };
+    const g = graphOf(addEdge(d0, 'Z', 'X'));
+    const at = (id: string) => g.nodes.find((n) => n.id === id);
+    expect(at('Z')).toMatchObject({ x: 340, y: 0 });
+    for (let i = 0; i < g.nodes.length; i++) {
+      for (let j = i + 1; j < g.nodes.length; j++) {
+        const a = g.nodes[i] as (typeof g.nodes)[number];
+        const b = g.nodes[j] as (typeof g.nodes)[number];
+        const overlap = Math.abs(a.x - b.x) < 120 && Math.abs(a.y - b.y) < 60;
+        expect(overlap, `${a.id}/${b.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('never puts an auto node under a pinned node from a partial file layout', () => {
+    // Round-3 repro 2: a project file saved with only Y placed puts X's auto
+    // slot exactly on Y; X must shift clear.
+    const d0: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+      ],
+      edges: [{ from: 'X', to: 'Y' }],
+      layout: { nodes: { Y: { x: 0, y: 0 } } },
+    };
+    const g = graphOf(d0);
+    expect(g.nodes.find((n) => n.id === 'Y')).toMatchObject({ x: 0, y: 0 });
+    const x = g.nodes.find((n) => n.id === 'X');
+    expect(x && Math.abs(x.x - 0) < 120 && Math.abs(x.y - 0) < 60).toBe(false);
+  });
+
   it('adds a new variable to the left side of an existing sides override', () => {
     const d = { ...bp(), sides: { left: ['Z'], right: ['X', 'Y'] } };
     expect(addVariable(d, 'W').sides).toEqual({ left: ['Z', 'W'], right: ['X', 'Y'] });
