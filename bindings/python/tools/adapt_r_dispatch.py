@@ -161,7 +161,7 @@ old_version = """fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<
     Ok((
         json!({
             "engine_version": env!("CARGO_PKG_VERSION"),
-            "schema_versions": {"cobound": "1.1.0", "bound_result": "1.2.0"},
+            "schema_versions": {"cobound": "1.2.0", "bound_result": "1.4.0"},
             "backends": ["cddlib", "lrslib"],
             "api_version": "1",
             "r_package": env!("CARGO_PKG_VERSION"),
@@ -178,7 +178,7 @@ new_version = """fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<
     Ok((
         json!({
             "engine_version": env!("CARGO_PKG_VERSION"),
-            "schema_versions": {"cobound": "1.1.0", "bound_result": "1.2.0"},
+            "schema_versions": {"cobound": "1.2.0", "bound_result": "1.4.0"},
             "backends": backends,
             "api_version": "1",
             "python_package": env!("CARGO_PKG_VERSION"),
