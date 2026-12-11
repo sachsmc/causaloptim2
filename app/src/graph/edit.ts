@@ -3,6 +3,7 @@
 // history store can push the previous document and `useProject.applyEdit` can bump
 // the revision for the live `compile`.
 import type { Cobound } from '../model/types';
+import { graphOf, LAYOUT_DX } from './layout';
 
 export const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/;
 
@@ -14,14 +15,61 @@ export function isValidVariableName(name: string, doc: Cobound): boolean {
 
 export function addVariable(doc: Cobound, name: string, levels = 2): Cobound {
   if (!isValidVariableName(name, doc)) return doc;
-  const n = doc.variables.length;
+  // Materialise the currently drawn positions (saved or auto-laid-out) so the new
+  // node can be placed clear of every existing node: the old `n * 170, 0` slot
+  // collided with auto-layout positions (e.g. Z landed exactly on Y in Balke–Pearl).
+  const drawn = graphOf(doc);
+  const nodes: Record<string, { x: number; y: number }> = {};
+  let maxX = -LAYOUT_DX;
+  for (const n of drawn.nodes) {
+    if (n.kind !== 'variable') continue;
+    nodes[n.id] = { x: n.x, y: n.y };
+    maxX = Math.max(maxX, n.x);
+  }
+  nodes[name] = { x: maxX + LAYOUT_DX, y: 0 };
   const layout = doc.layout ?? {};
-  const nodes = { ...(layout.nodes ?? {}), [name]: { x: n * 170, y: 0 } };
   return {
     ...doc,
     variables: [...doc.variables, { name, levels: Math.max(2, levels) }],
+    // A fresh variable joins the left side of an existing override, so adding one
+    // does not immediately raise M051 ("on neither side").
+    sides: doc.sides ? { ...doc.sides, left: [...doc.sides.left, name] } : doc.sides,
     layout: { ...layout, nodes },
   };
+}
+
+/** Identifiers the expression grammar reserves; a variable with one of these names
+ *  cannot be distinguished from the keyword in query/constraint text. */
+const RESERVED_IDENTIFIERS = new Set(['p', 'ATE', 'NDE', 'NIE']);
+
+/**
+ * Rewrite whole-identifier references to `oldName` in query/constraint text.
+ * Token-boundary matching never touches longer identifiers that merely contain the
+ * name (e.g. renaming `X` leaves `XB` alone), and reserved grammar names (`p`,
+ * `ATE`, …) are never rewritten.
+ */
+export function renameInText(text: string, oldName: string, newName: string): string {
+  if (oldName === newName || RESERVED_IDENTIFIERS.has(oldName)) return text;
+  const escaped = oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return text.replace(new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'g'), newName);
+}
+
+/** Rewrite several identifiers at once in a single pass (for undo/redo rename
+ *  deltas), so chained names cannot cascade into each other. */
+export function renameManyInText(text: string, renames: Map<string, string>): string {
+  const entries = [...renames.entries()].filter(
+    ([oldName, newName]) => oldName !== newName && !RESERVED_IDENTIFIERS.has(oldName),
+  );
+  if (entries.length === 0) return text;
+  const pattern = entries
+    .map(([oldName]) => oldName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+    .sort((a, b) => b.length - a.length)
+    .join('|');
+  const lookup = new Map(entries);
+  return text.replace(
+    new RegExp(`(?<![A-Za-z0-9_])(${pattern})(?![A-Za-z0-9_])`, 'g'),
+    (m) => lookup.get(m) ?? m,
+  );
 }
 
 function renameKey(
@@ -76,6 +124,10 @@ export function renameVariable(doc: Cobound, oldName: string, newName: string): 
       : undefined,
     layout: doc.layout ? { ...doc.layout, nodes: newNodes } : doc.layout,
     observation,
+    // Query and constraint text reference variables by name; rewrite the
+    // whole-identifier occurrences so a rename never leaves dangling references.
+    query: doc.query === undefined ? undefined : renameInText(doc.query, oldName, newName),
+    constraints: doc.constraints?.map((c) => renameInText(c, oldName, newName)),
   };
 }
 

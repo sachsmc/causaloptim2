@@ -55,6 +55,44 @@ describe('variables', () => {
     expect(renameVariable(d0, 'X', 'Z')).toBe(d0);
   });
 
+  it('places a new variable clear of the drawn (auto-laid-out) positions', () => {
+    const d0 = bp(); // no saved layout: Z, X, Y are auto-laid-out at depths 0, 1, 2
+    const step1 = addVariable(d0, 'W');
+    const nodes = step1.layout?.nodes ?? {};
+    // Existing positions are materialised, and W sits in a free slot — the old
+    // `n * 170, 0` placement put W (or Z) exactly on top of Y.
+    const positions = Object.values(nodes);
+    const unique = new Set(positions.map((p) => `${p.x},${p.y}`));
+    expect(unique.size).toBe(positions.length);
+    expect(nodes).toMatchObject({
+      Z: { x: 0, y: 0 },
+      X: { x: 170, y: 0 },
+      Y: { x: 340, y: 0 },
+    });
+    expect(nodes.W).toEqual({ x: 510, y: 0 });
+  });
+
+  it('adds a new variable to the left side of an existing sides override', () => {
+    const d = { ...bp(), sides: { left: ['Z'], right: ['X', 'Y'] } };
+    expect(addVariable(d, 'W').sides).toEqual({ left: ['Z', 'W'], right: ['X', 'Y'] });
+    expect(addVariable(bp(), 'W').sides).toBeUndefined();
+  });
+
+  it('renames in query and constraints without touching keywords or longer names', () => {
+    const d: Cobound = {
+      ...bp(),
+      variables: [...bp().variables, { name: 'XB', levels: 2 }],
+      query: 'ATE(X -> Y)',
+      constraints: ['p{Y(X = 1) = 1} >= 0', 'p{XB = 1} == 1'],
+    };
+    const renamed = renameVariable(d, 'X', 'T');
+    expect(renamed.query).toBe('ATE(T -> Y)');
+    expect(renamed.constraints).toEqual(['p{Y(T = 1) = 1} >= 0', 'p{XB = 1} == 1']);
+    // A doc without query/constraints stays without them.
+    const noQuery: Cobound = { ...bp(), query: undefined };
+    expect(renameVariable(noQuery, 'X', 'T').query).toBeUndefined();
+  });
+
   it('deletes a variable with its edges, latents, monotone entries, sides and layout', () => {
     const d = {
       ...bp(),

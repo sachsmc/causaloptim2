@@ -1,6 +1,13 @@
 // Graph editing store (card A2): undo/redo history plus commit wrappers around the
 // pure transforms in `./edit`. Every edit goes through `useProject.applyEdit`, so
 // the debounced live `compile` runs on change.
+//
+// History snapshots cover only the graph-owned fields (variables, edges,
+// latent_sets, monotone_edges, sides, layout, and the observation, which
+// rename/delete rewrite structurally). Query and constraint *text* is never
+// snapshotted: undo/redo keep the current text and rewrite it only by the rename
+// delta of the edit being undone/redone, so typing a query after a graph edit is
+// never silently reverted by Undo.
 import { create } from 'zustand';
 import { useProject } from '../project/store';
 import type { Cobound } from '../model/types';
@@ -15,6 +22,7 @@ import {
   removeEdge,
   removeLatentArc,
   removeLatentSet,
+  renameManyInText,
   renameVariable,
   setLevels,
   setNodePosition,
@@ -24,12 +32,71 @@ import {
 
 const HISTORY_LIMIT = 200;
 
+/** The graph-owned slice of a document that history snapshots and restores. */
+export type GraphSnapshot = Pick<
+  Cobound,
+  'variables' | 'edges' | 'latent_sets' | 'monotone_edges' | 'sides' | 'layout' | 'observation'
+>;
+
+function graphSnapshot(doc: Cobound): GraphSnapshot {
+  return structuredClone({
+    variables: doc.variables,
+    edges: doc.edges,
+    latent_sets: doc.latent_sets,
+    monotone_edges: doc.monotone_edges,
+    sides: doc.sides,
+    layout: doc.layout,
+    observation: doc.observation,
+  });
+}
+
+/**
+ * Rename delta between two graph states, as a map from `fromNames` to `toNames`.
+ * A single graph edit renames at most one variable and preserves variable order,
+ * so when the counts match, index-wise differences are exactly the renames; an
+ * add/delete edit (counts differ) carries no rename delta.
+ */
+export function renameDelta(fromNames: string[], toNames: string[]): Map<string, string> {
+  const out = new Map<string, string>();
+  if (fromNames.length !== toNames.length) return out;
+  fromNames.forEach((from, i) => {
+    const to = toNames[i] as string;
+    if (from !== to) out.set(from, to);
+  });
+  return out;
+}
+
+/** Restore the snapshot's graph fields onto `doc`, rewriting its query/constraint
+ *  text by the rename delta `textRenames` (current names → restored names). */
+function applySnapshot(
+  doc: Cobound,
+  snap: GraphSnapshot,
+  textRenames: Map<string, string>,
+): Cobound {
+  const next: Cobound = {
+    ...doc,
+    variables: structuredClone(snap.variables),
+    edges: structuredClone(snap.edges),
+    latent_sets: structuredClone(snap.latent_sets),
+    monotone_edges: structuredClone(snap.monotone_edges),
+    sides: structuredClone(snap.sides),
+    layout: structuredClone(snap.layout),
+    observation: structuredClone(snap.observation),
+  };
+  if (textRenames.size > 0) {
+    if (doc.query !== undefined) next.query = renameManyInText(doc.query, textRenames);
+    if (doc.constraints !== undefined)
+      next.constraints = doc.constraints.map((c) => renameManyInText(c, textRenames));
+  }
+  return next;
+}
+
 export interface GraphHistoryState {
-  past: Cobound[];
-  future: Cobound[];
+  past: GraphSnapshot[];
+  future: GraphSnapshot[];
   canUndo: boolean;
   canRedo: boolean;
-  /** Apply a graph edit, recording the previous document for undo. */
+  /** Apply a graph edit, recording the previous graph state for undo. */
   commit(change: (doc: Cobound) => Cobound): void;
   undo(): void;
   redo(): void;
@@ -64,7 +131,7 @@ export const useGraphHistory = create<GraphHistoryState>((set, get) => ({
     const next = change(doc);
     if (next === doc) return;
     set((s) => ({
-      past: [...s.past, structuredClone(doc)].slice(-HISTORY_LIMIT),
+      past: [...s.past, graphSnapshot(doc)].slice(-HISTORY_LIMIT),
       future: [],
       canUndo: true,
       canRedo: false,
@@ -77,13 +144,18 @@ export const useGraphHistory = create<GraphHistoryState>((set, get) => ({
     const prev = past[past.length - 1];
     const doc = useProject.getState().doc;
     if (!prev || !doc) return;
+    // Current text is kept; only the rename delta of this edit is rewritten back.
+    const textRenames = renameDelta(
+      doc.variables.map((v) => v.name),
+      prev.variables.map((v) => v.name),
+    );
     set({
       past: past.slice(0, -1),
-      future: [structuredClone(doc), ...future].slice(0, HISTORY_LIMIT),
+      future: [graphSnapshot(doc), ...future].slice(0, HISTORY_LIMIT),
       canUndo: past.length > 1,
       canRedo: true,
     });
-    useProject.getState().applyEdit(() => structuredClone(prev));
+    useProject.getState().applyEdit(() => applySnapshot(doc, prev, textRenames));
   },
 
   redo() {
@@ -91,13 +163,17 @@ export const useGraphHistory = create<GraphHistoryState>((set, get) => ({
     const next = future[0];
     const doc = useProject.getState().doc;
     if (!next || !doc) return;
+    const textRenames = renameDelta(
+      doc.variables.map((v) => v.name),
+      next.variables.map((v) => v.name),
+    );
     set({
-      past: [...past, structuredClone(doc)].slice(-HISTORY_LIMIT),
+      past: [...past, graphSnapshot(doc)].slice(-HISTORY_LIMIT),
       future: future.slice(1),
       canUndo: true,
       canRedo: future.length > 1,
     });
-    useProject.getState().applyEdit(() => structuredClone(next));
+    useProject.getState().applyEdit(() => applySnapshot(doc, next, textRenames));
   },
 
   reset() {

@@ -69,6 +69,39 @@ describe('graph history', () => {
     expect(useGraphHistory.getState().canRedo).toBe(false); // a new edit clears the future
   });
 
+  it('undo neither reverts query/constraint text edited after a graph edit, nor loses a rename delta', () => {
+    const h = useGraphHistory.getState();
+    const p = useProject.getState();
+    p.setQuery('p{Y(X = 1) = 1}');
+    p.setConstraints(['p{X = 1} >= 0']);
+    h.addVariable('W');
+    // Text edits made after the graph edit.
+    p.setQuery('p{Y(X = 1) = 1} - p{Y(X = 0) = 1}');
+    p.setConstraints(['p{X = 1} >= 0', 'p{Y = 1} <= 1']);
+    h.undo();
+    let s = useProject.getState();
+    expect(s.doc?.variables.map((v) => v.name)).toEqual(['Z', 'X', 'Y']); // W gone
+    expect(s.doc?.query).toBe('p{Y(X = 1) = 1} - p{Y(X = 0) = 1}'); // text kept
+    expect(s.doc?.constraints).toEqual(['p{X = 1} >= 0', 'p{Y = 1} <= 1']);
+    h.redo();
+    s = useProject.getState();
+    expect(s.doc?.variables.map((v) => v.name)).toEqual(['Z', 'X', 'Y', 'W']);
+    expect(s.doc?.query).toBe('p{Y(X = 1) = 1} - p{Y(X = 0) = 1}');
+
+    // Undoing a rename rewrites the text back (no dangling T reference).
+    h.renameVariable('X', 'T');
+    s = useProject.getState();
+    expect(s.doc?.query).toBe('p{Y(T = 1) = 1} - p{Y(T = 0) = 1}');
+    expect(s.doc?.constraints?.[0]).toBe('p{T = 1} >= 0');
+    h.undo();
+    s = useProject.getState();
+    expect(s.doc?.variables.map((v) => v.name)).toEqual(['Z', 'X', 'Y', 'W']);
+    expect(s.doc?.query).toBe('p{Y(X = 1) = 1} - p{Y(X = 0) = 1}');
+    expect(s.doc?.constraints?.[0]).toBe('p{X = 1} >= 0');
+    h.redo();
+    expect(useProject.getState().doc?.query).toBe('p{Y(T = 1) = 1} - p{Y(T = 0) = 1}');
+  });
+
   it('auto-layout writes layered positions', () => {
     useGraphHistory.getState().autoLayout();
     const nodes = useProject.getState().doc?.layout?.nodes ?? {};

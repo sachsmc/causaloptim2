@@ -292,13 +292,14 @@ export function GraphPane() {
         </div>
 
         {/* The canvas handles Ctrl/Cmd+Z for undo; a labelled group with one shortcut handler. */}
-        {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions */}
+        {/* eslint-disable jsx-a11y/no-noninteractive-element-interactions, jsx-a11y/no-noninteractive-tabindex */}
         <div
           className="graph-canvas"
           data-testid="graph-canvas"
           ref={canvas}
           role="group"
           aria-label="Graph drawing"
+          tabIndex={0}
           onKeyDown={onKeyDown}
         >
           <ReactFlow
@@ -761,7 +762,9 @@ function SelectionInspector({
       {latentSel && (
         <div className="graph-form-row" data-testid="latent-inspector">
           <span>
-            Confounding {latentSel.a} ↔ {latentSel.b}
+            Confounding set {'{'}
+            {((doc.latent_sets ?? [])[latentSel.index]?.members ?? []).join(', ')}
+            {'}'}
           </span>
           <button
             type="button"

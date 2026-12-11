@@ -12,6 +12,47 @@ async function drawBalkePearl(page: Page) {
   await page.getByTestId('add-edge').click();
   await expect(page.getByTestId('size-meter')).toContainText('|q| = 16');
   await expect(page.getByTestId('size-meter')).toContainText('|p| = 8');
+
+  // Every drawn variable node is inside the canvas and no two overlap: a newly
+  // added node must never be placed on top of an existing one. Poll until the
+  // post-add fit settles instead of measuring a mid-animation frame.
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const canvas = document.querySelector('[data-testid="graph-canvas"]');
+          if (!canvas) return 'no canvas';
+          const c = canvas.getBoundingClientRect();
+          const boxes = [...document.querySelectorAll('.react-flow__node')].map((n) =>
+            n.getBoundingClientRect(),
+          );
+          for (const b of boxes) {
+            if (
+              b.left < c.left - 1 ||
+              b.right > c.right + 1 ||
+              b.top < c.top - 1 ||
+              b.bottom > c.bottom + 1
+            )
+              return `node outside canvas: ${b.left},${b.top},${b.right},${b.bottom}`;
+          }
+          for (let i = 0; i < boxes.length; i++) {
+            for (let j = i + 1; j < boxes.length; j++) {
+              const a = boxes[i] as DOMRect;
+              const b = boxes[j] as DOMRect;
+              if (
+                a.left < b.right - 1 &&
+                b.left < a.right - 1 &&
+                a.top < b.bottom - 1 &&
+                b.top < a.bottom - 1
+              )
+                return `nodes ${i} and ${j} overlap`;
+            }
+          }
+          return null;
+        }),
+      { timeout: 10_000 },
+    )
+    .toBeNull();
 }
 
 test.describe('graph editor (WASM engine)', () => {
@@ -74,21 +115,26 @@ test.describe('graph editor (WASM engine)', () => {
   }) => {
     await drawBalkePearl(page);
 
-    // Rename Z → A (the query does not mention Z) and undo it.
-    await page.locator('.react-flow__node[data-id="Z"]').click();
+    // Rename X → T (the query ATE(X -> Y) references X) and undo it. The
+    // rewritten query must still compile with no diagnostics.
+    await page.locator('.react-flow__node[data-id="X"]').click();
     await expect(page.getByTestId('node-inspector')).toBeVisible();
-    await page.getByTestId('rename-input').fill('A');
+    await page.getByTestId('rename-input').fill('T');
     await page.getByTestId('rename-variable').click();
-    await expect(page.locator('.react-flow__node[data-id="A"]')).toHaveCount(1);
+    await expect(page.locator('.react-flow__node[data-id="T"]')).toHaveCount(1);
+    await expect(page.getByTestId('no-errors')).toContainText('No diagnostics.');
     await page.getByTestId('undo').click();
-    await expect(page.locator('.react-flow__node[data-id="Z"]')).toHaveCount(1);
+    await expect(page.locator('.react-flow__node[data-id="X"]')).toHaveCount(1);
 
-    // Monotone edge: select X → Y and toggle it on. The SVG path has no fill and a
-    // near-zero-height bbox for horizontal edges, so Playwright calls it "not
-    // visible"; a force click at its centre lands on the stroke (interactionWidth 20).
-    await page
-      .locator('.react-flow__edge[data-id="e:X->Y"] .react-flow__edge-path')
-      .click({ force: true });
+    // Monotone edge: select X → Y and toggle it on. The edge is perfectly
+    // horizontal, so its SVG box has zero height and Playwright refuses to
+    // click it. Click the stroke's midpoint with a real mouse event instead:
+    // the 20px interaction stroke makes that point hit the edge.
+    const xyEdge = page.locator('.react-flow__edge[data-id="e:X->Y"]');
+    await expect(xyEdge).toBeAttached();
+    const xyBox = await xyEdge.boundingBox();
+    if (!xyBox) throw new Error('X->Y edge has no box');
+    await page.mouse.click(xyBox.x + xyBox.width / 2, xyBox.y + xyBox.height / 2);
     await expect(page.getByTestId('edge-inspector')).toBeVisible();
     await page.getByTestId('toggle-monotone').click();
     await expect(page.getByTestId('toggle-monotone')).toContainText('Monotone: on');
@@ -106,9 +152,11 @@ test.describe('graph editor (WASM engine)', () => {
     // Drawn vs used: delete the merged latent set so the engine adds confounding the
     // drawing does not assert. With no latent sets drawn, W, Z and X all land on L
     // and the engine adds every pair within L.
-    await page
-      .locator('.react-flow__edge[data-id="l:0:X"] .react-flow__edge-path')
-      .click({ force: true });
+    const latentEdge = page.locator('.react-flow__edge[data-id="l:0:X"]');
+    await expect(latentEdge).toBeAttached();
+    const latentBox = await latentEdge.boundingBox();
+    if (!latentBox) throw new Error('latent edge has no box');
+    await page.mouse.click(latentBox.x + latentBox.width / 2, latentBox.y + latentBox.height / 2);
     await expect(page.getByTestId('latent-inspector')).toBeVisible();
     await page.getByTestId('delete-latent').click();
     await expect(page.getByTestId('added-confounding')).toBeVisible();
