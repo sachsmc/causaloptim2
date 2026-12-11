@@ -46,10 +46,11 @@ def test_generated_python_code_runs():
     code = co.export(b, "python", name="iv")
     ns = {}
     exec(code, ns)
-    p = {nm: 1 / 8 for nm in b.observables}
+    p = {nm: 1 / 4 for nm in b.observables}
     out = ns["iv"](**{nm: p[nm] for nm in b.observables})
     lo, hi = float(out["lower"]), float(out["upper"])
     ev = co.evaluate(b, probs=p)
+    assert ev.valid == [True]
     assert abs(lo - ev.lower[0]) < 1e-12 and abs(hi - ev.upper[0]) < 1e-12
     with pytest.raises(co.EngineError):
         co.export(b, "python", name="c")  # builtin name rejected by the engine
@@ -71,6 +72,23 @@ def test_covariate_hooks(iv_bounds):
         co.average_bounds_predicted(b, None)
     with pytest.raises(NotImplementedError):
         co.bootstrap_averaged(b, None, None)
+
+
+@pytest.mark.parametrize("w0,w1,valid", [
+    ("1/2", "1/2", True), ("1/2", "0", False), ("1/4", "1/4", False),
+    ("1", "0", True),
+])
+def test_covariate_weight_simplex(w0, w1, valid):
+    b = co.solve(co.model("X -> Y; X <-> Y", query="ATE(X -> Y)"))
+    avg = co.average_bounds(b, "S", levels=2)
+    p = {name: "1/4" for name in avg.observables if name not in ("p_S_0", "p_S_1")}
+    p.update({"p_S_0": w0, "p_S_1": w1})
+    result = co.evaluate(avg, probs=p, exact=True)
+    assert result.valid == [valid]
+    assert bool(result.probability_violations[0]) is not valid
+    assert result.violations == [[]]
+    if w0 == w1 == "1/2":
+        assert (result.lower[0], result.upper[0]) == (Fraction(-1, 2), Fraction(1, 2))
 
 
 def test_from_causaloptim_edge_list():

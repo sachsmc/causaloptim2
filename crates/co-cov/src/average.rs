@@ -212,7 +212,11 @@ pub fn average_bounds(
     let mut lower = Vec::new();
     let mut upper = Vec::new();
     let mut constraints = Vec::new();
-    let mut normalized_groups = Vec::new();
+    // These weights enumerate every declared covariate level, independent of
+    // whether the older base result has any normalization metadata.
+    let mut normalized_groups = vec![(0..levels)
+        .map(|s| weight_observable(covariate, s).symbol())
+        .collect::<Vec<_>>()];
     let base_groups = co_bounds::eval::normalized_groups(base).map_err(CovError::input)?;
     for s in 0..levels {
         let w = weight_observable(covariate, s);
@@ -308,8 +312,10 @@ pub fn average_bounds(
         model: base.model.clone(),
         certificates: None,
         provenance,
-        extensions: base.extensions.as_ref().and_then(|ext| ext.contains_key(co_bounds::eval::NORMALIZED_GROUPS).then(|| {
-            [(co_bounds::eval::NORMALIZED_GROUPS.to_string(), json!(normalized_groups))].into_iter().collect()
-        })),
+        extensions: Some(
+            [(co_bounds::eval::NORMALIZED_GROUPS.to_string(), json!(normalized_groups))]
+                .into_iter()
+                .collect(),
+        ),
     })
 }

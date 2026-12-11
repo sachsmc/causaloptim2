@@ -647,6 +647,10 @@
   "extensions": {
     "x-normalized-observable-groups": [
       [
+        "p_S_0",
+        "p_S_1"
+      ],
+      [
         "p_X_0_Y_0__S_0_Z_0",
         "p_X_1_Y_0__S_0_Z_0",
         "p_X_0_Y_1__S_0_Z_0",

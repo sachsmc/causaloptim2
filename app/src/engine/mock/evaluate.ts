@@ -2,6 +2,7 @@ import type { BoundResult, LinearForm, ObservableInfo } from '../../model/types'
 import type { EvaluateInput, EvaluateResult, EvaluateRow, Probabilities } from '../types';
 import { add, cmp, formatQ, mul, parseQ, q, toNumber, type Q } from '../../model/rational';
 
+// This lightweight mock does not implement the shared engine's probability checks.
 /** Canonical display spelling, including an optional intervention (spec/observable-naming.md). */
 function observableDisplay(o: ObservableInfo): string {
   const items = (part: Record<string, number>) =>
