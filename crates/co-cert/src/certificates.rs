@@ -327,6 +327,19 @@ pub fn lp_of_result(model: &co_model::Model, result: &BoundResult) -> Result<Bou
             result.provenance.model_hash
         )));
     }
+    // An embedded model (schema 1.4) must hash to the same provenance hash; this is the
+    // verify-path counterpart of `BoundResult::validate` for callers holding the model
+    // externally.
+    if let Some(embedded) = &result.model {
+        let embedded_hash =
+            co_bounds::model_hash_value(embedded).map_err(|e| CertError::Input(e.to_string()))?;
+        if embedded_hash != result.provenance.model_hash {
+            return Err(CertError::Input(format!(
+                "the embedded model hash {embedded_hash} differs from the bound result's {}",
+                result.provenance.model_hash
+            )));
+        }
+    }
     let o = result.provenance.options.clone().unwrap_or_default();
     let flag = |k: &str, default: bool| o.get(k).and_then(Value::as_bool).unwrap_or(default);
     let mut opts = co_lp::CompileOptions::default();
@@ -379,6 +392,18 @@ pub fn verify_bound_result(
     };
     let c = Certificates::from_json(v, lp).map_err(|e| vec![e])?;
     let mut problems = Vec::new();
+    // An embedded model (schema 1.4) must hash to the recorded provenance hash, so a
+    // tampered embedded document fails verification even though the certificates check out.
+    if let Some(embedded) = &result.model {
+        match co_bounds::model_hash_value(embedded) {
+            Ok(h) if h != result.provenance.model_hash => problems.push(format!(
+                "embedded model hash {h} differs from provenance.model_hash {}",
+                result.provenance.model_hash
+            )),
+            Ok(_) => {}
+            Err(e) => problems.push(format!("embedded model: {e}")),
+        }
+    }
     let term = |side: Side, k: usize| -> Result<Vec<Q>, String> {
         let b = bound_of(result, side);
         let t = b

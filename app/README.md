@@ -2,7 +2,7 @@
 
 The causaloptim2 UI: one React + TypeScript code base that ships as a WASM web app and as a Tauri 2 desktop app (decision D1). The shipped app bundles cddlib and is therefore GPL-2.0-or-later (see `../LICENSING.md`).
 
-Card A1 delivered the scaffold described here. Cards A2 (graph editor), A3 (query and constraint editor), A4 (model-used and sharpness view) and A5 (explain views) fill in the panes; B2 swaps the mock engine for the real one.
+Card A1 delivered the scaffold described here. Cards A2 (graph editor), A3 (query and constraint editor), A4 (model-used and sharpness view) and A5 (explain views) fill in the panes. The web app now uses a WASM worker and the desktop app uses Tauri engine commands.
 
 ## Commands
 
@@ -24,29 +24,23 @@ Node 24 and pnpm are required. On the development machine prepend `/home/micsac/
 
 Every feature has its own directory, so cards touch different files.
 
-| Directory         | Contents                                                                                                                                      | Later work          |
-| ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- |
-| `engine/`         | `types.ts` (the API of `spec/api.md` §12), `jsonEngine.ts` (JSON transport → typed `Engine`), `index.ts` (`getEngine` / `setEngine`), `mock/` | B2 replaces `mock/` |
-| `model/`          | `.cobound` and bound-result TypeScript types, structural checks (README §5), exact rationals                                                  | all                 |
-| `project/`        | ajv validation, open/save (`files.ts`: web and Tauri), recent projects, Zustand store                                                         | A1                  |
-| `analysis/`       | live `compile` and cancellable `solve` state shared by the panes                                                                              | A4                  |
-| `graph/`          | React Flow drawing (read-only; `layout.ts` turns a model into nodes and edges)                                                                | A2                  |
-| `query/`          | CodeMirror 6 wrapper and the query pane                                                                                                       | A3                  |
-| `constraints/`    | constraints, parameters, model-check summary                                                                                                  | A3, A4              |
-| `results/`        | bounds with KaTeX, Solve/Cancel, `formatTerm.ts`                                                                                              | A4                  |
-| `explain/`        | explain drawer (`explain_data`)                                                                                                               | A5                  |
-| `layout/`         | `Pane`, `Toolbar`, `Menu`, dialogs, `DiagnosticList`                                                                                          | shared              |
-| `theme/`, `a11y/` | light/dark tokens (`index.css`) and the keyboard shortcuts                                                                                    | shared              |
+| Directory         | Contents                                                                                     | Later work |
+| ----------------- | -------------------------------------------------------------------------------------------- | ---------- |
+| `engine/`         | `types.ts`, JSON transport, backend selection and injectable mock                            | shared     |
+| `model/`          | `.cobound` and bound-result TypeScript types, structural checks (README §5), exact rationals | all        |
+| `project/`        | ajv validation, open/save (`files.ts`: web and Tauri), recent projects, Zustand store        | A1         |
+| `analysis/`       | live `compile` and cancellable `solve` state shared by the panes                             | A4         |
+| `graph/`          | React Flow drawing (read-only; `layout.ts` turns a model into nodes and edges)               | A2         |
+| `query/`          | CodeMirror 6 wrapper and the query pane                                                      | A3         |
+| `constraints/`    | constraints, parameters, model-check summary                                                 | A3, A4     |
+| `results/`        | bounds with KaTeX, Solve/Cancel, `formatTerm.ts`                                             | A4         |
+| `explain/`        | explain drawer (`explain_data`)                                                              | A5         |
+| `layout/`         | `Pane`, `Toolbar`, `Menu`, dialogs, `DiagnosticList`                                         | shared     |
+| `theme/`, `a11y/` | light/dark tokens (`index.css`) and the keyboard shortcuts                                   | shared     |
 
 ## Engine and the mock
 
-The UI calls the engine only through the `Engine` interface (`src/engine/types.ts`). `getEngine()` returns the mock today. To switch to B2:
-
-```ts
-// src/engine/index.ts (or at startup)
-import { createJsonEngine } from './jsonEngine';
-setEngine(createJsonEngine('wasm', transport)); // transport: (fn, requestJson, opts) => Promise<responseJson>
-```
+The UI calls the engine only through the `Engine` interface (`src/engine/types.ts`). `getEngine()` selects the WASM worker on web or the native Tauri transport on desktop. `setEngine()` allows a test to inject the mock. See `packages/engine/README.md` for the build prerequisites and the worker API.
 
 `JsonTransport` is one JSON string in, one out: the same payloads as the WASM exports and the Tauri `engine_*` commands, and the same envelope (`api_version`, `ok`, `result`, `diagnostics`). Progress goes to `opts.onProgress`; aborting `opts.signal` cancels.
 
@@ -63,7 +57,7 @@ Web: Open uses a file input; Save uses the File System Access API where it exist
 
 ## Tauri shell
 
-`src-tauri/` is its own Cargo workspace (resolver 3, so that dependency versions respect the pinned rustc 1.90; the npm `@tauri-apps/*` packages are pinned to the matching minor versions). `src/engine.rs` is where B2's `co-tauri-cmds` is registered (instructions in the file header). The CSP allows `'unsafe-eval'` because ajv compiles validators at run time, and `'wasm-unsafe-eval'` for the future WASM engine; precompiling the validators with ajv standalone would let the first go.
+`src-tauri/` is its own Cargo workspace (resolver 3, so that dependency versions respect the pinned rustc 1.90; the npm `@tauri-apps/*` packages are pinned to the matching minor versions). The native engine commands are registered alongside the shell commands in `src-tauri/src/lib.rs`. The CSP allows `'unsafe-eval'` because ajv compiles validators at run time, and `'wasm-unsafe-eval'` for the WASM engine; precompiling the validators with ajv standalone would let the first go.
 
 ## Accessibility baseline
 

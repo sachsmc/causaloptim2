@@ -1,5 +1,8 @@
 node_modules
 dist
+packages/engine/dist
+packages/engine/pkg
+packages/engine/src/generated.ts
 src-tauri/target
 src-tauri/gen
 src-tauri/icons

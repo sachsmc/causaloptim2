@@ -223,6 +223,36 @@ pub fn model_hash(doc: &CoboundFile) -> Result<String, HashError> {
     Ok(s)
 }
 
+/// The canonical model object of an embedded `.cobound` document held as a JSON value
+/// (bound-result schema 1.4, top-level `model`).
+///
+/// The value is parsed as a [`CoboundFile`] and canonicalised exactly as
+/// [`canonical_model`], so presentation (metadata, layout, labels, descriptions,
+/// declaration order, whitespace in strings) does not affect the result and
+/// [`model_hash_value`] agrees with [`model_hash`] on the same document.
+pub fn canonical_model_value(model: &Value) -> Result<Value, HashError> {
+    let doc: CoboundFile = serde_json::from_value(model.clone()).map_err(|e| {
+        HashError(format!(
+            "the embedded model is not a valid .cobound document: {e}"
+        ))
+    })?;
+    canonical_model(&doc)
+}
+
+/// `"sha256:" + hex(SHA-256(JCS(canonical model)))` of an embedded `.cobound` JSON value.
+///
+/// This is the hash a bound result with an embedded `model` (schema 1.4) must record in
+/// `provenance.model_hash`; [`BoundResult::validate`] re-computes it on every read path.
+pub fn model_hash_value(model: &Value) -> Result<String, HashError> {
+    let bytes = jcs(&canonical_model_value(model)?);
+    let digest = Sha256::digest(bytes.as_bytes());
+    let mut s = String::from("sha256:");
+    for b in digest {
+        s.push_str(&format!("{b:02x}"));
+    }
+    Ok(s)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,5 +281,35 @@ mod tests {
         let ha = model_hash(&serde_json::from_str(a).unwrap()).unwrap();
         let hb = model_hash(&serde_json::from_str(b).unwrap()).unwrap();
         assert_eq!(ha, hb);
+    }
+
+    #[test]
+    fn embedded_value_hash_agrees_with_document_hash_and_ignores_presentation() {
+        let a: Value = serde_json::from_str(
+            r#"{"schema_version":"1.0.0","variables":[{"name":"X","levels":2},{"name":"Y","levels":2}],
+            "edges":[{"from":"X","to":"Y"}],"latent_sets":[{"members":["Y","X"],"name":"U"}],"query":"p{Y(X=1)=1}"}"#,
+        )
+        .unwrap();
+        let b: Value = serde_json::from_str(
+            r#"{"schema_version":"1.0.0","metadata":{"title":"t"},"layout":{"nodes":{"X":{"x":1}}},
+            "variables":[{"name":"Y","levels":2,"labels":["n","y"],"description":"d"},{"name":"X","levels":2}],
+            "edges":[{"from":"X","to":"Y"},{"from":"X","to":"Y"}],"latent_sets":[{"members":["X","Y"]}],
+            "query":"p{ Y( X = 1 ) = 1 }"}"#,
+        )
+        .unwrap();
+        let doc: CoboundFile = serde_json::from_value(a.clone()).unwrap();
+        assert_eq!(model_hash(&doc).unwrap(), model_hash_value(&a).unwrap());
+        assert_eq!(model_hash_value(&a).unwrap(), model_hash_value(&b).unwrap());
+        assert_eq!(
+            canonical_model_value(&a).unwrap(),
+            canonical_model_value(&b).unwrap()
+        );
+    }
+
+    #[test]
+    fn embedded_value_hash_rejects_a_non_cobound_value() {
+        assert!(model_hash_value(&json!({"foo": 1})).is_err());
+        assert!(model_hash_value(&Value::Null).is_err());
+        assert!(model_hash_value(&json!("not a model")).is_err());
     }
 }

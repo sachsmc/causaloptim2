@@ -126,6 +126,24 @@ def must_fail(path: Path, mutate, what):
     check(bool(errs), f"validator should reject: {what}")
 
 
+def must_pass(path: Path, mutate, what):
+    """Like must_fail, but the validator must accept the mutated document:
+    used to show old results survive and that presentation-only changes to an
+    embedded model keep its canonical hash (spec/README.md §4)."""
+    import shutil
+    import tempfile
+    doc = json.loads(path.read_text(encoding="utf-8"))
+    mutate(doc)
+    with tempfile.TemporaryDirectory() as td:
+        tmp = Path(td) / path.name
+        tmp.write_text(json.dumps(doc), encoding="utf-8")
+        if path.name.endswith(".bound.json"):  # keep the companion .cobound next to it
+            comp = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
+            shutil.copy(comp, Path(td) / comp.name)
+        errs = validate.validate_file(tmp, validators)
+    check(not errs, f"validator should accept: {what}" + (f" (got {errs})" if errs else ""))
+
+
 ex = SPEC / "examples"
 bp, bpr = ex / "balke-pearl.cobound", ex / "balke-pearl.bound.json"
 must_fail(bp, lambda d: d["variables"].append({"name": "X", "levels": 2}), "duplicate variable")
@@ -187,6 +205,71 @@ must_fail(relax, lambda d: d["relaxation"]["dropped_assumptions"][0]["variables"
 must_fail(relax, lambda d: d["relaxation"]["dropped_assumptions"][1].update(latent_sets=[["W", "X"]]), "independent_latents with one latent set")
 must_fail(relax, lambda d: d["relaxation"].update(side_origin="drawn"), "unknown side origin")
 must_fail(relax, lambda d: d["model_used"]["latent_sets_added"].clear(), "added confounding differs from model_used")
+# embedded model (schema 1.4): old results without `model` still validate
+check(not validate.validate_file(bpr, validators), "old bound result without embedded model validates")
+
+
+def fresh_bp():
+    return json.loads(bp.read_text(encoding="utf-8"))
+
+
+def with_model(d):
+    d.update(schema_version="1.4.0", model=fresh_bp())
+
+
+def with_model_presentation_only(d):
+    m = fresh_bp()
+    m["metadata"]["title"] = "presentation only"
+    m["layout"]["nodes"]["Z"] = {"x": 999, "y": 999}
+    m["extensions"] = {"x-demo": [1, 2, 3]}
+    d.update(schema_version="1.4.0", model=m)
+
+
+def with_model_reordered(d):
+    m = fresh_bp()
+    m["edges"] = list(reversed(m["edges"]))
+    d.update(schema_version="1.4.0", model=m)
+
+
+def with_model_old_version(d):
+    d["model"] = fresh_bp()
+
+
+def with_model_13(d):
+    d.update(schema_version="1.3.0", model=fresh_bp())
+
+
+def tampered_model(d):
+    m = fresh_bp()
+    m["edges"].append({"from": "Z", "to": "Y"})
+    d.update(schema_version="1.4.0", model=m)
+
+
+def invalid_model_normative(d):
+    m = fresh_bp()
+    m["variables"].append({"name": "X", "levels": 2})
+    d.update(schema_version="1.4.0", model=m)
+    d["provenance"]["model_hash"] = validate.model_hash(m)
+
+
+def invalid_model_schema(d):
+    m = fresh_bp()
+    m["unknown_field"] = 1
+    d.update(schema_version="1.4.0", model=m)
+
+
+must_pass(bpr, with_model, "embedded model with the correct hash")
+must_pass(bpr, with_model_presentation_only, "embedded model presentation is ignored by the hash")
+must_pass(bpr, with_model_reordered, "embedded model declaration order is ignored by the hash")
+must_fail(bpr, with_model_old_version, "embedded model in a 1.0 result")
+must_fail(bpr, with_model_13, "embedded model in a 1.3 result")
+must_fail(bpr, tampered_model, "tampered embedded model changes its hash")
+must_fail(bpr, invalid_model_normative, "embedded model with duplicate variable")
+must_fail(bpr, invalid_model_schema, "embedded model with an unknown field")
+_doc = json.loads(bpr.read_text(encoding="utf-8"))
+_doc["model"] = fresh_bp()
+_issues = validate.check_bound(_doc, ex / "no-companion.bound.json")
+check(any("model needs bound-result schema 1.4" in issue for issue in _issues), "check_bound rejects model below 1.4")
 # A valid average cannot be combined with sensitivity fields until joint-domain
 # conditioning and evaluation are implemented. Keep Python and Rust in sync.
 average = json.loads((ex / "balke-pearl-covariate-average.bound.json").read_text(encoding="utf-8"))

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import boundSchema from '../../../../spec/bound-result.schema.json';
+import coboundSchema from '../../../../spec/cobound.schema.json';
 import { EXAMPLES, createMockEngine } from './index';
 import type { Cobound } from '../../model/types';
 import type { ProgressMessage } from '../types';
@@ -24,6 +25,7 @@ describe('mock engine: canned data', () => {
   it('the canned bound result satisfies bound-result.schema.json', () => {
     const ajv = new Ajv2020({ allErrors: true, strict: false });
     addFormats(ajv);
+    ajv.addSchema(coboundSchema);
     const validate = ajv.compile(boundSchema);
     expect(validate(balkePearl?.result), JSON.stringify(validate.errors)).toBe(true);
   });

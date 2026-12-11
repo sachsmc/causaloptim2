@@ -31,6 +31,11 @@ that JSON Schema cannot express are applied (spec/README.md §5):
   * every observable key equals the identifier form of its event/given, and
     `display` (if present) equals the display form;
   * every symbol used in lower/upper/observable_constraints is in `observables`;
+  * if `model` is present (schema 1.4): it validates as a full .cobound against
+    cobound.schema.json plus the .cobound normative checks above, the result's
+    schema_version is >= 1.4.0, and provenance.model_hash equals the canonical
+    hash of the embedded model (spec/README.md §4; presentation fields such as
+    metadata/layout/extensions are ignored by that hash);
   * if spec/examples/<stem>.cobound exists: provenance.model_hash equals its
     canonical model hash, and observables use declared variables/levels.
 """
@@ -62,10 +67,29 @@ SCHEMAS = {
 }
 
 
+def _schema_registry():
+    """Offline registry for the cross-file `$ref` from the bound-result schema
+    to the .cobound schema (`urn:causaloptim2:spec:cobound:1`, also the file
+    name `cobound.schema.json`), so embedded `model` documents validate against
+    the .cobound schema without fetching anything."""
+    from referencing import Registry, Resource
+    from referencing.jsonschema import DRAFT202012
+
+    registry = Registry()
+    for path in SCHEMAS.values():
+        schema = json.loads(path.read_text(encoding="utf-8"))
+        resource = Resource.from_contents(schema, default_specification=DRAFT202012)
+        registry = registry.with_resource(path.name, resource)
+        if isinstance(schema.get("$id"), str):
+            registry = registry.with_resource(schema["$id"], resource)
+    return registry
+
+
 def load_validator(kind: str) -> Draft202012Validator:
     schema = json.loads(SCHEMAS[kind].read_text(encoding="utf-8"))
     Draft202012Validator.check_schema(schema)
-    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER)
+    return Draft202012Validator(schema, format_checker=Draft202012Validator.FORMAT_CHECKER,
+                                  registry=_schema_registry())
 
 
 def kind_of(path: Path) -> str | None:
@@ -370,6 +394,21 @@ def check_relaxation(doc: dict, minor: int) -> list[str]:
     return errs
 
 
+def _check_embedded_model(model) -> list[str]:
+    """Validate an embedded `model` (schema 1.4) as a full .cobound: schema
+    (cobound.schema.json, resolved offline) plus the .cobound normative checks.
+    Returns [] when the model is not a well-formed document, because the schema
+    error already identifies the problem."""
+    if not isinstance(model, dict):
+        return ["model: should be an object (.cobound document)"]
+    cobound_validator = load_validator("cobound")
+    schema_errs = [f"model: {'/'.join(map(str, e.absolute_path)) or '<root>'}: {e.message}"
+                   for e in sorted(cobound_validator.iter_errors(model), key=lambda e: list(e.absolute_path))]
+    if schema_errs:
+        return schema_errs
+    return [f"model: {e}" for e in check_cobound(model)]
+
+
 def check_bound(doc: dict, path: Path) -> list[str]:
     errs = []
     obs = doc["observables"]
@@ -470,6 +509,28 @@ def check_bound(doc: dict, path: Path) -> list[str]:
         if (major_v, minor_v) < (1, 1):
             errs.append(f"schema_version {doc['schema_version']}: bound kind 'average' needs 1.1 or later")
     errs.extend(check_relaxation(doc, minor))
+    if "model" in doc:
+        major_v, minor_v = (int(x) for x in doc["schema_version"].split(".")[:2])
+        if (major_v, minor_v) < (1, 4):
+            errs.append("model needs bound-result schema 1.4")
+        errs.extend(_check_embedded_model(doc["model"]))
+        model = doc["model"]
+        h = None
+        if isinstance(model, dict):
+            try:
+                h = model_hash(model)
+            except (KeyError, TypeError):
+                pass
+        if h is not None and doc["provenance"]["model_hash"] != h:
+            errs.append(f"provenance.model_hash {doc['provenance']['model_hash']} != hash of embedded model ({h})")
+        if h is not None and isinstance(model, dict) and isinstance(model.get("variables"), list):
+            # the embedded model, like the companion file below, bounds the
+            # declared variables/levels the observables may use
+            levels = {**covariate_levels, **{v["name"]: v["levels"] for v in model["variables"] if isinstance(v, dict) and "name" in v and "levels" in v}}
+            for sym, o in obs.items():
+                for var, lv in list(o["event"].items()) + list(o["given"].items()) + list(o.get("do", {}).items()):
+                    if var not in levels or lv >= levels[var]:
+                        errs.append(f"observable {sym}: {var} = {lv} not in the embedded model")
     companion = path.with_name(path.name[: -len(".bound.json")] + ".cobound")
     if companion.exists():
         model = json.loads(companion.read_text(encoding="utf-8"))
