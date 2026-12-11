@@ -1,0 +1,70 @@
+// causaloptim2 query/constraint grammar (card A3), derived from
+// spec/query-grammar.ebnf (F2) and spec/query-language.md.
+//
+// Lezer form of the EBNF: UPPER_CASE lexical productions become Lezer
+// tokens (in the `@tokens` block), everything else becomes a rule.
+// Whitespace is skipped between tokens. Keywords (p, via, ATE, ...) are
+// `@specialize`d Identifier tokens (the Lezer `kw` template from the
+// JavaScript example), so a keyword is never matched inside a longer
+// identifier and a variable name can never be mistaken for a keyword.
+
+@top QueryInput { Query | Constraint }
+
+Query { LinExpr }
+Constraint { RtConstraint | ProbConstraint }
+
+LinExpr { FirstTerm (AddOp Term)* }
+FirstTerm { Sign? Term }
+AddOp { "+" | "-" }
+Sign { "+" | "-" }
+
+Term { Coefficient "*"? Factor | Factor | Constant }
+Coefficient { Number }
+Constant { Number }
+Factor { Prob | Shorthand | Group | Parameter }
+Group { "(" LinExpr ")" }
+Parameter { Identifier }
+
+Prob { kw<"p"> "{" Event (";" Event)* "}" }
+Event { CfEvent | ObsEvent }
+CfEvent { CfTerm "=" Level }
+ObsEvent { Identifier "=" Level }
+CfTerm { Identifier "(" CfArg ("," CfArg)* ")" }
+CfArg { SetArg | NestedArg }
+SetArg { Identifier "=" Level }
+NestedArg { CfTerm }
+
+Shorthand { Ate | Cde | Nde | Nie | Pns }
+Ate { kw<"ATE"> "(" EffectSpec ShOptions? ")" }
+Cde { kw<"CDE"> "(" EffectSpec "|" SetArg ("," SetArg)* ShOptions? ")" }
+Nde { kw<"NDE"> "(" EffectSpec kw<"via"> Identifier ("," Identifier)* ShOptions? ")" }
+Nie { kw<"NIE"> "(" EffectSpec kw<"via"> Identifier ("," Identifier)* ShOptions? ")" }
+Pns { kw<"PNS"> "(" EffectSpec ShOptions? ")" }
+EffectSpec { Identifier "->" Identifier }
+ShOptions { ";" ShOption ("," ShOption)* }
+ShOption { OptionName "=" Level }
+
+RtConstraint { RtTerm Rel RtRhs }
+RtRhs { RtTerm | RtLevel }
+RtLevel { Level }
+RtTerm { Identifier "(" RtArg ("," RtArg)* ")" }
+RtArg { SetArg | ForallArg | RtNested }
+RtNested { RtTerm }
+ForallArg { Identifier "=" Identifier }
+
+ProbConstraint { LinExpr Rel LinExpr }
+
+Rel { ">=" | "<=" | "==" | "=" | ">" | "<" | "≥" | "≤" }
+OptionName { kw<"treat"> | kw<"control"> | kw<"level0"> | kw<"level"> | kw<"ref"> }
+
+kw<term> { @specialize[@name={term}]<Identifier, term> }
+
+@tokens {
+  Identifier { $[A-Za-z] $[A-Za-z0-9]* }
+  Level { $[0-9]+ }
+  Number { Decimal ("/" $[0-9]+)? }
+  Decimal { $[0-9]+ ("." $[0-9]+)? | "." $[0-9]+ }
+  Whitespace { $[ \t\r\n] }
+}
+
+@skip { Whitespace }

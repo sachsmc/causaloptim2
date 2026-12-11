@@ -1,16 +1,25 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAnalysis } from '../analysis/store';
 import { getEngine, type Diagnostic } from '../engine';
 import { DiagnosticList } from '../layout/DiagnosticList';
 import { Pane } from '../layout/Pane';
 import { useProject } from '../project/store';
+import { Tex } from '../results/Tex';
 import { CodeEditor } from './CodeEditor';
+import { queryToEnglish, queryToTex } from './preview';
+import { ONLY_R_EXPLANATION } from './summarize';
+import { TEMPLATES } from './templates';
 
-/** Query editor. Shorthand help, completions and live spans arrive with card A3. */
+/**
+ * Query editor (card A3): Lezer-highlighted CodeMirror text with model-aware
+ * autocomplete, inline diagnostics at the engine's spans, a KaTeX preview
+ * with a plain-English reading, the template gallery and the OnlyR badge.
+ */
 export function QueryPane() {
   const doc = useProject((s) => s.doc);
   const setQuery = useProject((s) => s.setQuery);
-  const expanded = useAnalysis((s) => s.compile.result?.query_expanded);
+  const compile = useAnalysis((s) => s.compile);
+  const expanded = compile.result?.query_expanded;
   // Diagnostics belong to the query text they were computed for; stale ones are not shown.
   const [parsed, setParsed] = useState<{ query: string; diagnostics: Diagnostic[] }>({
     query: '',
@@ -42,20 +51,86 @@ export function QueryPane() {
     // `doc` changes whenever `revision` does; depend on the strings that matter.
   }, [doc, query]);
 
+  const tex = useMemo(() => queryToTex(query), [query]);
+  const english = useMemo(() => queryToEnglish(query), [query]);
+  const onlyR = compile.result?.only_r ?? null;
+
   return (
     <Pane area="query" title="Query" shortcut="Alt+2">
       {doc ? (
         <>
-          <CodeEditor value={query} onChange={setQuery} ariaLabel="Query" testId="query-editor" />
+          <CodeEditor
+            value={query}
+            onChange={setQuery}
+            ariaLabel="Query"
+            testId="query-editor"
+            doc={doc}
+            diagnostics={diagnostics}
+          />
+          <DiagnosticList diagnostics={diagnostics} label="Query diagnostics" />
+          {tex && english && (
+            <div className="query-preview" data-testid="query-preview">
+              <h3 style={{ margin: '8px 0 4px', fontSize: 13 }}>Preview</h3>
+              <Tex tex={tex} display />
+              <p data-testid="query-english">{english}</p>
+            </div>
+          )}
           {expanded && expanded !== query && (
             <p>
               Expanded: <code>{expanded}</code>
             </p>
           )}
-          <DiagnosticList diagnostics={diagnostics} label="Query diagnostics" />
-          <p className="placeholder">
-            Query builder, shorthand help and inline error spans arrive with card A3.
-          </p>
+          <div className="only-r" data-testid="only-r">
+            {onlyR && onlyR.length > 0 ? (
+              <>
+                <span
+                  className={`chip ${onlyR.every((t) => t.holds) ? 'chip-sharp' : ''}`}
+                  data-testid="only-r-badge"
+                  title={ONLY_R_EXPLANATION}
+                >
+                  {onlyR.every((t) => t.holds) ? 'OnlyR holds' : 'OnlyR fails'}
+                </span>
+                <details>
+                  <summary>What is OnlyR?</summary>
+                  <p>{ONLY_R_EXPLANATION}</p>
+                  <ul>
+                    {onlyR.map((t) => (
+                      <li key={t.term}>
+                        <code>{t.term}</code>: {t.holds ? 'holds' : 'fails'}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </>
+            ) : (
+              <span className="chip" data-testid="only-r-badge" title={ONLY_R_EXPLANATION}>
+                OnlyR: not checked yet
+              </span>
+            )}
+          </div>
+          <h3 style={{ margin: '8px 0 4px', fontSize: 13 }}>Templates</h3>
+          <ul className="templates" aria-label="Query templates">
+            {TEMPLATES.map((template) => {
+              const admissible = template.admissible(doc);
+              return (
+                <li key={template.id}>
+                  <button
+                    type="button"
+                    className="btn"
+                    data-testid={`template-${template.id}`}
+                    disabled={!admissible.ok}
+                    title={admissible.ok ? template.description : admissible.reason}
+                    onClick={() => setQuery(template.text(doc))}
+                  >
+                    {template.label}
+                  </button>
+                  <span className="placeholder">
+                    {admissible.ok ? template.description : admissible.reason}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
         </>
       ) : (
         <p className="placeholder">The query of the open project is edited here.</p>
