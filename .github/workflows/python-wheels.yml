@@ -1,0 +1,117 @@
+name: Python wheels
+
+# Builds the causaloptim2 Python wheels (bindings/python, card B5) for Linux,
+# macOS and Windows with PyO3/maturin, plus an sdist.
+#
+# cddlib and lrslib are vendored (co-poly), and exact arithmetic uses the
+# vendored mini-gmp (co-poly's `mini-gmp` feature, enabled in
+# bindings/python/Cargo.toml), so the wheels need NO system libraries on any
+# platform -- no GMP to install on Linux, macOS or Windows. The wheels are
+# GPL-2.0-or-later because they bundle cddlib (decision D2).
+#
+# lrslib is POSIX-only (it includes <unistd.h>/<libgen.h>/<sys/time.h>), so it
+# is not compiled for Windows MSVC (bindings/python/Cargo.toml gates the `lrs`
+# feature off on msvc): the Windows wheel is cddlib-only and backend="lrslib"
+# fails with a clear error there. Linux/macOS wheels ship both backends.
+# Wheels use the stable ABI (PyO3 abi3-py310), so one wheel per platform covers
+# requires-python >=3.10 (maturin builds the abi3 wheel automatically).
+
+on:
+  push:
+    branches: [master]
+    paths:
+      - "bindings/python/**"
+      - ".github/workflows/python-wheels.yml"
+  pull_request:
+    paths:
+      - "bindings/python/**"
+      - ".github/workflows/python-wheels.yml"
+  workflow_dispatch:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  wheels:
+    name: Wheels (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+          - os: macos-latest
+            target: x86_64-apple-darwin
+          - os: macos-latest
+            target: aarch64-apple-darwin
+          - os: windows-latest
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      # The channel comes from rust-toolchain.toml.
+      - name: Install pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bindings/python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build wheels
+        uses: PyO3/maturin-action@v1
+        with:
+          target: ${{ matrix.target }}
+          manylinux: auto
+          manifest-path: bindings/python/Cargo.toml
+          args: --release --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wheels-${{ matrix.target }}
+          path: dist
+          if-no-files-found: error
+
+  sdist:
+    name: Source distribution
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Build sdist
+        uses: PyO3/maturin-action@v1
+        with:
+          command: sdist
+          manifest-path: bindings/python/Cargo.toml
+          args: --out dist
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist
+          if-no-files-found: error
+
+  test:
+    name: maturin develop + pytest (Linux)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        run: rustup show active-toolchain || rustup toolchain install
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: bindings/python
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Create venv and install test dependencies
+        working-directory: bindings/python
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install maturin numpy pandas networkx pytest
+      - name: maturin develop
+        working-directory: bindings/python
+        run: .venv/bin/maturin develop
+      - name: pytest
+        working-directory: bindings/python
+        run: .venv/bin/python -m pytest tests/ -q
