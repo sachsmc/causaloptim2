@@ -658,9 +658,9 @@ class Model:
         return intervention_paths(self)
 
     def solve(self, backend="auto", prune=True, hyperarc=False, certificates=False,
-              timeout=None):
+              timeout=None, prune_budget=None):
         return solve(self, backend=backend, prune=prune, hyperarc=hyperarc,
-                     certificates=certificates, timeout=timeout)
+                     certificates=certificates, timeout=timeout, prune_budget=prune_budget)
 
     def compile(self, hyperarc=False, merge_columns=True):
         return compile_model(self, hyperarc=hyperarc, merge_columns=merge_columns)
@@ -954,8 +954,9 @@ def _new_bounds(result, model=None):
     return b
 
 
-def solve(m, backend="auto", prune=True, hyperarc=False, certificates=False, timeout=None):
-    """Solve a model: sharp symbolic bounds (spec §3)."""
+def solve(m, backend="auto", prune=True, hyperarc=False, certificates=False, timeout=None,
+          prune_budget=None):
+    """Solve a model (spec §3); prune_budget limits estimated dominance LP cells."""
     _check_model(m)
     if backend not in ("auto", "cddlib", "lrslib", "native"):
         raise EngineError([_diag("X001", f"unsupported backend {backend!r}")])
@@ -964,9 +965,16 @@ def solve(m, backend="auto", prune=True, hyperarc=False, certificates=False, tim
                                  "the native Rust backend is not available; use cddlib, lrslib or auto")])
     if timeout is not None and not (isinstance(timeout, (int, float)) and timeout > 0):
         raise EngineError([_diag("X001", "`timeout` must be a positive number of seconds or None")])
+    if prune_budget is not None and (
+        isinstance(prune_budget, bool) or not isinstance(prune_budget, numbers.Integral)
+        or not 0 <= prune_budget <= 2**64 - 1
+    ):
+        raise EngineError([_diag("X001", "`prune_budget` must be an integer between 0 and 2^64 - 1, or None")])
     options = {"backend": backend, "merge_columns": True, "prune": bool(prune),
                "hyperarc": bool(hyperarc), "certificates": bool(certificates),
                "observable_constraints": True}
+    if prune_budget is not None:
+        options["prune_budget"] = int(prune_budget)
     if timeout is None:
         res = _call("solve", model=m.json, options=options)
     else:
