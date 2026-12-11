@@ -161,17 +161,20 @@ fn instrument_confounded_with_treatment() {
 
 #[test]
 fn stored_bound_results_are_current() {
-    // corpus/relaxation/<id>.bound.json: fixtures of spec/tools/selftest.py and validate.py
-    // (`causaloptim2 solve <id>.cobound --backend cdd --out <id>.bound.json`).
+    // corpus/relaxation/<id>.bound.json: fixtures of spec/tools/selftest.py and validate.py.
+    // Regenerate from typed results to preserve the engine's observable order.
     for id in ["bellot_pair_chain_pns", "bellot_mediated_chain"] {
         let path = repo_root().join(format!("corpus/relaxation/{id}.bound.json"));
+        let (s, _) = load(id);
+        if std::env::var("CO_UPDATE_RELAXATION_BOUNDS").is_ok_and(|v| v == "1") {
+            std::fs::write(&path, s.result.to_json_pretty()).unwrap();
+        }
         let stored =
             co_bounds::BoundResult::from_json_str(&std::fs::read_to_string(&path).unwrap())
                 .unwrap_or_else(|e| panic!("{id}: {e}"));
-        let (s, _) = load(id);
         assert_eq!(
             stored, s.result,
-            "{id}.bound.json is out of date; regenerate with `causaloptim2 solve corpus/relaxation/{id}.cobound --backend cdd --out corpus/relaxation/{id}.bound.json`"
+            "{id}.bound.json is out of date; regenerate with `CO_UPDATE_RELAXATION_BOUNDS=1 cargo test -p co-bounds --test relaxation_corpus stored_bound_results_are_current`"
         );
     }
 }

@@ -104,6 +104,7 @@
     "certificates": {"$ref": "#/$defs/certificates"},
     "provenance": {"$ref": "#/$defs/provenance"},
     "extensions": {
+      "description": "Namespaced extensions. The engine writes x-normalized-observable-groups as arrays of observable symbols for each stratum whose sum-to-one identity is proved by the compiled observable matrix. This supports exact evaluation without treating partial tables or different intervention arms as one distribution; older results may omit it. See docs/observable-probability-validity.md.",
       "type": "object",
       "propertyNames": {"pattern": "^x-[a-z0-9][a-z0-9-]*$"},
       "additionalProperties": true

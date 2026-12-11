@@ -9,12 +9,98 @@
 //! Counts are turned into the observables of the bound result: `p[event | given] =
 //! n(event, given) / n(given)` (with `n(∅) = N`, the total count).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::{json, Value};
 
 use crate::ast::{AnyBoundResult, BoundNode, BoundResult, ExprValue, ObservableDict};
 use crate::num::{self, Q};
+
+/// Extension recording strata proved to sum to one on the compiled P domain.
+pub const NORMALIZED_GROUPS: &str = "x-normalized-observable-groups";
+
+/// Read the optional normalization metadata. Absence does not imply completeness:
+/// an old result may describe only part of a table.
+pub fn normalized_groups<B>(b: &BoundResult<B>) -> Result<Vec<Vec<String>>, String> {
+    let Some(value) = b.extensions.as_ref().and_then(|e| e.get(NORMALIZED_GROUPS)) else {
+        return Ok(Vec::new());
+    };
+    let groups: Vec<Vec<String>> = serde_json::from_value(value.clone())
+        .map_err(|_| "invalid normalized observable groups".to_string())?;
+    let mut seen = BTreeSet::new();
+    for group in &groups {
+        if group.is_empty() {
+            return Err("empty normalized observable group".into());
+        }
+        let mut first = None;
+        for symbol in group {
+            let o = b
+                .observables
+                .get(symbol)
+                .ok_or_else(|| format!("unknown normalized observable {symbol}"))?;
+            if !seen.insert(symbol) {
+                return Err(format!("duplicate normalized observable {symbol}"));
+            }
+            let key = (
+                o.event.keys().cloned().collect::<Vec<_>>(),
+                &o.given,
+                &o.intervention,
+            );
+            if first.as_ref().is_some_and(|f| *f != key) {
+                return Err("normalized observable group mixes strata".into());
+            }
+            first = Some(key);
+        }
+    }
+    Ok(groups)
+}
+
+/// Exact standard-probability checks, separate from model-specific implications.
+/// A group must sum to one only if proved complete and every member is supplied.
+/// Incomplete disjoint cells may sum to at most one.
+pub fn probability_violations<B>(
+    b: &BoundResult<B>,
+    p: &BTreeMap<String, Q>,
+) -> Result<Vec<String>, String> {
+    let normalized = normalized_groups(b)?;
+    let mut issues = Vec::new();
+    for (s, value) in p {
+        if value < &num::zero() || value > &num::one() {
+            issues.push(format!("{s} is outside [0,1]"));
+        }
+    }
+    type Key = (Vec<String>, BTreeMap<String, u32>, BTreeMap<String, u32>);
+    let mut strata: BTreeMap<Key, Vec<&str>> = BTreeMap::new();
+    for (s, o) in &b.observables.0 {
+        strata
+            .entry((
+                o.event.keys().cloned().collect(),
+                o.given.clone(),
+                o.intervention.clone(),
+            ))
+            .or_default()
+            .push(s);
+    }
+    for symbols in strata.values() {
+        let sum: Q = symbols.iter().filter_map(|s| p.get(*s)).cloned().sum();
+        if sum > num::one() {
+            issues.push(format!(
+                "observable cells in {symbols:?} sum to more than one"
+            ));
+        }
+    }
+    for group in normalized {
+        if group.iter().all(|s| p.contains_key(s)) {
+            let sum: Q = group.iter().map(|s| p[s].clone()).sum();
+            if sum != num::one() {
+                issues.push(format!(
+                    "normalized observable cells {group:?} do not sum to one"
+                ));
+            }
+        }
+    }
+    Ok(issues)
+}
 
 /// The evaluation at one distribution of the observables.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -31,10 +117,12 @@ pub struct EvalRow {
     pub lower_active: Vec<usize>,
     /// All active upper term indices in ascending order, including exact ties.
     pub upper_active: Vec<usize>,
-    /// True if every observable constraint holds (and no probability is negative).
+    /// True if the listed implications and standard probability checks hold.
     pub valid: bool,
     /// Indices of the violated observable constraints.
     pub violations: Vec<usize>,
+    /// Standard-probability failures, distinct from testable implications.
+    pub probability_violations: Vec<String>,
 }
 
 /// Evaluate at `p` (symbol → probability; every symbol used by a term must be present).
@@ -51,7 +139,7 @@ pub fn evaluate(b: &BoundResult, p: &BTreeMap<String, Q>) -> Result<EvalRow, Str
             violations.push(i);
         }
     }
-    let negative = p.values().any(num_traits::Signed::is_negative);
+    let probability_violations = probability_violations(b, p)?;
     Ok(EvalRow {
         lower: lo.value,
         upper: up.value,
@@ -59,8 +147,9 @@ pub fn evaluate(b: &BoundResult, p: &BTreeMap<String, Q>) -> Result<EvalRow, Str
         upper_term: up.active[0],
         lower_active: lo.active,
         upper_active: up.active,
-        valid: violations.is_empty() && !negative,
+        valid: violations.is_empty() && probability_violations.is_empty(),
         violations,
+        probability_violations,
     })
 }
 
@@ -79,6 +168,9 @@ pub fn evaluate_with_parameters(
     }
     if theta.len() != b.parameters.len() || b.parameters.keys().any(|k| !theta.contains_key(k)) {
         return Err("missing or unknown parameter".into());
+    }
+    if !probability_violations(b, p)?.is_empty() {
+        return Err("infeasible joint point".into());
     }
     let value = |constant: &crate::ast::Rat,
                  obs: &BTreeMap<String, crate::ast::Rat>,
@@ -144,6 +236,7 @@ pub fn evaluate_with_parameters(
         upper_active: up.active,
         valid: true,
         violations: vec![],
+        probability_violations: vec![],
     })
 }
 
@@ -178,6 +271,7 @@ impl EvalRow {
             "upper_active": self.upper_active,
             "valid": self.valid,
             "violations": self.violations,
+            "probability_violations": self.probability_violations,
         })
     }
 }
@@ -189,10 +283,12 @@ pub struct AnyEvalRow {
     pub lower: ExprValue,
     /// Upper bound, with its active terms or per-stratum values.
     pub upper: ExprValue,
-    /// True if every observable constraint holds (and no probability is negative).
+    /// True if the listed implications and standard probability checks hold.
     pub valid: bool,
     /// Indices of the violated observable constraints.
     pub violations: Vec<usize>,
+    /// Standard-probability failures, distinct from testable implications.
+    pub probability_violations: Vec<String>,
 }
 
 /// Evaluate a bound result of any kind at `p` (symbol → probability). Strata of an averaged
@@ -217,12 +313,13 @@ pub fn evaluate_any(b: &AnyBoundResult, p: &BTreeMap<String, Q>) -> Result<AnyEv
             violations.push(i);
         }
     }
-    let negative = p.values().any(num_traits::Signed::is_negative);
+    let probability_violations = probability_violations(b, p)?;
     Ok(AnyEvalRow {
         lower,
         upper,
-        valid: violations.is_empty() && !negative,
+        valid: violations.is_empty() && probability_violations.is_empty(),
         violations,
+        probability_violations,
     })
 }
 
@@ -244,6 +341,7 @@ impl AnyEvalRow {
             "upper_detail": self.upper.to_json(exact),
             "valid": self.valid,
             "violations": self.violations,
+            "probability_violations": self.probability_violations,
         })
     }
 }

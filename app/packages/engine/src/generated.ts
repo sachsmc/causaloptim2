@@ -102,7 +102,7 @@ export type SharpnessPreview = { label: string, reasons?: Array<SharpnessReason>
 
 export type CompileResult = { model_hash: string, query_expanded: string | null, constraints_canonical: Array<string>, sides: Sides, alternatives: Array<Alternative>, model_used: ModelUsed, sizes: Sizes, only_r: Array<OnlyR>, sharpness_preview: SharpnessPreview | null, };
 
-export type EvaluateRow = { lower: NumberOrString, upper: NumberOrString, lower_term: number, upper_term: number, lower_active?: number[], upper_active?: number[], valid: boolean, violations: number[], };
+export type EvaluateRow = { lower: NumberOrString, upper: NumberOrString, lower_term: number, upper_term: number, lower_active?: number[], upper_active?: number[], valid: boolean, violations: number[], probability_violations?: Array<string>, };
 
 export type EvaluateResult = { rows: Array<EvaluateRow>, };
 
@@ -114,13 +114,13 @@ export type AverageValueDetail = { value: NumberOrString, strata: Array<StratumV
 
 export type ValueDetail = AffineValueDetail | AverageValueDetail;
 
-export type AverageEvaluateRow = { lower: NumberOrString, upper: NumberOrString, lower_detail: ValueDetail, upper_detail: ValueDetail, valid: boolean, violations: number[], };
+export type AverageEvaluateRow = { lower: NumberOrString, upper: NumberOrString, lower_detail: ValueDetail, upper_detail: ValueDetail, valid: boolean, violations: number[], probability_violations?: Array<string>, };
 
 export type AnyEvaluateRow = EvaluateRow | AverageEvaluateRow;
 
 export type AnyEvaluateResult = { rows: Array<AnyEvaluateRow>, };
 
-export type ParameterEvaluateRow = { lower: NumberOrString, upper: NumberOrString, lower_term: number, upper_term: number, lower_active: number[], upper_active: number[], valid: boolean, violations: number[], };
+export type ParameterEvaluateRow = { lower: NumberOrString, upper: NumberOrString, lower_term: number, upper_term: number, lower_active: number[], upper_active: number[], valid: boolean, violations: number[], probability_violations?: Array<string>, };
 
 export type ParameterErrorCode = "infeasible" | "invalid";
 

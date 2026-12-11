@@ -785,8 +785,8 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
                         String::new()
                     } else {
                         format!(
-                            "  INVALID: violates observable constraints {:?}",
-                            r.violations
+                            "  INVALID: observable constraints {:?}; probability errors {:?}",
+                            r.violations, r.probability_violations
                         )
                     }
                 );
@@ -846,8 +846,8 @@ fn cmd_eval_average(
                         String::new()
                     } else {
                         format!(
-                            "  INVALID: violates observable constraints {:?}",
-                            r.violations
+                            "  INVALID: observable constraints {:?}; probability errors {:?}",
+                            r.violations, r.probability_violations
                         )
                     }
                 );

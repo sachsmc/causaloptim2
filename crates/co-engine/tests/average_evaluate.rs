@@ -259,6 +259,12 @@ fn nested_average_uses_recursive_schema_and_skips_only_zero_contexts() {
     b["lower"] = make_bound("max");
     b["upper"] = make_bound("min");
     b["observables"] = Value::Object(obs);
+    // The synthetic nested example replaces the original observables, so it must
+    // replace their normalization metadata too.
+    b["extensions"] = json!({"x-normalized-observable-groups":
+        (0..2).flat_map(|w| (0..2).map(move |z| vec![
+            format!("p_X_0__W_{w}_Z_{z}"), format!("p_X_1__W_{w}_Z_{z}")
+        ])).collect::<Vec<_>>()});
     b["observable_constraints"] = json!([
         {"relation":">=","constant":"0","coefficients":{"p_X_0__W_0_Z_0":"1"}},
         {"relation":">=","constant":"0","coefficients":{"p_X_0__W_0_Z_1":"1"}},
@@ -270,6 +276,7 @@ fn nested_average_uses_recursive_schema_and_skips_only_zero_contexts() {
     let r = evaluate(&b, "probabilities", p.clone(), true);
     assert_eq!(r["ok"], true, "{r}");
     let row = &r["result"]["rows"][0];
+    assert_eq!(row["valid"], true);
     assert_eq!(row["lower"], "1/3");
     assert!(row["lower_detail"]["strata"][1]["bound"].is_null());
     assert!(row["lower_detail"]["strata"][0]["bound"]["strata"][1]["bound"].is_null());

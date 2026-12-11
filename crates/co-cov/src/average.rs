@@ -148,6 +148,16 @@ pub fn condition_bounds(
         .iter()
         .map(|c| rename_constraint(c, &map))
         .collect();
+    if let Some(ext) = &mut r.extensions {
+        if ext.contains_key(co_bounds::eval::NORMALIZED_GROUPS) {
+            let groups = co_bounds::eval::normalized_groups(base).map_err(CovError::input)?;
+            let renamed: Vec<Vec<String>> = groups
+                .iter()
+                .map(|g| g.iter().map(|s| map[s].clone()).collect())
+                .collect();
+            ext.insert(co_bounds::eval::NORMALIZED_GROUPS.into(), json!(renamed));
+        }
+    }
     r.certificates = None;
     r.sharpness = Sharpness {
         label: SharpnessLabel::ValidNotGuaranteedSharp,
@@ -202,11 +212,18 @@ pub fn average_bounds(
     let mut lower = Vec::new();
     let mut upper = Vec::new();
     let mut constraints = Vec::new();
+    let mut normalized_groups = Vec::new();
+    let base_groups = co_bounds::eval::normalized_groups(base).map_err(CovError::input)?;
     for s in 0..levels {
         let w = weight_observable(covariate, s);
         let ws = w.symbol();
         observables.push((ws.clone(), w));
         let (map, dict) = conditioned_dict(&base.observables, covariate, s)?;
+        normalized_groups.extend(base_groups.iter().map(|g| {
+            g.iter()
+                .map(|symbol| map[symbol].clone())
+                .collect::<Vec<_>>()
+        }));
         observables.extend(dict.0);
         lower.push(Stratum {
             level: s,
@@ -291,6 +308,8 @@ pub fn average_bounds(
         model: base.model.clone(),
         certificates: None,
         provenance,
-        extensions: None,
+        extensions: base.extensions.as_ref().and_then(|ext| ext.contains_key(co_bounds::eval::NORMALIZED_GROUPS).then(|| {
+            [(co_bounds::eval::NORMALIZED_GROUPS.to_string(), json!(normalized_groups))].into_iter().collect()
+        })),
     })
 }
