@@ -1,0 +1,43 @@
+[package]
+name = "causaloptim2-py"
+publish = false
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+# Decision D2: this crate links co-poly (vendored cddlib/lrslib), so the built
+# wheels are GPL-2.0-or-later; see LICENSING.md. The core crates it wraps stay MIT.
+license = "GPL-2.0-or-later"
+
+[lib]
+name = "causaloptim2"
+crate-type = ["cdylib"]
+
+[dependencies]
+# lrslib is not available on Windows MSVC (it unconditionally includes
+# <unistd.h>, <libgen.h>, <sys/time.h>): enable it only where the target can
+# compile it. On MSVC the wheels still build with cddlib; backend="lrslib"
+# raises a clear EngineError and the engine's `version` op does not list lrslib.
+co-bounds = { path = "../../crates/co-bounds", features = ["cdd"] }
+co-cert = { path = "../../crates/co-cert" }
+co-cov = { path = "../../crates/co-cov" }
+co-lp = { path = "../../crates/co-lp" }
+co-model = { path = "../../crates/co-model" }
+co-query = { path = "../../crates/co-query" }
+# Vendored mini-gmp (+ mini-mpq) from GMP 6.3.0, via co-poly's `mini-gmp` feature.
+# It takes precedence over the `gmp` feature in co-poly's build.rs, so the wheels
+# need no system GMP on any platform (linux, macOS, Windows) and link nothing
+# outside the wheel. Trade-off: exact arithmetic is ~8x slower than full GMP
+# (spec/decisions/wasm.md); the corpus cross-check stays exact either way.
+co-poly = { path = "../../crates/co-poly", features = ["mini-gmp"] }
+pyo3 = { version = "0.29", features = ["extension-module", "abi3-py310"] }
+num-traits = "0.2"
+serde_json = "1"
+
+[target.'cfg(not(target_env = "msvc"))'.dependencies]
+co-bounds = { path = "../../crates/co-bounds", features = ["lrs"] }
+
+[profile.release]
+lto = true
+codegen-units = 1
+
+[workspace]
