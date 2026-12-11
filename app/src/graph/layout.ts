@@ -18,11 +18,11 @@ export interface PlacedEdge {
   monotone?: boolean;
 }
 
-const DX = 170;
-const DY = 90;
+export const LAYOUT_DX = 170;
+export const LAYOUT_DY = 90;
 
 /** Layered layout (longest path from the roots) used when the project has no `layout`. */
-function autoLayout(doc: Cobound): Map<string, { x: number; y: number }> {
+export function autoLayoutPositions(doc: Cobound): Map<string, { x: number; y: number }> {
   const depth = new Map<string, number>(doc.variables.map((v) => [v.name, 0]));
   for (let pass = 0; pass < doc.variables.length; pass++) {
     for (const e of doc.edges) {
@@ -37,14 +37,14 @@ function autoLayout(doc: Cobound): Map<string, { x: number; y: number }> {
     const d = depth.get(v.name) ?? 0;
     const row = rows.get(d) ?? 0;
     rows.set(d, row + 1);
-    out.set(v.name, { x: d * DX, y: row * DY });
+    out.set(v.name, { x: d * LAYOUT_DX, y: row * LAYOUT_DY });
   }
   return out;
 }
 
 /** Nodes and edges of the drawn model: variables, directed edges and latent confounding. */
 export function graphOf(doc: Cobound): { nodes: PlacedNode[]; edges: PlacedEdge[] } {
-  const auto = autoLayout(doc);
+  const auto = autoLayoutPositions(doc);
   const saved = doc.layout?.nodes ?? {};
   const pos = (name: string) => saved[name] ?? auto.get(name) ?? { x: 0, y: 0 };
 
@@ -81,7 +81,7 @@ export function graphOf(doc: Cobound): { nodes: PlacedNode[]; edges: PlacedEdge[
         label: ls.name ?? `U${i + 1}`,
         kind: 'latent',
         x: pts.reduce((a, p) => a + p.x, 0) / pts.length,
-        y: Math.min(...pts.map((p) => p.y)) - DY,
+        y: Math.min(...pts.map((p) => p.y)) - LAYOUT_DY,
       });
       for (const m of members) {
         edges.push({ id: `l:${i}:${m}`, source: id, target: m, kind: 'latent' });
