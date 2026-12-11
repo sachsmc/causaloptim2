@@ -33,6 +33,12 @@ export interface Diagnostic {
   fix: string | null;
   /** Lean theorem name for condition explanations. */
   theorem: string | null;
+  /** Variables to highlight in the graph editor (co-model diagnostics; may be absent). */
+  nodes?: string[];
+  /** Offending directed edges, for highlighting (co-model `check` diagnostics; may be absent). */
+  edges?: { from: string; to: string }[];
+  /** Indices of offending latent sets (co-model `check` diagnostics; may be absent). */
+  latent_sets?: number[];
 }
 
 export interface EngineResponse<T> {

@@ -59,6 +59,12 @@ export interface ProjectState {
   openRecent(entry: RecentEntry): Promise<void>;
   save(): Promise<void>;
   saveAs(): Promise<void>;
+  /**
+   * Replace the document (graph editing, card A2). Marks the project dirty and bumps the
+   * revision, so the debounced live `compile` in App.tsx runs. Returns false when no
+   * project is open.
+   */
+  applyEdit(change: (doc: Cobound) => Cobound): boolean;
   setQuery(query: string): void;
   setConstraints(constraints: string[]): void;
   forgetRecent(id: string): void;
@@ -189,6 +195,15 @@ export const useProject = create<ProjectState>((set, get) => {
 
     save: () => doSave(false),
     saveAs: () => doSave(true),
+
+    applyEdit: (change: (doc: Cobound) => Cobound) => {
+      const doc = get().doc;
+      if (!doc) return false;
+      const next = change(doc);
+      if (next === doc) return false;
+      set({ doc: next, dirty: true, revision: get().revision + 1 });
+      return true;
+    },
 
     setQuery: (query) =>
       edit((d) => {
