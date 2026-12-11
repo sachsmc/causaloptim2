@@ -17,11 +17,13 @@ Every failure raises `EngineError` carrying the engine diagnostics
 from __future__ import annotations
 
 import json
+import numbers
 import re
 import subprocess
 import sys
 import warnings
 from fractions import Fraction
+from typing import Any
 
 from . import _core
 
@@ -189,19 +191,41 @@ def _call_timeout(op, timeout, **fields):
 
 
 def _rat(x):
-    """One value -> canonical rational string (R `.co_rat`)."""
+    """One value -> canonical rational string (R `.co_rat`).
+
+    Numpy scalars are handled like Python scalars: `np.float64` is a `float`
+    subclass whose `repr` is `np.float64(...)`, so always go through
+    `repr(float(x))` / `str(int(x))` rather than `repr(x)`.
+    """
     if isinstance(x, str):
         return x
     if isinstance(x, Fraction):
         return str(x)
     if isinstance(x, bool):
         raise EngineError([_diag("X001", "a boolean is not a rational")])
-    if isinstance(x, int):
-        return str(x)
-    if isinstance(x, float):
-        if x == int(x) and abs(x) < 1e15:
-            return str(int(x))
-        return repr(x)
+    if isinstance(x, numbers.Integral):
+        return str(int(x))
+    if isinstance(x, numbers.Real):
+        fx = float(x)
+        if fx == int(fx) and abs(fx) < 1e15:
+            return str(int(fx))
+        return repr(fx)
+    # 0-d numpy arrays / other numbers with __float__: unwrap scalars.
+    if hasattr(x, "item") and not isinstance(x, (list, tuple, dict)):
+        try:
+            inner = x.item()  # type: ignore[union-attr]
+        except (ValueError, AttributeError):
+            inner = None
+        if inner is not None and inner is not x:
+            return _rat(inner)
+    if hasattr(x, "__float__"):
+        try:
+            fx = float(x)  # type: ignore[arg-type]
+        except (TypeError, ValueError):
+            raise EngineError([_diag("X001", f"cannot read {x!r} as a rational")]) from None
+        if fx == int(fx) and abs(fx) < 1e15:
+            return str(int(fx))
+        return repr(fx)
     raise EngineError([_diag("X001", f"cannot read {x!r} as a rational")])
 
 
@@ -705,11 +729,14 @@ def to_networkx(m):
         g.add_node(ln, levels=None, nvals=None, latent=1)
     mono = set(m.monotone_edges)
     for e in doc["edges"]:
-        g.add_edge(e["from"], e["to"], monotone=int(f"{e['from']} -> {e['to']}" in mono),
-                   rlconnect=int(f"{e['from']} -> {e['to']}" in mono))
+        is_mono = int(f"{e['from']} -> {e['to']}" in mono)
+        # R's to_igraph writes "edge.monotone"; write both spellings so the round
+        # trip through from_networkx (which reads either) preserves monotone edges.
+        g.add_edge(e["from"], e["to"], monotone=is_mono,
+                   **{"edge.monotone": is_mono, "rlconnect": is_mono})
     for ln, s in zip(lat_names, latents):
         for mb in s["members"]:
-            g.add_edge(ln, mb, monotone=0, rlconnect=0)
+            g.add_edge(ln, mb, monotone=0, **{"edge.monotone": 0, "rlconnect": 0})
     return g
 
 
@@ -757,7 +784,8 @@ def from_networkx(G, levels="levels", latent="latent", query=None, constraints=N
     mono = []
     for a, b, d in G.edges(data=True):
         a, b = str(a), str(b)
-        if d.get("edge.monotone") in (1, True, "1") and not is_lat(a) and not is_lat(b):
+        flag = d.get("edge.monotone", d.get("monotone"))
+        if flag in (1, True, "1") and not is_lat(a) and not is_lat(b):
             mono.append({"from": a, "to": b})
     leftside = [nm for nm in obs if attrs.get(nm, {}).get("leftside") in (1, True, "1")]
     doc = _doc(
@@ -840,12 +868,17 @@ class Bounds:
         obs = self.result.get("observables") or {}
         return [o.get("display") or o.get("symbol") for o in obs.values()]
 
-    def observable_constraints(self, exact=False):
+    @property
+    def observable_constraints(self):
+        return self.observable_constraints_exact(False)
+
+    def observable_constraints_exact(self, exact=True):
         cons = self.result.get("observable_constraints") or []
         return [{"relation": c.get("relation"),
                  "constant": _num(c.get("constant", "0"), exact),
                  "coefficients": _num_map(c.get("coefficients") or {}, exact)} for c in cons]
 
+    @property
     def sharpness(self):
         s = self.result.get("sharpness") or {}
         reasons = s.get("reasons") or []
@@ -853,6 +886,7 @@ class Bounds:
                 "reasons": [{"code": r.get("code"), "message": r.get("message"),
                              "theorem": r.get("theorem")} for r in reasons]}
 
+    @property
     def provenance(self):
         return self.result.get("provenance") or {}
 
@@ -1145,7 +1179,7 @@ def _point_map(x, label, b=None):
             raise EngineError([_diag("X001", f"`{label}` entry {nm} must be a scalar number or rational string")])
         if hasattr(v, "__len__") and not isinstance(v, str):
             raise EngineError([_diag("X001", f"`{label}` entry {nm} must be a scalar")])
-        out[nm] = v
+        out[nm] = _rat(v)
     return out
 
 
@@ -1231,14 +1265,21 @@ def _table_json(df, weight=None, b=None):
     encoding = _variable_encoding(b)
     indices = {nm: _encode_levels(work[nm].tolist(), nm, encoding.get(nm) or {})
                for nm in var_cols}
-    rows = []
+    rows: list[Any] = []
     for i in range(len(work)):
-        levels = [indices[nm][i] for nm in var_cols]
+        levels: list[Any] = [indices[nm][i] for nm in var_cols]
         if any(v is None for v in levels):
             raise EngineError([_diag("X001", "data contain missing levels")])
         if wcol is not None:
             w = work[wcol].iloc[i]
-            levels.append(w.item() if hasattr(w, "item") and not isinstance(w, (int, float)) else w)
+            # Unwrap numpy/pandas scalars; Fraction is not JSON-serializable
+            # directly, so send the weight as a rational string.
+            if hasattr(w, "item") and not isinstance(w, Fraction):
+                try:
+                    w = w.item()  # type: ignore[union-attr]
+                except (ValueError, AttributeError):
+                    pass
+            levels.append(_rat(w))
         rows.append(levels)
     return {"variables": var_cols, "rows": rows}
 
@@ -1415,6 +1456,22 @@ def evaluate_with_parameters(bounds, probs, parameters, exact=False):
     }
 
 
+def _grid_error(msg):
+    """A grid per-point error string -> `EngineError` carrying the diagnostic code.
+
+    The engine reports infeasible points as `"infeasible joint point"`; every other
+    point failure (missing/unknown parameters, malformed values) is `"invalid"`
+    (spec/api.md §4/§12). The Python `error` must keep that code, not just the message.
+    """
+    if isinstance(msg, dict):
+        code = str(msg.get("code") or "invalid")
+        message = str(msg.get("message") or "invalid parameter point")
+    else:
+        message = str(msg)
+        code = "infeasible" if "infeasible" in message.lower() else "invalid"
+    return EngineError([_diag(code, message, severity="error")])
+
+
 def evaluate_parameter_grid(bounds, probs, points, exact=False):
     """Evaluate a sensitivity parameter grid (spec §4). Returns `GridPointResult`s."""
     _check_bounds(bounds)
@@ -1431,7 +1488,7 @@ def evaluate_parameter_grid(bounds, probs, points, exact=False):
     out = []
     for i, entry in enumerate(raw):
         if entry.get("error") is not None:
-            out.append(GridPointResult(i, None, entry["error"]))
+            out.append(GridPointResult(i, None, _grid_error(entry["error"])))
         else:
             r = entry["result"]
             out.append(GridPointResult(i, {
@@ -2238,7 +2295,7 @@ def simulate_bounds(m, b=None, n_sim=1000, sampler=None, seed=None):
     if b is None:
         b = solve(m)
     _check_bounds(b)
-    if b.provenance().get("model_hash") != m.model_hash():
+    if b.provenance.get("model_hash") != m.model_hash():
         raise EngineError([_diag("X001", "`b` was not solved for `m`")])
     if problem.compile.get("objective_full") is None:
         raise EngineError([_diag("X001", "the model has no query, so there is nothing to simulate")])

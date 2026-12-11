@@ -41,6 +41,27 @@ def test_model_construction_and_graph_editing(iv_model):
     assert co.from_networkx(g, query="ATE(X -> Y)").variables == m.variables
 
 
+def test_networkx_monotone_roundtrip(iv_model):
+    # R's to_igraph writes "edge.monotone"; the Python round trip must keep
+    # monotone edges (previously to_networkx wrote "monotone" and from_networkx
+    # read only "edge.monotone", so monotone edges were lost).
+    m = iv_model.set_monotone(["Z -> X"])
+    g = m.to_networkx()
+    assert g.edges[("Z", "X")]["edge.monotone"] == 1
+    m2 = co.from_networkx(g, query=m.query)
+    assert m2.monotone_edges == ["Z -> X"]
+    assert m2.model_hash() == m.model_hash()
+    # also accept the legacy "monotone" spelling on read
+    import networkx as nx
+
+    g2 = nx.DiGraph()
+    for v in ["Z", "X", "Y"]:
+        g2.add_node(v, levels=2, latent=0)
+    g2.add_edge("Z", "X", monotone=1)
+    g2.add_edge("X", "Y", monotone=0)
+    assert co.from_networkx(g2, query="ATE(X -> Y)").monotone_edges == ["Z -> X"]
+
+
 def test_observation_regimes_sides_metadata_checks(iv_model):
     m = iv_model
     for mm in [
@@ -94,9 +115,10 @@ def test_solve_accessors_print_and_format(iv_model, iv_bounds):
     lt = b.lower_terms()
     assert all(k in lt[0] for k in ("term", "constant", "coefficients"))
     assert len(b.upper_terms()) == len(b.result["upper"]["terms"])
-    assert len(b.observable_constraints()) > 0
-    assert isinstance(b.sharpness(), dict)
-    assert isinstance(b.provenance(), dict)
+    assert len(b.observable_constraints) > 0
+    assert len(b.observable_constraints_exact()) > 0
+    assert isinstance(b.sharpness, dict)
+    assert isinstance(b.provenance, dict)
     assert co.same_bounds(b, co.solve(iv_model))
     assert "MAX" in str(b)
     assert isinstance(b.format(), str)
@@ -287,3 +309,16 @@ def test_certificate_tampering_is_rejected(iv_model):
     verdict = co.verify_certificate(ca)
     assert verdict is not True
     assert "C401" in verdict["code"].tolist()
+
+
+def test_numpy_scalars_in_evaluation(iv_model, iv_bounds):
+    # Numpy scalars must be read as rationals, not via repr() ("np.float64(...)").
+    b = iv_bounds
+    s = co.sample_distribution(iv_model, n=3, seed=1)
+    assert len(co.evaluate(b, probs=s)) == 3  # DataFrame of scenarios
+    assert len(co.evaluate(b, probs=s.iloc[0])) == 1  # Series row
+    ev_np = co.evaluate(b, probs={k: np.float64(v) for k, v in s.iloc[0].items()})
+    ev_py = co.evaluate(b, probs={k: float(v) for k, v in s.iloc[0].items()})
+    assert ev_np.lower == ev_py.lower and ev_np.upper == ev_py.upper
+    cnt = {k: np.int64(10) for k in b.observables}
+    assert len(co.evaluate(b, counts=cnt)) == 1

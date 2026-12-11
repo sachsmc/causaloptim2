@@ -8,6 +8,13 @@ name: Python wheels
 # bindings/python/Cargo.toml), so the wheels need NO system libraries on any
 # platform -- no GMP to install on Linux, macOS or Windows. The wheels are
 # GPL-2.0-or-later because they bundle cddlib (decision D2).
+#
+# lrslib is POSIX-only (it includes <unistd.h>/<libgen.h>/<sys/time.h>), so it
+# is not compiled for Windows MSVC (bindings/python/Cargo.toml gates the `lrs`
+# feature off on msvc): the Windows wheel is cddlib-only and backend="lrslib"
+# fails with a clear error there. Linux/macOS wheels ship both backends.
+# Wheels use the stable ABI (PyO3 abi3-py310), so one wheel per platform covers
+# requires-python >=3.10 (maturin builds the abi3 wheel automatically).
 
 on:
   push:
@@ -57,16 +64,12 @@ jobs:
           target: ${{ matrix.target }}
           manylinux: auto
           manifest-path: bindings/python/Cargo.toml
-          args: --release
-      - name: Audit wheels (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          pip install auditwheel
-          auditwheel repair --wheel-dir=wheelhouse --plat manylinux_2_28_x86_64 wheelhouse/*.whl || true
+          args: --release --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.target }}
-          path: wheelhouse
+          path: dist
+          if-no-files-found: error
 
   sdist:
     name: Source distribution
@@ -81,10 +84,12 @@ jobs:
         with:
           command: sdist
           manifest-path: bindings/python/Cargo.toml
+          args: --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: sdist
-          path: target/wheels/*
+          path: dist
+          if-no-files-found: error
 
   test:
     name: maturin develop + pytest (Linux)

@@ -9,9 +9,11 @@
 //! ```
 //!
 //! where a diagnostic is `{code, severity, message, span, path, fix, nodes}` (the engine's
-//! shape). Errors are never returned as Rust `Err`: extendr would turn them into a panic (with
-//! a `thread '<unnamed>' panicked` line on stderr) and lose the diagnostics. The R side turns
-//! `ok: false` into a `co_error` condition carrying the diagnostics data frame.
+//! shape). Errors are never returned as Rust `Err`: the Python layer turns `ok: false`
+//! into a `causaloptim2.EngineError` carrying the diagnostics.
+//!
+//! On Windows MSVC, lrslib is not compiled (see `bindings/python/Cargo.toml`);
+//! `backend="lrslib"` is rejected with a clear error and `version` does not list it.
 //!
 //! Operations (`request.op`):
 //!
@@ -375,7 +377,16 @@ fn op_compile(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
 
 fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     let model = parse_model(&req["model"])?;
-    let backend = AutoBackend::new(match req["options"]["backend"].as_str().unwrap_or("auto") {
+    let backend_name = req["options"]["backend"].as_str().unwrap_or("auto");
+    // lrslib is not compiled for Windows MSVC (Cargo.toml gates it off); reject
+    // it with a clear error instead of a generic backend failure.
+    if backend_name == "lrslib" && cfg!(target_env = "msvc") {
+        return Err(vec![err_value(
+            "B301",
+            "backend \"lrslib\" is not available on Windows MSVC (lrslib needs POSIX headers); use \"cddlib\" or \"auto\"",
+        )]);
+    }
+    let backend = AutoBackend::new(match backend_name {
         "auto" => BackendChoice::Auto,
         "cddlib" => BackendChoice::Cdd,
         "lrslib" => BackendChoice::Lrs,
@@ -1241,11 +1252,16 @@ fn op_parse(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
 }
 
 fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let backends: Vec<&str> = if cfg!(target_env = "msvc") {
+        vec!["cddlib"]
+    } else {
+        vec!["cddlib", "lrslib"]
+    };
     Ok((
         json!({
             "engine_version": env!("CARGO_PKG_VERSION"),
             "schema_versions": {"cobound": "1.1.0", "bound_result": "1.2.0"},
-            "backends": ["cddlib", "lrslib"],
+            "backends": backends,
             "api_version": "1",
             "python_package": env!("CARGO_PKG_VERSION"),
         }),

@@ -35,6 +35,8 @@ uv venv .venv && uv pip install --python .venv/bin/python maturin numpy pandas n
 Wheels: `.venv/bin/maturin build --release`. CI
 (`.github/workflows/python-wheels.yml`) builds wheels for Linux, macOS
 (x86_64 + arm64) and Windows, an sdist, and runs `maturin develop` + `pytest`.
+Wheels use the stable ABI (`abi3-py310`), so one wheel per platform covers
+`requires-python >=3.10`.
 
 ## Licensing and portability (decision D2)
 
@@ -43,5 +45,17 @@ The wheels are **GPL-2.0-or-later** because they bundle cddlib and lrslib
 (`co-poly`'s `mini-gmp` feature, enabled in `Cargo.toml`), so the wheels need
 **no system libraries** on any platform — no GMP to install on Linux, macOS or
 Windows. Trade-off: exact arithmetic is ~8× slower than full GMP; the corpus
-cross-check stays exact either way (40/40 cases identical to R, of which 38
-solve and 2 refuse with the same diagnostic).
+cross-check stays exact either way (38/40 cases identical to R, of which 2
+refuse with the same diagnostic codes).
+
+lrslib is POSIX-only (`<unistd.h>`/`<libgen.h>`/`<sys/time.h>`), so it is not
+compiled for Windows MSVC (`Cargo.toml` gates the `lrs` feature off on msvc):
+the Windows wheel is cddlib-only, `backend="lrslib"` fails with a clear error
+there, and the engine `version` op does not list lrslib on MSVC. Linux/macOS
+wheels ship both backends. The wheel ships the GPL licence texts (`LICENSE`,
+`LICENSING.md`, `crates/co-poly/COPYING`) via `license-files` (PEP 639).
+
+`scripts/cross_check.py` prints the R build used (`packageVersion` and
+install path): point `R_LIBS` at a fresh `R CMD INSTALL` build, because the
+user library's causaloptim2 may be stale. Both-error cases compare the engine
+diagnostic codes, not just "both errored".

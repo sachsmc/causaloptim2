@@ -9,6 +9,14 @@ description = "Exact causal bounds via vertex enumeration (Rust engine, Python A
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "GPL-2.0-or-later" }
+# PEP 639: the GPL wheel bundles cddlib/lrslib (GPL-2.0-or-later) and mini-gmp
+# (LGPL-3/GPL-2); ship the licence texts in the wheel and the sdist. Copies of
+# the repo LICENSE/LICENSING.md and the crates/co-poly COPYING files live in
+# licenses/ (maturin license-files must be under the project root, so the
+# ../.. repo paths cannot be used here).
+license-files = ["licenses/LICENSE", "licenses/LICENSING.md", "licenses/co-poly-COPYING",
+                 "licenses/cddlib-COPYING", "licenses/lrslib-COPYING",
+                 "licenses/mini-gmp-COPYING.LESSERv3", "licenses/mini-gmp-COPYINGv2"]
 authors = [{ name = "Michael C Sachs" }]
 keywords = ["causal inference", "bounds", "vertex enumeration"]
 classifiers = [
@@ -34,6 +42,7 @@ module-name = "causaloptim2._core"
 python-source = "python"
 features = ["pyo3/extension-module"]
 # Wheels bundle the vendored cddlib/lrslib and mini-gmp: no system libraries.
+# abi3-py310 gives one stable-ABI wheel per platform for requires-python >=3.10.
 include = []
 
 

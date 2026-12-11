@@ -28,7 +28,7 @@ def sens_bounds():
 def test_parameter_evaluation(sens_bounds):
     b = sens_bounds
     assert b.result["schema_version"] == "1.2.0"
-    assert b.provenance()["options"]["prune"] is False
+    assert b.provenance["options"]["prune"] is False
     with pytest.raises(co.EngineError) as e:
         co.solve(b.model, hyperarc=True)
     assert e.value.diagnostics[0]["code"] == "B307"
@@ -65,13 +65,17 @@ def test_parameter_grid(sens_bounds):
     assert len(grid) == 4
     assert [g.index for g in grid] == [0, 1, 2, 3]
     assert grid[0].result == ev and grid[0].error is None
-    assert grid[1].result is None and "infeasible" in grid[1].error
+    assert grid[1].result is None and isinstance(grid[1].error, co.EngineError)
+    assert grid[1].error.code == "infeasible"
+    assert "infeasible" in str(grid[1].error)
     assert grid[2].error is None and grid[2].result == ev
-    assert isinstance(grid[3].error, str)
+    assert isinstance(grid[3].error, co.EngineError)
+    assert grid[3].error.code == "invalid"
     assert co.evaluate_parameter_grid(b, p, []) == []
     # malformed points are per-point errors, not aborts
     bad = co.evaluate_parameter_grid(b, p, [1, None, {"delta": None}, theta], exact=True)
-    assert all(g.result is None and isinstance(g.error, str) for g in bad[:3])
+    assert all(g.result is None and isinstance(g.error, co.EngineError) for g in bad[:3])
+    assert all(g.error.code == "invalid" for g in bad[:3])
     assert bad[3].result == ev
     # exact=False gives floats
     evf = co.evaluate_with_parameters(b, p, theta)
@@ -91,4 +95,5 @@ def test_sensitivity_corpus_case():
             assert Fraction(g.result["lower"]) == Fraction(want["lower"])
             assert Fraction(g.result["upper"]) == Fraction(want["upper"])
         else:
-            assert g.result is None and "infeasible" in g.error
+            assert g.result is None and isinstance(g.error, co.EngineError)
+            assert g.error.code == "infeasible"
