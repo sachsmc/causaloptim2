@@ -1,5 +1,68 @@
 import { expect, test, type Page } from '@playwright/test';
 
+/** Click an edge's stroke midpoint, waiting for a stable, non-null box first.
+ *  `toBeAttached()` passes while React Flow still hides the edge (until both
+ *  endpoint nodes are re-measured after an undo/add re-creates them), so a
+ *  single boundingBox() snapshot races: it returns null, or a pre-fit box.
+ *  Poll until the box is non-null and unchanged across polls, click, and retry
+ *  the click if the inspector did not open. */
+async function clickEdge(page: Page, edgeId: string, inspector: string) {
+  const edge = page.locator(`.react-flow__edge[data-id="${edgeId}"]`);
+  for (let attempt = 0; attempt < 5; attempt++) {
+    let last: string | null = null;
+    let stable: { x: number; y: number; width: number; height: number } | null = null;
+    await expect
+      .poll(
+        async () => {
+          const b = await edge.boundingBox();
+          if (!b) {
+            last = null;
+            stable = null;
+            return null;
+          }
+          const key = `${b.x},${b.y},${b.width},${b.height}`;
+          if (key === last) stable = b;
+          else last = key;
+          return stable ? key : null;
+        },
+        { timeout: 10_000 },
+      )
+      .not.toBeNull();
+    const box = stable!;
+    // Click a point on the actual stroke (not the bbox centre, which for a
+    // diagonal edge can be off the stroke and under another element): try
+    // several points along the path and use the first the edge is topmost at.
+    const point = await page.evaluate((sel: string) => {
+      const edgeEl = document.querySelector(sel);
+      const path = edgeEl?.querySelector('path');
+      const svg = edgeEl?.closest('svg');
+      const ctm = svg?.getScreenCTM();
+      if (!edgeEl || !path || !svg || !ctm) return null;
+      const len = path.getTotalLength();
+      for (const f of [0.5, 0.3, 0.7, 0.2, 0.8, 0.4, 0.6]) {
+        const pt = path.getPointAtLength(len * f);
+        const screen = new DOMPoint(pt.x, pt.y).matrixTransform(ctm);
+        const at = document.elementFromPoint(screen.x, screen.y);
+        if (at && edgeEl.contains(at)) return { x: screen.x, y: screen.y };
+      }
+      return null;
+    }, `.react-flow__edge[data-id="${edgeId}"]`);
+    if (point) await page.mouse.click(point.x, point.y);
+    else await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByTestId(inspector))
+      .toBeVisible({ timeout: 3_000 })
+      .catch(() => {});
+    if (
+      await page
+        .getByTestId(inspector)
+        .isVisible()
+        .catch(() => false)
+    )
+      return;
+  }
+  throw new Error(`inspector ${inspector} did not open after clicking edge`);
+}
+
 /** Draw the Balke–Pearl IV from scratch: EMPTY_PROJECT already has X → Y with a latent set. */
 async function drawBalkePearl(page: Page) {
   await page.goto('/');
@@ -53,6 +116,25 @@ async function drawBalkePearl(page: Page) {
       { timeout: 10_000 },
     )
     .toBeNull();
+
+  // Readable layering: Z is left of X and X left of Y, so the Z → X edge
+  // cannot run through Y (the frozen-row placement this replaced did).
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const box = (id: string) =>
+            document.querySelector(`.react-flow__node[data-id="${id}"]`)?.getBoundingClientRect() ??
+            null;
+          const z = box('Z');
+          const x = box('X');
+          const y = box('Y');
+          if (!z || !x || !y) return null;
+          return z.right <= x.left + 1 && x.right <= y.left + 1;
+        }),
+      { timeout: 10_000 },
+    )
+    .toBe(true);
 }
 
 test.describe('graph editor (WASM engine)', () => {
@@ -130,12 +212,7 @@ test.describe('graph editor (WASM engine)', () => {
     // horizontal, so its SVG box has zero height and Playwright refuses to
     // click it. Click the stroke's midpoint with a real mouse event instead:
     // the 20px interaction stroke makes that point hit the edge.
-    const xyEdge = page.locator('.react-flow__edge[data-id="e:X->Y"]');
-    await expect(xyEdge).toBeAttached();
-    const xyBox = await xyEdge.boundingBox();
-    if (!xyBox) throw new Error('X->Y edge has no box');
-    await page.mouse.click(xyBox.x + xyBox.width / 2, xyBox.y + xyBox.height / 2);
-    await expect(page.getByTestId('edge-inspector')).toBeVisible();
+    await clickEdge(page, 'e:X->Y', 'edge-inspector');
     await page.getByTestId('toggle-monotone').click();
     await expect(page.getByTestId('toggle-monotone')).toContainText('Monotone: on');
 
@@ -152,12 +229,9 @@ test.describe('graph editor (WASM engine)', () => {
     // Drawn vs used: delete the merged latent set so the engine adds confounding the
     // drawing does not assert. With no latent sets drawn, W, Z and X all land on L
     // and the engine adds every pair within L.
-    const latentEdge = page.locator('.react-flow__edge[data-id="l:0:X"]');
-    await expect(latentEdge).toBeAttached();
-    const latentBox = await latentEdge.boundingBox();
-    if (!latentBox) throw new Error('latent edge has no box');
-    await page.mouse.click(latentBox.x + latentBox.width / 2, latentBox.y + latentBox.height / 2);
-    await expect(page.getByTestId('latent-inspector')).toBeVisible();
+    // Any edge of the merged set opens its inspector; use l:0:W, whose stroke
+    // is not covered by the header overlay (l:0:X's bbox centre is).
+    await clickEdge(page, 'l:0:W', 'latent-inspector');
     await page.getByTestId('delete-latent').click();
     await expect(page.getByTestId('added-confounding')).toBeVisible();
     await expect(page.getByTestId('added-confounding')).toContainText('{X, Z}');

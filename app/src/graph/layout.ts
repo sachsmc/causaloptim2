@@ -42,18 +42,41 @@ export function autoLayoutPositions(doc: Cobound): Map<string, { x: number; y: n
   return out;
 }
 
-/** Nodes and edges of the drawn model: variables, directed edges and latent confounding. */
+/** Approximate node footprint, for collision avoidance between a pinned
+ *  (dragged) node and an auto-laid-out one. Nodes are ~80×35 px; the layered
+ *  grid (170×90) is comfortably larger. */
+const NODE_W = 120;
+const NODE_H = 60;
+
+/** Nodes and edges of the drawn model: variables, directed edges and latent confounding.
+ *
+ *  Only *pinned* nodes — ones the user dragged, or a project file saved with a
+ *  layout — have a position in `layout.nodes`. Every other variable is placed
+ *  by `autoLayoutPositions` on each render, so adding an edge re-layers the
+ *  undragged drawing (drawing Z → X after Z exists puts Z left of X instead of
+ *  running the edge through Y). An auto position that would land on a pinned
+ *  node is shifted down a row until it is clear. */
 export function graphOf(doc: Cobound): { nodes: PlacedNode[]; edges: PlacedEdge[] } {
   const auto = autoLayoutPositions(doc);
   const saved = doc.layout?.nodes ?? {};
-  const pos = (name: string) => saved[name] ?? auto.get(name) ?? { x: 0, y: 0 };
+  const placed = new Map<string, { x: number; y: number }>();
+  const pos = (name: string): { x: number; y: number } => {
+    const pinned = saved[name];
+    if (pinned) return pinned;
+    let p = auto.get(name) ?? { x: 0, y: 0 };
+    while (
+      [...placed.values()].some((q) => Math.abs(p.x - q.x) < NODE_W && Math.abs(p.y - q.y) < NODE_H)
+    ) {
+      p = { x: p.x, y: p.y + LAYOUT_DY };
+    }
+    return p;
+  };
 
-  const nodes: PlacedNode[] = doc.variables.map((v) => ({
-    id: v.name,
-    label: v.name,
-    kind: 'variable',
-    ...pos(v.name),
-  }));
+  const nodes: PlacedNode[] = doc.variables.map((v) => {
+    const p = pos(v.name);
+    placed.set(v.name, p);
+    return { id: v.name, label: v.name, kind: 'variable' as const, ...p };
+  });
   const mono = new Set((doc.monotone_edges ?? []).map((e) => `${e.from}->${e.to}`));
   const edges: PlacedEdge[] = doc.edges.map((e) => ({
     id: `e:${e.from}->${e.to}`,
@@ -75,7 +98,7 @@ export function graphOf(doc: Cobound): { nodes: PlacedNode[]; edges: PlacedEdge[
       });
     } else if (members.length > 2) {
       const id = `latent:${i}`;
-      const pts = members.map(pos);
+      const pts = members.map((m) => placed.get(m) ?? pos(m));
       nodes.push({
         id,
         label: ls.name ?? `U${i + 1}`,

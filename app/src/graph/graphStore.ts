@@ -11,7 +11,6 @@
 import { create } from 'zustand';
 import { useProject } from '../project/store';
 import type { Cobound } from '../model/types';
-import { autoLayoutPositions } from './layout';
 import {
   addEdge,
   addLatentArc,
@@ -196,11 +195,10 @@ export const useGraphHistory = create<GraphHistoryState>((set, get) => ({
   clearSidesOverride: () => get().commit((d) => clearSidesOverride(d)),
   autoLayout: () =>
     get().commit((d) => {
-      const pos = autoLayoutPositions(d);
-      const nodes = Object.fromEntries(pos.entries());
-      return {
-        ...d,
-        layout: { ...(d.layout ?? {}), nodes: { ...(d.layout?.nodes ?? {}), ...nodes } },
-      };
+      // Re-layer by unpinning: with no saved positions `graphOf` places every
+      // node by auto-layout, and later edge edits keep re-layering the undragged
+      // drawing instead of freezing it in this snapshot. Always recorded, so
+      // Undo returns to the previous (possibly pinned) layout.
+      return { ...d, layout: { ...(d.layout ?? {}), nodes: {} } };
     }),
 }));

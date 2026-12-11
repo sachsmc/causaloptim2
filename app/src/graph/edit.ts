@@ -3,44 +3,38 @@
 // history store can push the previous document and `useProject.applyEdit` can bump
 // the revision for the live `compile`.
 import type { Cobound } from '../model/types';
-import { graphOf, LAYOUT_DX } from './layout';
 
 export const NAME_PATTERN = /^[A-Za-z][A-Za-z0-9]*$/;
 
+/** Identifiers the expression grammar reserves (engine: co-query ast.rs,
+ *  co-model model.rs); a variable with one of these names cannot be
+ *  distinguished from the keyword in query/constraint text. */
+export const RESERVED_IDENTIFIERS = new Set(['p', 'ATE', 'CDE', 'NDE', 'NIE', 'PNS', 'via']);
+
 export function isValidVariableName(name: string, doc: Cobound): boolean {
   return (
-    NAME_PATTERN.test(name) && name.length <= 64 && !doc.variables.some((v) => v.name === name)
+    NAME_PATTERN.test(name) &&
+    name.length <= 64 &&
+    !RESERVED_IDENTIFIERS.has(name) &&
+    !doc.variables.some((v) => v.name === name)
   );
 }
 
 export function addVariable(doc: Cobound, name: string, levels = 2): Cobound {
   if (!isValidVariableName(name, doc)) return doc;
-  // Materialise the currently drawn positions (saved or auto-laid-out) so the new
-  // node can be placed clear of every existing node: the old `n * 170, 0` slot
-  // collided with auto-layout positions (e.g. Z landed exactly on Y in Balke–Pearl).
-  const drawn = graphOf(doc);
-  const nodes: Record<string, { x: number; y: number }> = {};
-  let maxX = -LAYOUT_DX;
-  for (const n of drawn.nodes) {
-    if (n.kind !== 'variable') continue;
-    nodes[n.id] = { x: n.x, y: n.y };
-    maxX = Math.max(maxX, n.x);
-  }
-  nodes[name] = { x: maxX + LAYOUT_DX, y: 0 };
-  const layout = doc.layout ?? {};
+  // Do NOT write any positions: undragged nodes stay on auto-layout (see
+  // `graphOf`), so the new node gets a collision-free layered slot and a
+  // later edge re-layers the whole drawing (e.g. Z -> X puts Z left of X).
+  // Materialising drawn positions here froze X, Y, Z into one row and made
+  // Z -> X run through Y.
   return {
     ...doc,
     variables: [...doc.variables, { name, levels: Math.max(2, levels) }],
     // A fresh variable joins the left side of an existing override, so adding one
     // does not immediately raise M051 ("on neither side").
     sides: doc.sides ? { ...doc.sides, left: [...doc.sides.left, name] } : doc.sides,
-    layout: { ...layout, nodes },
   };
 }
-
-/** Identifiers the expression grammar reserves; a variable with one of these names
- *  cannot be distinguished from the keyword in query/constraint text. */
-const RESERVED_IDENTIFIERS = new Set(['p', 'ATE', 'NDE', 'NIE']);
 
 /**
  * Rewrite whole-identifier references to `oldName` in query/constraint text.

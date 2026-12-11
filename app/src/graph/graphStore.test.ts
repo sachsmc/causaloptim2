@@ -102,12 +102,15 @@ describe('graph history', () => {
     expect(useProject.getState().doc?.query).toBe('p{Y(T = 1) = 1} - p{Y(T = 0) = 1}');
   });
 
-  it('auto-layout writes layered positions', () => {
-    useGraphHistory.getState().autoLayout();
-    const nodes = useProject.getState().doc?.layout?.nodes ?? {};
-    expect(nodes.Z).toEqual({ x: 0, y: 0 });
-    expect(nodes.X).toEqual({ x: 170, y: 0 });
-    expect(nodes.Y).toEqual({ x: 340, y: 0 });
+  it('auto-layout unpins dragged nodes (undragged stay on auto-layout)', () => {
+    const h = useGraphHistory.getState();
+    h.setNodePosition('Z', 999, 888);
+    expect(useProject.getState().doc?.layout?.nodes).toEqual({ Z: { x: 999, y: 888 } });
+    h.autoLayout();
+    // No saved positions: graphOf re-layers every node on each render.
+    expect(useProject.getState().doc?.layout?.nodes).toEqual({});
+    h.undo();
+    expect(useProject.getState().doc?.layout?.nodes).toEqual({ Z: { x: 999, y: 888 } });
   });
 
   it('side override, monotone and latent grouping go through history', () => {

@@ -17,6 +17,7 @@ import {
   setSidesOverride,
   toggleMonotone,
 } from './edit';
+import { graphOf } from './layout';
 
 function bp(): Cobound {
   return {
@@ -55,21 +56,61 @@ describe('variables', () => {
     expect(renameVariable(d0, 'X', 'Z')).toBe(d0);
   });
 
-  it('places a new variable clear of the drawn (auto-laid-out) positions', () => {
-    const d0 = bp(); // no saved layout: Z, X, Y are auto-laid-out at depths 0, 1, 2
-    const step1 = addVariable(d0, 'W');
-    const nodes = step1.layout?.nodes ?? {};
-    // Existing positions are materialised, and W sits in a free slot — the old
-    // `n * 170, 0` placement put W (or Z) exactly on top of Y.
-    const positions = Object.values(nodes);
-    const unique = new Set(positions.map((p) => `${p.x},${p.y}`));
-    expect(unique.size).toBe(positions.length);
-    expect(nodes).toMatchObject({
-      Z: { x: 0, y: 0 },
-      X: { x: 170, y: 0 },
-      Y: { x: 340, y: 0 },
-    });
-    expect(nodes.W).toEqual({ x: 510, y: 0 });
+  it('rejects reserved grammar identifiers as variable names', () => {
+    const d0 = bp();
+    for (const r of ['p', 'ATE', 'CDE', 'NDE', 'NIE', 'PNS', 'via']) {
+      expect(isValidVariableName(r, d0), r).toBe(false);
+      expect(addVariable(d0, r)).toBe(d0);
+      expect(renameVariable(d0, 'X', r)).toBe(d0);
+    }
+    expect(isValidVariableName('W', d0)).toBe(true);
+  });
+
+  it('leaves positions to auto-layout and re-layers when an edge is drawn', () => {
+    const d0: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+      ],
+      edges: [{ from: 'X', to: 'Y' }],
+    };
+    const withZ = addVariable(d0, 'Z');
+    // No position is written for anyone: undragged nodes stay on auto-layout.
+    expect(withZ.layout).toBeUndefined();
+    const withEdge = addEdge(withZ, 'Z', 'X');
+    const g = graphOf(withEdge);
+    const at = (id: string) => g.nodes.find((n) => n.id === id);
+    // Layered Z -> X -> Y: the Z -> X edge cannot run through Y.
+    expect(at('Z')?.x).toBeLessThan(at('X')?.x ?? 0);
+    expect(at('X')?.x).toBeLessThan(at('Y')?.x ?? 0);
+    // Pairwise disjoint.
+    for (let i = 0; i < g.nodes.length; i++) {
+      for (let j = i + 1; j < g.nodes.length; j++) {
+        const a = g.nodes[i] as (typeof g.nodes)[number];
+        const b = g.nodes[j] as (typeof g.nodes)[number];
+        const overlap = Math.abs(a.x - b.x) < 120 && Math.abs(a.y - b.y) < 60;
+        expect(overlap, `${a.id}/${b.id}`).toBe(false);
+      }
+    }
+  });
+
+  it('keeps a dragged (pinned) node and shifts auto nodes clear of it', () => {
+    const d0: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+        { name: 'W', levels: 2 },
+      ],
+      edges: [{ from: 'X', to: 'Y' }],
+      // X dragged onto the slot auto-layout would give W (depth 0, row 1).
+      layout: { nodes: { X: { x: 0, y: 90 } } },
+    };
+    const g = graphOf(d0);
+    expect(g.nodes.find((n) => n.id === 'X')).toMatchObject({ x: 0, y: 90 });
+    const w = g.nodes.find((n) => n.id === 'W');
+    expect(w && Math.abs(w.x - 0) < 120 && Math.abs(w.y - 90) < 60).toBe(false);
   });
 
   it('adds a new variable to the left side of an existing sides override', () => {
