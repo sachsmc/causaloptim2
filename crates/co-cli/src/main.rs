@@ -1,7 +1,7 @@
 //! `causaloptim2`: command line interface.
 //!
 //! * `solve <file.cobound> [--format json|text] [--out FILE] [--certificates] [--backend
-//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune]
+//!   auto|cdd|lrs] [--redundancy none|duplicates|full] [--hyperarc] [--prune|--no-prune] [--prune-budget N]
 //!   [--omit-model|--include-model]`: symbolic bounds
 //!   (bound-result JSON, `spec/bound-result.schema.json`, or readable text), optionally with
 //!   exact validity and sharpness certificates (co-cert). JSON output embeds the full model
@@ -133,6 +133,9 @@ enum Command {
         /// Disable dominance pruning of bound terms.
         #[arg(long, conflicts_with = "prune")]
         no_prune: bool,
+        /// Maximum estimated rational LP matrix cells for dominance pruning.
+        #[arg(long)]
+        prune_budget: Option<u64>,
         /// Skip the observable constraints (V->H of the columns of P).
         #[arg(long)]
         no_observable_constraints: bool,
@@ -472,6 +475,7 @@ fn cmd_solve(
     prune: bool,
     no_prune: bool,
     no_obs: bool,
+    prune_budget: Option<u64>,
     certificates: bool,
     omit_model: bool,
     include_model: bool,
@@ -496,6 +500,7 @@ fn cmd_solve(
         } else {
             defaults.prune
         },
+        prune_budget: prune_budget.unwrap_or(defaults.prune_budget),
     };
     let backend = backend.backend();
     let mut s =
@@ -1057,6 +1062,7 @@ fn run(cli: Cli) -> Result<(), Failure> {
             prune,
             no_prune,
             no_observable_constraints,
+            prune_budget,
             certificates,
             omit_model,
             include_model,
@@ -1071,6 +1077,7 @@ fn run(cli: Cli) -> Result<(), Failure> {
             prune,
             no_prune,
             no_observable_constraints,
+            prune_budget,
             certificates,
             omit_model,
             include_model,

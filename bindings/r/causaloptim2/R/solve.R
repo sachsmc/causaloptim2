@@ -17,6 +17,8 @@
 #'   (`co_cert`); they are stored in `b$result$certificates`.
 #' @param timeout Wall-clock limit in seconds, including startup of the isolated R worker used
 #'   for finite limits. The default `Inf` solves in the current process.
+#' @param prune_budget Maximum estimated dense rational LP cells across both bounds. Exceeding
+#'   it skips pruning of both sides with warning W302. NULL selects the engine default.
 #' @param ... Unused.
 #' @return A `co_bounds` object: `result` (the parsed bound-result JSON), `json` (the exact JSON
 #'   text), `model` and `problem` (the compiled problem, which is cheap to rebuild).
@@ -31,7 +33,7 @@ solve <- base::solve
 #' @rdname solve
 #' @exportS3Method base::solve
 solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALSE,
-                           certificates = FALSE, timeout = Inf, ...) {
+                           certificates = FALSE, timeout = Inf, prune_budget = NULL, ...) {
   m <- a
   .co_check_model(m)
   backend <- match.arg(backend, c("auto", "cddlib", "lrslib", "native"))
@@ -44,6 +46,11 @@ solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALS
   if (!is.numeric(timeout) || length(timeout) != 1L || is.na(timeout) || timeout <= 0) {
     stop("`timeout` must be a positive number of seconds or Inf", call. = FALSE)
   }
+  if (!is.null(prune_budget) && (!is.numeric(prune_budget) || length(prune_budget) != 1L ||
+      !is.finite(prune_budget) || prune_budget < 0 || prune_budget != floor(prune_budget) ||
+      prune_budget > 2^53 - 1)) {
+    stop("`prune_budget` must be a non-negative whole number at most 2^53 - 1, or NULL", call. = FALSE)
+  }
   res <- .co_call("solve",
     model = m$json,
     .timeout = timeout,
@@ -51,6 +58,7 @@ solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALS
       backend = backend,
       merge_columns = TRUE,
       prune = isTRUE(prune),
+      prune_budget = prune_budget,
       hyperarc = isTRUE(hyperarc),
       certificates = isTRUE(certificates),
       observable_constraints = TRUE

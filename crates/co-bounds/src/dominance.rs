@@ -125,6 +125,25 @@ pub fn prune_bound(
             pos += 1;
             continue;
         }
+        // A single retained term that dominates on every simplex vertex also
+        // dominates on every constrained subset. This certificate is exact and
+        // is evaluated in the same sequential order as the LP algorithm, so
+        // ties keep precisely the same representative as before.
+        let dominated = kept.iter().copied().any(|j| {
+            if i == j {
+                return false;
+            }
+            let (a, b) = if bound.kind == BoundKind::Max {
+                (&affine[i], &affine[j])
+            } else {
+                (&affine[j], &affine[i])
+            };
+            a.1.iter().zip(&b.1).all(|(x, y)| &a.0 + x <= &b.0 + y)
+        });
+        if dominated {
+            kept.remove(pos);
+            continue;
+        }
         let mut h = base.clone();
         for &j in &kept {
             if i == j {
@@ -519,6 +538,28 @@ mod tests {
             Err(BackendError("exact LP failure".into()))
         }
     }
+    #[test]
+    fn pairwise_certificates_avoid_lps_and_keep_last_tie() {
+        for kind in [BoundKind::Max, BoundKind::Min] {
+            let (worse, better) = if kind == BoundKind::Max {
+                (q(0, 1), q(1, 1))
+            } else {
+                (q(1, 1), q(0, 1))
+            };
+            let bound = Bound {
+                kind,
+                terms: vec![
+                    t(worse, q(1, 1)),
+                    t(better.clone(), q(1, 1)),
+                    t(better, q(1, 1)),
+                ],
+            };
+            let result = prune_bound(&bound, &problem(), &Fails).unwrap();
+            assert_eq!(result.kept_indices, vec![2]);
+            assert_eq!(result.old_to_new, vec![None, None, Some(0)]);
+        }
+    }
+
     #[test]
     fn witnesses_obey_constraints_and_strictness() {
         let bound = Bound {

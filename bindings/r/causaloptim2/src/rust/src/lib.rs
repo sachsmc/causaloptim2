@@ -191,6 +191,7 @@ fn solve_opts(options: &Value) -> SolveOptions {
         redundancy: redundancy_of(options),
         hyperarc_max_work: hyperarc_limit(options),
         prune: options["prune"].as_bool().unwrap_or(true),
+        prune_budget: options["prune_budget"].as_u64().unwrap_or_else(|| SolveOptions::default().prune_budget),
     }
 }
 

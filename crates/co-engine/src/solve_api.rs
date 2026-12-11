@@ -147,6 +147,7 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
         &[
             "backend",
             "prune",
+            "prune_budget",
             "hyperarc",
             "certificates",
             "timeout_ms",
@@ -170,6 +171,12 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
         }
     }
     let prune = bool_opt(o, "prune", true)?;
+    let prune_budget = match o.get("prune_budget") {
+        None => SolveOptions::default().prune_budget,
+        Some(v) => v
+            .as_u64()
+            .ok_or_else(|| error(INPUT, "prune_budget must be a non-negative integer"))?,
+    };
     let hyperarc = bool_opt(o, "hyperarc", false)?;
     let certificates = bool_opt(o, "certificates", false)?;
     // Embed the full model by default (schema 1.4); `omit_model: true` or
@@ -209,6 +216,7 @@ pub(crate) fn solve(req: &Value) -> ApiResult {
     let m = model(req)?;
     let opts = SolveOptions {
         prune,
+        prune_budget,
         hyperarc_max_work: hyperarc.then_some(10_000_000),
         ..SolveOptions::default()
     };

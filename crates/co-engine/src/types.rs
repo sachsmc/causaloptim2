@@ -439,6 +439,9 @@ pub struct SolveOptions {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub prune: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(type = "number")]
+    pub prune_budget: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub hyperarc: Option<bool>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub certificates: Option<bool>,

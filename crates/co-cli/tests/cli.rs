@@ -1009,6 +1009,24 @@ fn solve_with(case: &str, extra: &[&str]) -> std::process::Output {
 }
 
 #[test]
+fn pruning_budget_flag_warns_and_retains_unpruned_bounds() {
+    let skipped = solve_with("iv_ate", &["--prune-budget", "0"]);
+    let plain = solve_with("iv_ate", &["--no-prune"]);
+    assert!(skipped.status.success());
+    assert!(plain.status.success());
+    assert!(String::from_utf8_lossy(&skipped.stderr).contains("W302"));
+    let a: Value = serde_json::from_slice(&skipped.stdout).unwrap();
+    let b: Value = serde_json::from_slice(&plain.stdout).unwrap();
+    assert_eq!(a["lower"], b["lower"]);
+    assert_eq!(a["upper"], b["upper"]);
+    assert_eq!(a["provenance"]["options"]["prune"], false);
+    assert_eq!(
+        a["provenance"]["options"]["prune_skipped_reason"],
+        "budget_exceeded"
+    );
+}
+
+#[test]
 fn solve_hyperarc_and_pruning_flags_match_library_options() {
     let model = co_model::Model::from_json_str(&std::fs::read_to_string(corpus("iv_ate")).unwrap())
         .unwrap();

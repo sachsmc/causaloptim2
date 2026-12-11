@@ -67,6 +67,7 @@ export interface CompileOptions {
 export interface SolveOptions {
   backend?: 'auto' | 'cddlib' | 'lrslib' | 'native';
   prune?: boolean;
+  prune_budget?: number;
   hyperarc?: boolean;
   certificates?: boolean;
   timeout_ms?: number;

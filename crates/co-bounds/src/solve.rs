@@ -47,6 +47,8 @@ pub mod codes {
     pub const HYPERARC_LIMIT: &str = "B306";
     /// `B307`: hyperarc encoding requested for a model with symbolic parameters.
     pub const HYPERARC_PARAMETERS: &str = "B307";
+    /// `W302`: dominance pruning skipped because its work budget was exceeded.
+    pub const PRUNING_BUDGET: &str = "W302";
     /// `Q121`: a probability constraint with symbolic parameters (card X2; the bound-result
     /// schema 1.0 has no parameter coefficients).
     pub const PARAMETERS_UNSUPPORTED: &str = "Q121";
@@ -71,7 +73,13 @@ pub struct SolveOptions {
     pub hyperarc_max_work: Option<u64>,
     /// Remove terms dominated over the feasible observable domain (default true).
     pub prune: bool,
+    /// Maximum estimated dense rational LP cells across both sides. This is a
+    /// work estimate, not a timeout; `u64::MAX` lifts the cap.
+    pub prune_budget: u64,
 }
+
+/// Default maximum estimated dominance LP matrix cells per solve.
+pub const DEFAULT_PRUNE_BUDGET: u64 = 4_000_000;
 
 impl Default for SolveOptions {
     fn default() -> Self {
@@ -82,8 +90,22 @@ impl Default for SolveOptions {
             redundancy: Redundancy::default(),
             hyperarc_max_work: None,
             prune: true,
+            prune_budget: DEFAULT_PRUNE_BUDGET,
         }
     }
+}
+
+// Estimate dense dominance LP entries before witnesses and term deletions.
+// One additional feasibility LP may be needed. Overflow safely exceeds the
+// default budget.
+fn pruning_work(terms: usize, columns: usize, constraints: usize) -> u64 {
+    let m = terms as u64;
+    let n = columns as u64;
+    let rows = n
+        .saturating_add(1)
+        .saturating_add(constraints as u64)
+        .saturating_add(m.saturating_sub(1));
+    rows.saturating_mul(n.saturating_add(2)).saturating_mul(m)
 }
 
 /// A failed solve: structured diagnostics (errors first).
@@ -680,7 +702,7 @@ pub fn solve(
     // Pruning runs over the observable polytope only and does not handle
     // `parameter_coefficients` or the joint (observable, δ) domain, so it is skipped for
     // parameterised models; provenance records what actually ran.
-    let prune_effective = opts.prune && !parameterized;
+    let mut prune_effective = opts.prune && !parameterized;
     let (mut lower_bound, mut lower) = if let Some(s) = &sensitivity {
         joint_terms(lower_e, &domain, s)
     } else {
@@ -691,6 +713,22 @@ pub fn solve(
     } else {
         terms(upper_e, &domain)
     };
+    let estimated_prune_work = pruning_work(
+        lower_bound.terms.len(),
+        lower_lp.n_cols(),
+        lower_lp.constraint_rows.len(),
+    )
+    .saturating_add(pruning_work(
+        upper_bound.terms.len(),
+        upper_lp.n_cols(),
+        upper_lp.constraint_rows.len(),
+    ));
+    let pruning_skipped_budget = prune_effective && estimated_prune_work > opts.prune_budget;
+    if pruning_skipped_budget {
+        // Decide for both sides before modifying either; never return a
+        // partially pruned pair with misleading provenance.
+        prune_effective = false;
+    }
     if prune_effective {
         for (bound, side, lp) in [
             (&mut lower_bound, &mut lower, lower_lp),
@@ -730,6 +768,12 @@ pub fn solve(
     options.insert("merge_columns".into(), json!(opts.compile.merge_columns));
     options.insert("relax_sides".into(), json!(opts.compile.relax_sides));
     options.insert("prune".into(), json!(prune_effective));
+    if pruning_skipped_budget {
+        options.insert("prune_skipped_reason".into(), json!("budget_exceeded"));
+    }
+    if opts.prune_budget != DEFAULT_PRUNE_BUDGET {
+        options.insert("prune_budget".into(), json!(opts.prune_budget));
+    }
     options.insert("hyperarc".into(), json!(opts.hyperarc_max_work.is_some()));
     if let Some(limit) = opts.hyperarc_max_work {
         options.insert("hyperarc_max_work".into(), json!(limit));
@@ -853,12 +897,19 @@ pub fn solve(
         },
         extensions: None,
     };
-    let diagnostics: Vec<Diagnostic> = compiled
+    let mut diagnostics: Vec<Diagnostic> = compiled
         .diagnostics
         .iter()
         .filter(|d| d.severity != Severity::Error)
         .cloned()
         .collect();
+    if pruning_skipped_budget {
+        diagnostics.push(Diagnostic::new(
+            codes::PRUNING_BUDGET,
+            Severity::Warning,
+            format!("Pruning skipped: estimated work {estimated_prune_work} exceeds budget {} (dense rational LP cells); both bounds are unpruned", opts.prune_budget),
+        ));
+    }
     Ok(Solved {
         result,
         compiled,
