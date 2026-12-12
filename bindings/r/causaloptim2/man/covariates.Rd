@@ -5,12 +5,12 @@
 \alias{covariate-bounds}
 \title{Covariate-conditional and covariate-averaged bounds}
 \description{
-Tools for bounds that use a covariate \code{S} (Jonzon et al., 2025; proposal §6). With a discrete
-\code{S} the average \verb{L̄ = Σ_s p(S = s) L_s(p(· | S = s))} is an exact symbolic bound
+Tools for bounds that use a covariate \code{S} (Jonzon et al., 2025; proposal section 6). With a discrete
+\code{S} the average \verb{Lbar = sum_s p(S = s) L_s(p(. | S = s))} is an exact symbolic bound
 (\code{average_bounds(b, covariate, levels)}, a bound of the kind \code{average}, which \code{\link[=evaluate]{evaluate()}},
 \code{\link[=bootstrap]{bootstrap()}} and \code{\link[=export]{export()}} accept like any other). With a continuous or high-dimensional
-\code{S}, supply fitted conditional probabilities \verb{p̂(· | S_i)} from any model and the package
-computes \verb{n⁻¹ Σ_i L(p̂(· | S_i))} (\code{\link[=average_bounds_predicted]{average_bounds_predicted()}}), with bootstrap
+\code{S}, supply fitted conditional probabilities \code{p_hat(. | S_i)} from any model and the package
+computes \verb{n^-1 sum_i L(p_hat(. | S_i))} (\code{\link[=average_bounds_predicted]{average_bounds_predicted()}}), with bootstrap
 confidence intervals that refit the model in every replicate (\code{\link[=bootstrap_averaged]{bootstrap_averaged()}}). The
 package does not fit the model and implements no influence-function estimator (decision D5).
 }

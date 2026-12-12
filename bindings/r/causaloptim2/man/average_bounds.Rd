@@ -32,11 +32,11 @@ Two forms share the name, chosen by the second argument.
 \details{
 \itemize{
 \item \strong{Discrete \code{S}} (\code{average_bounds(b, covariate, levels)}): the symbolic bound
-\verb{L̄ = Σ_s p(S = s) L_s}, an exact bound of the kind \code{average} (bound-result schema 1.1) that
+\verb{Lbar = sum_s p(S = s) L_s}, an exact bound of the kind \code{average} (bound-result schema 1.1) that
 is evaluated at data containing \code{S}, bootstrapped and exported like any other bound.
 Strata with weight zero are skipped.
 \item \strong{Predictions} (\code{average_bounds(b, predictions)}, a data frame or matrix as the second
-argument, or \verb{predictions =} by name): the numeric average \verb{n⁻¹ Σ_i L(p̂(· | S_i))} over
+argument, or \verb{predictions =} by name): the numeric average \verb{n^-1 sum_i L(p_hat(. | S_i))} over
 fitted conditional observable probabilities; this is \code{\link[=average_bounds_predicted]{average_bounds_predicted()}}.
 }
 }

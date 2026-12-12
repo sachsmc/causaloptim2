@@ -38,7 +38,7 @@ one-row \code{\link[=evaluate]{evaluate()}} result at \code{data}) and \code{boo
 }
 \description{
 A convenience wrapper over the symbolic average of \code{\link[=average_bounds]{average_bounds()}}: builds
-\verb{L̄ = Σ_s p(S = s) L_s}, evaluates it at \code{data}, and optionally computes bootstrap
+\verb{Lbar = sum_s p(S = s) L_s}, evaluates it at \code{data}, and optionally computes bootstrap
 confidence intervals by resampling rows (\code{\link[=bootstrap]{bootstrap()}}). The estimate equals
 \code{average_bounds_predicted(b, stratified_predictions(b, data, covariate))}.
 }

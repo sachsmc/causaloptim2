@@ -33,7 +33,7 @@ means the unit's predicted distribution satisfies the model's testable implicati
 }
 \description{
 For a continuous or high-dimensional covariate \code{S}, fit \code{p(observables | S)} with any model
-and pass the fitted values here. The result is \verb{n⁻¹ Σ_i L(p̂(· | S_i))} and its upper
+and pass the fitted values here. The result is \verb{n^-1 sum_i L(p_hat(. | S_i))} and its upper
 counterpart, where \code{L} is the lower (upper) bound of \code{b} as a function of the observables.
 }
 \details{

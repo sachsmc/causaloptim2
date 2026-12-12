@@ -1,11 +1,11 @@
 #' Covariate-conditional and covariate-averaged bounds
 #'
-#' Tools for bounds that use a covariate `S` (Jonzon et al., 2025; proposal §6). With a discrete
-#' `S` the average `L̄ = Σ_s p(S = s) L_s(p(· | S = s))` is an exact symbolic bound
+#' Tools for bounds that use a covariate `S` (Jonzon et al., 2025; proposal section 6). With a discrete
+#' `S` the average `Lbar = sum_s p(S = s) L_s(p(. | S = s))` is an exact symbolic bound
 #' (`average_bounds(b, covariate, levels)`, a bound of the kind `average`, which [evaluate()],
 #' [bootstrap()] and [export()] accept like any other). With a continuous or high-dimensional
-#' `S`, supply fitted conditional probabilities `p̂(· | S_i)` from any model and the package
-#' computes `n⁻¹ Σ_i L(p̂(· | S_i))` ([average_bounds_predicted()]), with bootstrap
+#' `S`, supply fitted conditional probabilities `p_hat(. | S_i)` from any model and the package
+#' computes `n^-1 sum_i L(p_hat(. | S_i))` ([average_bounds_predicted()]), with bootstrap
 #' confidence intervals that refit the model in every replicate ([bootstrap_averaged()]). The
 #' package does not fit the model and implements no influence-function estimator (decision D5).
 #'
@@ -47,11 +47,11 @@ condition_bounds <- function(b, covariate, level = 0L) {
 #' Two forms share the name, chosen by the second argument.
 #'
 #' * **Discrete `S`** (`average_bounds(b, covariate, levels)`): the symbolic bound
-#'   `L̄ = Σ_s p(S = s) L_s`, an exact bound of the kind `average` (bound-result schema 1.1) that
+#'   `Lbar = sum_s p(S = s) L_s`, an exact bound of the kind `average` (bound-result schema 1.1) that
 #'   is evaluated at data containing `S`, bootstrapped and exported like any other bound.
 #'   Strata with weight zero are skipped.
 #' * **Predictions** (`average_bounds(b, predictions)`, a data frame or matrix as the second
-#'   argument, or `predictions =` by name): the numeric average `n⁻¹ Σ_i L(p̂(· | S_i))` over
+#'   argument, or `predictions =` by name): the numeric average `n^-1 sum_i L(p_hat(. | S_i))` over
 #'   fitted conditional observable probabilities; this is [average_bounds_predicted()].
 #'
 #' @param b A `co_bounds` for the base model (without the covariate).
@@ -105,7 +105,7 @@ average_bounds <- function(b, covariate = NULL, levels = NULL, predictions = NUL
 #' Discrete covariate: symbolic average, estimate and bootstrap in one call
 #'
 #' A convenience wrapper over the symbolic average of [average_bounds()]: builds
-#' `L̄ = Σ_s p(S = s) L_s`, evaluates it at `data`, and optionally computes bootstrap
+#' `Lbar = sum_s p(S = s) L_s`, evaluates it at `data`, and optionally computes bootstrap
 #' confidence intervals by resampling rows ([bootstrap()]). The estimate equals
 #' `average_bounds_predicted(b, stratified_predictions(b, data, covariate))`.
 #'
@@ -318,7 +318,7 @@ stratified_predictions <- function(b, data, covariate) {
 #' Covariate-averaged bounds from fitted conditional probabilities
 #'
 #' For a continuous or high-dimensional covariate `S`, fit `p(observables | S)` with any model
-#' and pass the fitted values here. The result is `n⁻¹ Σ_i L(p̂(· | S_i))` and its upper
+#' and pass the fitted values here. The result is `n^-1 sum_i L(p_hat(. | S_i))` and its upper
 #' counterpart, where `L` is the lower (upper) bound of `b` as a function of the observables.
 #'
 #' `predictions` has one row per unit and one column per observable of `b`, named by the
