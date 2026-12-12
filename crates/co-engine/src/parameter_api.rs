@@ -82,7 +82,9 @@ fn parse_map(value: &Value) -> Result<Point, String> {
     map.iter()
         .map(|(name, value)| {
             let number = match value {
-                Value::String(s) => num::parse_canonical(s),
+                // User input uses the same exact parser as the ordinary evaluator;
+                // bound-result schema rationals remain canonical on serialization.
+                Value::String(s) => num::parse_lenient(s),
                 Value::Number(n) => num::parse_lenient(&n.to_string()),
                 other => Err(format!(
                     "expected a number or a rational string, got {other}"
