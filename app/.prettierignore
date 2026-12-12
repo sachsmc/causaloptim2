@@ -10,5 +10,7 @@ src-tauri/target
 src-tauri/gen
 src-tauri/icons
 pnpm-lock.yaml
+# Verbatim `causaloptim2 solve --certificates` output (byte-identical CLI fixture)
+e2e/fixtures/iv_ate_solve.json
 test-results
 playwright-report
