@@ -36,6 +36,12 @@ function magnitude(a: Q, notation: Notation): string {
   return notation === 'latex' ? `\\frac{${num}}{${a.den}}` : `${num}/${a.den}`;
 }
 
+/** LaTeX for a parameter name: `delta` renders as δ, others as \mathit{...}. */
+export function parameterLatex(name: string): string {
+  if (name === 'delta') return '\\delta';
+  return `\\mathit{${name}}`;
+}
+
 /** One affine term, e.g. `1 - P(X=0,Y=1 \mid Z=0) - P(X=1,Y=0 \mid Z=1)` (LaTeX) or `1 - p[...]`. */
 export function formatForm(bounds: BoundResult, f: Term, notation: Notation): string {
   const parts: { neg: boolean; body: string }[] = [];
@@ -51,7 +57,7 @@ export function formatForm(bounds: BoundResult, f: Term, notation: Notation): st
   for (const name of Object.keys(f.parameter_coefficients ?? {}).sort()) {
     const k = parseQ((f.parameter_coefficients as Record<string, string>)[name] as string);
     const mag = magnitude(k, notation);
-    const s = notation === 'latex' ? `\\delta_{${name}}` : name;
+    const s = notation === 'latex' ? parameterLatex(name) : name;
     const times = mag === '1' ? '' : notation === 'latex' ? `${mag}\\,` : `${mag}*`;
     parts.push({ neg: k.num < 0n, body: `${times}${s}` });
   }

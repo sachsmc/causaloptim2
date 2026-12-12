@@ -110,7 +110,9 @@ export function CertificatesView({
             >
               Sharpness witness at the data
             </button>{' '}
-            ({dataProbabilities ? 'your data' : 'default probabilities'})
+            <span data-testid="witness-at-data-origin-label">
+              ({dataProbabilities ? 'your data' : 'default probabilities'})
+            </span>
           </p>
           {witness && (
             <div data-testid="witness-at-data-result">
@@ -119,6 +121,7 @@ export function CertificatesView({
                   <tr>
                     <th>Bound</th>
                     <th>Term</th>
+                    <th>Origin</th>
                     <th>Primal (response types)</th>
                   </tr>
                 </thead>
@@ -127,6 +130,7 @@ export function CertificatesView({
                     <tr key={i}>
                       <td>{w.bound}</td>
                       <td>{w.term}</td>
+                      <td data-testid={`witness-origin-${w.bound}-${w.term}`}>{w.origin ?? '—'}</td>
                       <td>
                         {Object.entries(w.primal)
                           .map(([k, v]) => `${k}: ${v}`)

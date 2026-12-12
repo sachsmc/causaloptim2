@@ -1,10 +1,16 @@
 // CSV ingestion for "use my data": header row = variable names (columns are
 // variables), following rows are levels. An optional trailing `count` column
-// (or `n` / `weight`) is kept as the row weight the engine's rows input
-// understands. Values must be integers (variable levels).
+// (or `n` / `weight`) makes the table a counts table: it is sent through the
+// engine's `counts` input as `{counts: {variables, rows}}` (spec/api.md
+// `evaluate`), not through the individual-level `rows` input, which expects
+// one entry per variable per row. Without a count column every row counts
+// once and the table goes through `rows`. Values must be integers (levels).
 
 export interface CsvData {
   variables: string[];
+  /** True when a trailing count/n/weight column was present. */
+  counts: boolean;
+  /** Rows as parsed: variable levels, plus the count when `counts` is true. */
   rows: number[][];
 }
 
@@ -56,7 +62,7 @@ export function parseCsv(text: string): CsvData {
     });
     rows.push(values);
   }
-  return { variables, rows };
+  return { variables, counts: hasCount, rows };
 }
 
 /** mulberry32: small deterministic PRNG, so bootstrap reruns are reproducible. */
@@ -71,14 +77,45 @@ export function mulberry32(seed: number): () => number {
   };
 }
 
-/** Resample rows with replacement (bootstrap), keeping the count column intact. */
+/** Resample rows with replacement (bootstrap).
+ *
+ * Plain rows: draw one row per input row, as before. Count data: the bootstrap
+ * resamples *individuals*, not aggregated cells — draw N = total count
+ * individuals, each cell weighted by its count, then re-aggregate the draws
+ * into count rows. Resampling aggregated rows would give every distinct cell
+ * equal weight regardless of how many individuals it represents.
+ */
 export function resampleRows(data: CsvData, rng: () => number): CsvData {
-  const rows: number[][] = [];
-  for (let i = 0; i < data.rows.length; i++) {
-    const idx = Math.floor(rng() * data.rows.length);
-    rows.push([...(data.rows[idx] as number[])]);
+  if (!data.counts) {
+    const rows: number[][] = [];
+    for (let i = 0; i < data.rows.length; i++) {
+      const idx = Math.floor(rng() * data.rows.length);
+      rows.push([...(data.rows[idx] as number[])]);
+    }
+    return { variables: data.variables, counts: false, rows };
   }
-  return { variables: data.variables, rows };
+  const n = data.variables.length;
+  const cells = data.rows.map((r) => r.slice(0, n));
+  const total = data.rows.reduce((s, r) => s + (r[n] as number), 0);
+  const drawn = new Map<string, { cell: number[]; count: number }>();
+  for (let i = 0; i < total; i++) {
+    const u = rng() * total;
+    let acc = 0;
+    let idx = cells.length - 1;
+    for (let j = 0; j < data.rows.length; j++) {
+      acc += data.rows[j]?.[n] ?? 0;
+      if (u < acc) {
+        idx = j;
+        break;
+      }
+    }
+    const key = (cells[idx] as number[]).join(',');
+    const entry = drawn.get(key) ?? { cell: cells[idx] as number[], count: 0 };
+    entry.count += 1;
+    drawn.set(key, entry);
+  }
+  const rows = [...drawn.values()].map((e) => [...e.cell, e.count]);
+  return { variables: data.variables, counts: true, rows };
 }
 
 export function percentile(sorted: number[], p: number): number {

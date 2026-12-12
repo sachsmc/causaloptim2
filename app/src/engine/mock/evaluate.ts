@@ -134,6 +134,7 @@ export function evaluateWithParameters(
     upper_active: hi.active,
     valid: true,
     violations: [],
+    probability_violations: [],
   };
 }
 
@@ -203,6 +204,37 @@ function probsFromCounts(
   return out;
 }
 
+/** Standard-probability checks, mirroring `co_bounds::eval::probability_violations`:
+ *  cells outside [0,1] and same-event/given/intervention strata summing to more
+ *  than one. (Normalised groups need the full observable set; the mock skips
+ *  those, the real engine does not.) */
+function probabilityViolations(bounds: BoundResult, p: Map<string, Q>): string[] {
+  const issues: string[] = [];
+  for (const [sym, value] of p) {
+    if (cmp(value, q(0n)) < 0 || cmp(value, q(1n)) > 0) {
+      issues.push(`${sym} is outside [0,1]`);
+    }
+  }
+  const strata = new Map<string, string[]>();
+  for (const [sym, o] of Object.entries(bounds.observables)) {
+    const key = JSON.stringify([Object.keys(o.event).sort(), o.given, o.do ?? {}]);
+    const list = strata.get(key) ?? [];
+    list.push(sym);
+    strata.set(key, list);
+  }
+  for (const symbols of strata.values()) {
+    let sum = q(0n);
+    for (const s of symbols) {
+      const v = p.get(s);
+      if (v) sum = add(sum, v);
+    }
+    if (cmp(sum, q(1n)) > 0) {
+      issues.push(`observable cells in [${symbols.join(', ')}] sum to more than one`);
+    }
+  }
+  return issues;
+}
+
 export function evaluateBounds(
   bounds: BoundResult,
   input: EvaluateInput,
@@ -253,13 +285,15 @@ export function evaluateBounds(
       const ok = c.relation === '>=' ? order >= 0 : order === 0;
       if (!ok) violations.push(i);
     });
+    const probability_violations = probabilityViolations(bounds, p);
     return {
       lower: show(lo.value),
       upper: show(hi.value),
       lower_term: lo.idx,
       upper_term: hi.idx,
-      valid: violations.length === 0,
+      valid: violations.length === 0 && probability_violations.length === 0,
       violations,
+      probability_violations,
     };
   });
   return { rows };

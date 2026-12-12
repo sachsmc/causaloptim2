@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAnalysis } from '../analysis/store';
+import type { BoundResult } from '../model/types';
 import { DiagnosticList } from '../layout/DiagnosticList';
 import { Pane } from '../layout/Pane';
 import { useProject } from '../project/store';
@@ -25,8 +26,14 @@ export function ResultsPane() {
   const cancelSolve = useAnalysis((s) => s.cancelSolve);
   const [prune, setPrune] = useState(true);
   const [certificates, setCertificates] = useState(true);
-  const [dataAt, setDataAt] = useState<Record<string, string> | null>(null);
+  // The user's data is tagged with the result it was evaluated against, so
+  // a new solve (or model) cannot reuse another result's probabilities.
+  const [dataAt, setDataAt] = useState<{
+    for: BoundResult;
+    probs: Record<string, string> | null;
+  } | null>(null);
   const result = solve.result;
+  const dataProbabilities = dataAt?.for === result ? dataAt.probs : null;
   // co-cert rejects parameterized results (C401), so never ask for certificates there.
   const hasParameters = (doc?.parameters?.length ?? 0) > 0;
   const effectiveCertificates = certificates && !hasParameters;
@@ -135,7 +142,10 @@ export function ResultsPane() {
           )}
           <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>
             Lower bound: maximum of {result.lower.terms.length} terms
-            <span data-testid="lower-count"> ({result.lower.terms.length} shown)</span>
+            <span data-testid="lower-pruned">
+              {' '}
+              ({result.provenance.options?.prune === false ? 'unpruned' : 'pruned'})
+            </span>
           </h3>
           <ul className="bound-list" aria-label="Lower bound terms" data-testid="lower-terms">
             {result.lower.terms.map((t, i) => (
@@ -146,7 +156,10 @@ export function ResultsPane() {
           </ul>
           <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>
             Upper bound: minimum of {result.upper.terms.length} terms
-            <span data-testid="upper-count"> ({result.upper.terms.length} shown)</span>
+            <span data-testid="upper-pruned">
+              {' '}
+              ({result.provenance.options?.prune === false ? 'unpruned' : 'pruned'})
+            </span>
           </h3>
           <ul className="bound-list" aria-label="Upper bound terms" data-testid="upper-terms">
             {result.upper.terms.map((t, i) => (
@@ -157,9 +170,11 @@ export function ResultsPane() {
           </ul>
           <p>{result.observable_constraints?.length ?? 0} testable observable constraints.</p>
           <ExportMenu result={result} />
-          <DataPane result={result} onData={setDataAt} />
-          {Object.keys(result.parameters ?? {}).length > 0 && <SensitivityPlot result={result} />}
-          <CertificatesView result={result} dataProbabilities={dataAt} />
+          <DataPane result={result} onData={(probs) => setDataAt({ for: result, probs })} />
+          {Object.keys(result.parameters ?? {}).length > 0 && (
+            <SensitivityPlot result={result} dataProbabilities={dataProbabilities} />
+          )}
+          <CertificatesView result={result} dataProbabilities={dataProbabilities} />
         </div>
       )}
     </Pane>

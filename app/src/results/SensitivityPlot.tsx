@@ -36,21 +36,33 @@ function segments(points: ParameterGridPoint[], pick: (p: ParameterGridPoint) =>
 }
 
 /**
- * Bounds vs δ (first declared parameter) at the default probabilities.
- * Infeasible grid points are gaps — never interpolated across.
+ * Bounds vs δ (first declared parameter). The plot uses the user's data
+ * (entered probabilities, or the CSV/counts empirical distribution reported
+ * via `dataProbabilities`) when available — at the uniform default the
+ * defiers bound is flat, so only user data shows real δ structure — and
+ * falls back to the default probabilities otherwise, labelling which was
+ * used. Infeasible grid points are gaps — never interpolated across.
  */
-export function SensitivityPlot({ result }: { result: BoundResult }) {
+export function SensitivityPlot({
+  result,
+  dataProbabilities,
+}: {
+  result: BoundResult;
+  dataProbabilities: Record<string, string> | null;
+}) {
   const paramName = Object.keys(result.parameters ?? {})[0];
   const [points, setPoints] = useState<ParameterGridPoint[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [probs, setProbs] = useState<Record<string, string> | null>(null);
+  const [probsOrigin, setProbsOrigin] = useState<'data' | 'default'>('default');
 
   const compute = useCallback(async () => {
     if (!paramName) return;
     const range = result.parameters?.[paramName];
     if (!range) return;
-    const p = defaultProbabilities(result);
+    const p = dataProbabilities ?? defaultProbabilities(result);
     setProbs(p);
+    setProbsOrigin(dataProbabilities ? 'data' : 'default');
     setError(null);
     const grid = gridValues(range.lower, range.upper).map((v) => ({ [paramName]: v }));
     const res = await getEngine().evaluateParameterGrid(result, p, grid, true);
@@ -59,7 +71,7 @@ export function SensitivityPlot({ result }: { result: BoundResult }) {
       setPoints(null);
       setError(res.diagnostics[0]?.message ?? 'The sensitivity grid failed.');
     }
-  }, [result, paramName]);
+  }, [result, paramName, dataProbabilities]);
 
   useEffect(() => {
     let cancelled = false;
@@ -67,11 +79,12 @@ export function SensitivityPlot({ result }: { result: BoundResult }) {
       if (!paramName) return;
       const range = result.parameters?.[paramName];
       if (!range) return;
-      const p = defaultProbabilities(result);
+      const p = dataProbabilities ?? defaultProbabilities(result);
       const grid = gridValues(range.lower, range.upper).map((v) => ({ [paramName]: v }));
       const res = await getEngine().evaluateParameterGrid(result, p, grid, true);
       if (cancelled) return;
       setProbs(p);
+      setProbsOrigin(dataProbabilities ? 'data' : 'default');
       if (res.ok && res.result) setPoints(res.result.points);
       else {
         setPoints(null);
@@ -81,7 +94,7 @@ export function SensitivityPlot({ result }: { result: BoundResult }) {
     return () => {
       cancelled = true;
     };
-  }, [result, paramName]);
+  }, [result, paramName, dataProbabilities]);
 
   if (!paramName) return null;
   const range = result.parameters?.[paramName];
@@ -208,8 +221,12 @@ export function SensitivityPlot({ result }: { result: BoundResult }) {
         </table>
       )}
       {probs && (
-        <p className="placeholder">
-          Probabilities: uniform within each conditioning stratum (default).
+        <p className="placeholder" data-testid="sensitivity-probs-origin">
+          Probabilities:{' '}
+          {probsOrigin === 'data'
+            ? 'your data'
+            : 'uniform within each conditioning stratum (default)'}
+          .
         </p>
       )}
     </section>

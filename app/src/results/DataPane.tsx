@@ -1,8 +1,9 @@
 import { useState } from 'react';
-import { getEngine, type EvaluateRow } from '../engine';
+import { getEngine, type EvaluateInput, type EvaluateRow } from '../engine';
 import type { BoundResult } from '../model/types';
 import { symbolText } from './formatTerm';
 import { mulberry32, parseCsv, percentile, resampleRows, type CsvData } from './csv';
+import { empiricalProbabilities, manualCountsAsCells, manualCountsAsProbabilities } from './probs';
 
 interface Props {
   result: BoundResult;
@@ -10,12 +11,25 @@ interface Props {
   onData?: (at: Record<string, string> | null) => void;
 }
 
-/** "Use my data": probabilities or counts, or a CSV upload; evaluation, active
- *  terms, testable-implication flags, and optional bootstrap intervals. */
+type EntryMode = 'probabilities' | 'counts';
+
+/** Engine input for a CSV table: counts tables go through `counts`, individual rows through `rows`. */
+function csvInput(csv: CsvData): EvaluateInput {
+  return csv.counts
+    ? { counts: { variables: csv.variables, rows: csv.rows } }
+    : { rows: { variables: csv.variables, rows: csv.rows } };
+}
+
+/** "Use my data": enter probabilities or counts per cell, or upload a CSV
+ *  (columns = variables; a trailing count/n/weight column makes it a counts
+ *  table); evaluation, active terms, testable-implication and
+ *  standard-probability flags, and optional bootstrap intervals. */
 export function DataPane({ result, onData }: Props) {
   const symbols = Object.keys(result.observables).sort();
   const paramNames = Object.keys(result.parameters ?? {});
+  const [mode, setMode] = useState<EntryMode>('probabilities');
   const [probs, setProbs] = useState<Record<string, string>>({});
+  const [counts, setCounts] = useState<Record<string, string>>({});
   const [params, setParams] = useState<Record<string, string>>({});
   const [csv, setCsv] = useState<CsvData | null>(null);
   const [csvName, setCsvName] = useState('');
@@ -45,13 +59,27 @@ export function DataPane({ result, onData }: Props) {
 
   function collectProbabilities(): Record<string, string> | null {
     if (csv) return null; // rows mode: probabilities are derived by the engine
-    const out: Record<string, string> = {};
-    for (const sym of symbols) {
-      const v = probs[sym]?.trim();
-      if (!v) return null;
-      out[sym] = v;
+    if (mode === 'probabilities') {
+      const out: Record<string, string> = {};
+      for (const sym of symbols) {
+        const v = probs[sym]?.trim();
+        if (!v) return null;
+        out[sym] = v;
+      }
+      return out;
     }
-    return out;
+    // Counts mode: joint cells go through the engine's counts input, and the
+    // empirical probabilities are what the witness/plot use. Otherwise the
+    // counts are normalised within each stratum into probabilities.
+    const cells = manualCountsAsCells(result.observables, counts);
+    if (cells) {
+      return empiricalProbabilities(result.observables, {
+        variables: cells.variables,
+        counts: true,
+        rows: cells.rows,
+      });
+    }
+    return manualCountsAsProbabilities(result.observables, counts);
   }
 
   async function evaluate() {
@@ -61,10 +89,12 @@ export function DataPane({ result, onData }: Props) {
     setBusy(true);
     try {
       if (paramNames.length > 0) {
-        const p = collectProbabilities();
+        // Parameterized results need probabilities + parameter values. For a
+        // CSV, derive the empirical probabilities client-side.
+        const p = csv ? empiricalProbabilities(result.observables, csv) : collectProbabilities();
         if (!p)
           throw new Error(
-            'Enter every probability (CSV is not supported for parameterized results).',
+            'Enter every probability (or count), or upload a CSV whose empirical distribution can be derived.',
           );
         const missing = paramNames.filter((n) => !params[n]?.trim());
         if (missing.length) throw new Error(`Missing parameter value(s): ${missing.join(', ')}`);
@@ -76,12 +106,14 @@ export function DataPane({ result, onData }: Props) {
         return;
       }
       if (csv) {
-        const res = await getEngine().evaluate(result, { rows: csv }, true);
+        const res = await getEngine().evaluate(result, csvInput(csv), true);
         if (!res.ok || !res.result?.rows[0]) {
           throw new Error(res.diagnostics[0]?.message ?? 'Evaluation failed.');
         }
         setRow(res.result.rows[0]);
-        onData?.(null);
+        // The witness at the data uses the CSV's empirical probabilities,
+        // not the uniform default (the engine JSON has no such call).
+        onData?.(empiricalProbabilities(result.observables, csv));
         if (useBootstrap) {
           const B = parseInt(bootB, 10);
           const seed = parseInt(bootSeed, 10);
@@ -91,23 +123,57 @@ export function DataPane({ result, onData }: Props) {
           const rng = mulberry32(seed);
           const lowers: number[] = [];
           const uppers: number[] = [];
+          let invalid = 0;
+          let failed = 0;
           for (let i = 0; i < B; i++) {
             const sample = resampleRows(csv, rng);
-            const r = await getEngine().evaluate(result, { rows: sample }, false);
+            const r = await getEngine().evaluate(result, csvInput(sample), false);
             const rr = r.result?.rows[0];
             if (rr) {
-              lowers.push(Number(rr.lower));
-              uppers.push(Number(rr.upper));
-            }
+              if (rr.valid) {
+                lowers.push(Number(rr.lower));
+                uppers.push(Number(rr.upper));
+              } else invalid++;
+            } else failed++;
           }
           lowers.sort((a, b) => a - b);
           uppers.sort((a, b) => a - b);
           setBoot(
-            `Bootstrap (B=${B}, seed=${seed}): lower [${percentile(lowers, 0.025).toFixed(4)}, ` +
-              `${percentile(lowers, 0.975).toFixed(4)}], upper [${percentile(uppers, 0.025).toFixed(4)}, ` +
-              `${percentile(uppers, 0.975).toFixed(4)}]`,
+            `Bootstrap (B=${B}, seed=${seed}): ${lowers.length} succeeded, ` +
+              `${invalid} invalid, ${failed} failed; lower ` +
+              `[${percentile(lowers, 0.025).toFixed(4)}, ${percentile(lowers, 0.975).toFixed(4)}], ` +
+              `upper [${percentile(uppers, 0.025).toFixed(4)}, ${percentile(uppers, 0.975).toFixed(4)}]`,
           );
         }
+        return;
+      }
+      if (mode === 'counts') {
+        const cells = manualCountsAsCells(result.observables, counts);
+        if (cells) {
+          const res = await getEngine().evaluate(
+            result,
+            { counts: { variables: cells.variables, rows: cells.rows } },
+            true,
+          );
+          if (!res.ok || !res.result?.rows[0])
+            throw new Error(res.diagnostics[0]?.message ?? 'Evaluation failed.');
+          setRow(res.result.rows[0]);
+          onData?.(
+            empiricalProbabilities(result.observables, {
+              variables: cells.variables,
+              counts: true,
+              rows: cells.rows,
+            }),
+          );
+          return;
+        }
+        const p = collectProbabilities();
+        if (!p) throw new Error('Enter every count, or upload a CSV.');
+        const res = await getEngine().evaluate(result, { probabilities: p }, true);
+        if (!res.ok || !res.result?.rows[0])
+          throw new Error(res.diagnostics[0]?.message ?? 'Evaluation failed.');
+        setRow(res.result.rows[0]);
+        onData?.(p);
         return;
       }
       const p = collectProbabilities();
@@ -127,12 +193,37 @@ export function DataPane({ result, onData }: Props) {
 
   const active = (rowField: number | string, activeField?: number[]) =>
     activeField && activeField.length ? activeField.join(', ') : String(rowField);
+  const probViolations = row?.probability_violations ?? [];
+  const entries = mode === 'probabilities' ? probs : counts;
+  const setEntry = mode === 'probabilities' ? setProbs : setCounts;
 
   return (
     <section aria-label="Use my data" data-testid="use-my-data">
       <h3 style={{ margin: '12px 0 4px', fontSize: 13 }}>Use my data</h3>
       <details open>
-        <summary>Probabilities</summary>
+        <summary>{mode === 'probabilities' ? 'Probabilities' : 'Counts'}</summary>
+        <p>
+          <label>
+            <input
+              type="radio"
+              name="entry-mode"
+              checked={mode === 'probabilities'}
+              onChange={() => setMode('probabilities')}
+              data-testid="entry-mode-probabilities"
+            />{' '}
+            Probabilities
+          </label>{' '}
+          <label>
+            <input
+              type="radio"
+              name="entry-mode"
+              checked={mode === 'counts'}
+              onChange={() => setMode('counts')}
+              data-testid="entry-mode-counts"
+            />{' '}
+            Counts
+          </label>
+        </p>
         <table className="data">
           <tbody>
             {symbols.map((sym) => (
@@ -142,10 +233,10 @@ export function DataPane({ result, onData }: Props) {
                 </th>
                 <td>
                   <input
-                    data-testid={`prob-${sym}`}
-                    value={probs[sym] ?? ''}
-                    onChange={(e) => setProbs((s) => ({ ...s, [sym]: e.target.value }))}
-                    aria-label={`Probability ${sym}`}
+                    data-testid={`${mode === 'probabilities' ? 'prob' : 'count'}-${sym}`}
+                    value={entries[sym] ?? ''}
+                    onChange={(e) => setEntry((s) => ({ ...s, [sym]: e.target.value }))}
+                    aria-label={`${mode === 'probabilities' ? 'Probability' : 'Count'} ${sym}`}
                     size={10}
                   />
                 </td>
@@ -182,6 +273,7 @@ export function DataPane({ result, onData }: Props) {
       {csv && (
         <p data-testid="csv-summary">
           {csvName}: {csv.rows.length} rows, variables {csv.variables.join(', ')}
+          {csv.counts ? ', counts table' : ''}
           <button type="button" className="btn" onClick={() => setCsv(null)}>
             Remove CSV
           </button>
@@ -246,7 +338,19 @@ export function DataPane({ result, onData }: Props) {
             <strong data-testid="eval-upper">{String(row.upper)}</strong> (term{' '}
             {active(row.upper_term, row.upper_active)})
           </p>
-          {row.valid ? (
+          {probViolations.length > 0 ? (
+            <div role="alert" data-testid="evaluation-probability-violations">
+              <p>
+                INVALID distribution: not a probability distribution — the bounds above are not
+                meaningful.
+              </p>
+              <ul>
+                {probViolations.map((v, i) => (
+                  <li key={i}>{v}</li>
+                ))}
+              </ul>
+            </div>
+          ) : row.valid ? (
             <p data-testid="evaluation-valid">Valid: no testable implication is violated.</p>
           ) : (
             <p role="alert" data-testid="evaluation-invalid">

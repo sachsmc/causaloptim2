@@ -129,6 +129,14 @@ export interface EvaluateRow {
   upper_active?: number[];
   valid: boolean;
   violations: number[];
+  /**
+   * Standard-probability failures, distinct from testable implications
+   * (`co_bounds::eval::probability_violations`, in the engine JSON row):
+   * cells outside [0,1], strata summing to more than one, normalised groups
+   * not summing to one. Non-empty means the entered distribution is not a
+   * probability distribution and the bounds are not meaningful.
+   */
+  probability_violations?: string[];
 }
 
 export interface EvaluateResult {

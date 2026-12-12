@@ -40,8 +40,8 @@ describe('ResultsPane', () => {
     useProject.setState({ doc: bp.model });
     await user.click(screen.getByTestId('solve'));
     await waitFor(() => expect(screen.getByTestId('sharpness')).toHaveTextContent('sharp'));
-    expect(screen.getByTestId('lower-count')).toHaveTextContent('8 shown');
-    expect(screen.getByTestId('upper-count')).toHaveTextContent('8 shown');
+    expect(screen.getByTestId('lower-pruned')).toHaveTextContent('pruned');
+    expect(screen.getByTestId('upper-pruned')).toHaveTextContent('pruned');
     expect(within(screen.getByTestId('lower-terms')).getAllByRole('listitem')).toHaveLength(8);
 
     await user.click(screen.getByTestId('export-latex'));
