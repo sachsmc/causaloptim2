@@ -1,0 +1,90 @@
+import { readFileSync } from 'node:fs';
+import { expect, test, type Page } from '@playwright/test';
+
+// Card A6 acceptance: every example in the gallery loads in one click, solves,
+// and the evaluated bounds equal the corpus expected values — the exact
+// rational lower/upper at the first feasible corpus sample point
+// (corpus/cases/<id>.expected.json, `sample_points`), together with the
+// sharpness label from corpus/sharpness-labels.json ('sharp' for all of these).
+
+interface Expected {
+  title: string;
+  parameters: { symbol: string }[];
+  sample_points: {
+    p: string[];
+    lower: string;
+    upper: string;
+    satisfies_observable_constraints: boolean;
+  }[];
+}
+
+const GALLERY_IDS = [
+  'iv_ate',
+  'med_cde',
+  'med_nde',
+  'med_cde_mono',
+  'two_ivs',
+  'ods_iv',
+  'mr_ternary_iv',
+  'iv_monotone',
+  'med_total',
+  'ods_case_control',
+  'hyperarc_iv',
+  'iv_z4',
+];
+
+function expectedFor(id: string): Expected {
+  return JSON.parse(
+    readFileSync(new URL(`../../corpus/cases/${id}.expected.json`, import.meta.url), 'utf8'),
+  ) as Expected;
+}
+
+async function openGalleryCase(page: Page, id: string) {
+  await page.goto('/');
+  await page.addInitScript(() => {
+    (window as unknown as Record<string, unknown>).showSaveFilePicker = undefined;
+  });
+  await page.getByTestId('open-gallery').click();
+  await expect(page.getByTestId('gallery-panel')).toBeVisible();
+  await expect(page.locator('.gallery-item')).toHaveCount(GALLERY_IDS.length);
+  await page.getByTestId(`gallery-load-${id}`).click();
+  await expect(page.getByTestId('status-file')).toHaveText(`${id}.cobound`);
+}
+
+test.describe('example gallery (A6)', () => {
+  for (const id of GALLERY_IDS) {
+    test(`gallery: ${id} loads, solves and matches the corpus values`, async ({ page }) => {
+      test.setTimeout(300_000);
+      const expected = expectedFor(id);
+      const point = expected.sample_points.find((p) => p.satisfies_observable_constraints);
+      expect(point, 'corpus case has a feasible sample point').toBeDefined();
+
+      await openGalleryCase(page, id);
+
+      await page.getByTestId('solve').click();
+      await expect(page.getByTestId('bounds')).toBeVisible({ timeout: 180_000 });
+      await expect(page.getByTestId('sharpness')).toHaveText('sharp');
+
+      // Filling the corpus sample point: the evaluated bounds must equal the
+      // exact rationals the corpus records for that point.
+      for (const [i, param] of expected.parameters.entries()) {
+        await page.getByTestId(`prob-${param.symbol}`).fill(point!.p[i]!);
+      }
+      await page.getByTestId('evaluate-data').click();
+      await expect(page.getByTestId('evaluation-result')).toBeVisible();
+      await expect(page.getByTestId('eval-lower')).toHaveText(point!.lower);
+      await expect(page.getByTestId('eval-upper')).toHaveText(point!.upper);
+      await expect(page.getByTestId('evaluation-valid')).toBeVisible();
+    });
+  }
+
+  test('share link reopens the project from the URL hash', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openGalleryCase(page, 'iv_ate');
+    await page.getByTestId('share-link').click();
+    await expect.poll(() => page.evaluate(() => window.location.hash)).toMatch(/^#\/p\//);
+    await page.reload();
+    await expect(page.getByTestId('status-file')).toHaveText('shared.cobound');
+    await expect(page.getByTestId('query-editor')).toBeVisible();
+  });
+});

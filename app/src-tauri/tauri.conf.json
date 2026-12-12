@@ -26,7 +26,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["deb"],
+    "targets": ["appimage", "deb", "dmg", "app", "msi", "nsis"],
     "category": "Education",
     "shortDescription": "Sharp symbolic bounds for causal effects",
     "license": "GPL-2.0-or-later",

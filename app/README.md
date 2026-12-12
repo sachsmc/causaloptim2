@@ -35,6 +35,7 @@ Every feature has its own directory, so cards touch different files.
 | `constraints/`    | constraints, parameters, model-check summary                                                 | A3, A4     |
 | `results/`        | bounds with KaTeX, Solve/Cancel, `formatTerm.ts`                                             | A4         |
 | `explain/`        | explain drawer (`explain_data`)                                                              | A5         |
+| `gallery/`        | example gallery: 12 corpus examples, share links (compressed `.cobound` in the URL hash)     | A6         |
 | `layout/`         | `Pane`, `Toolbar`, `Menu`, dialogs, `DiagnosticList`                                         | shared     |
 | `theme/`, `a11y/` | light/dark tokens (`index.css`) and the keyboard shortcuts                                   | shared     |
 
@@ -58,6 +59,15 @@ Web: Open uses a file input; Save uses the File System Access API where it exist
 ## Tauri shell
 
 `src-tauri/` is its own Cargo workspace (resolver 3, so that dependency versions respect the pinned rustc 1.90; the npm `@tauri-apps/*` packages are pinned to the matching minor versions). The native engine commands are registered alongside the shell commands in `src-tauri/src/lib.rs`. The CSP allows `'unsafe-eval'` because ajv compiles validators at run time, and `'wasm-unsafe-eval'` for the WASM engine; precompiling the validators with ajv standalone would let the first go.
+
+## Release
+
+The Tauri installers (Windows MSI/NSIS, macOS DMG, Linux AppImage/deb) and the
+GitHub Pages web build are produced by `.github/workflows/release.yml`; Pages
+serves the app under `/<repo>/` via `VITE_BASE`. Signing keys are
+user-managed — `../docs/release.md` documents the steps and no secrets are
+stored. Share links (Share link button) carry the compressed `.cobound` in
+the URL hash and decode under any sub-path (`src/gallery/share.ts`).
 
 ## Accessibility baseline
 
