@@ -263,3 +263,11 @@ def test_examples_script_table(jonzon_base):
     assert list(tab["setting"]) == ["a", "b", "c", "d", "e", "f", "fig4"]
     assert tab.loc[tab.setting == "fig4", "co"].iloc[0].startswith("unavailable")
     assert not tab["co"].iloc[:6].str.startswith("unavailable").any()
+
+
+def test_r_package_fixture_copies_match_rust_fixtures():
+    """The R package ships copies of the settings a-f models (inst/extdata/jonzon)."""
+    shipped = REPO / "bindings" / "r" / "causaloptim2" / "inst" / "extdata" / "jonzon"
+    names = [f"jonzon_{k}.cobound" for k in ["base", "a", "b", "c", "d", "e", "f", "fig4"]]
+    for name in names:
+        assert (shipped / name).read_bytes() == (DATA / name).read_bytes(), name
