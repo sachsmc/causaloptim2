@@ -181,6 +181,38 @@ fn average_round_trips_through_json_and_text() {
     assert!(t.contains("Terms: 16 lower, 16 upper"), "{t}");
 }
 
+#[test]
+fn average_weights_are_normalized_even_for_a_legacy_base() {
+    let mut b = base();
+    // Old bounds lack base completeness proofs, but the newly constructed
+    // covariate weights are complete by construction.
+    b.extensions = None;
+    let ca = average_bounds(&b, "S", 2).unwrap();
+    assert_eq!(
+        co_bounds::eval::normalized_groups(&ca).unwrap(),
+        vec![vec!["p_S_0".to_string(), "p_S_1".to_string()]]
+    );
+    let mut p = BTreeMap::new();
+    for (name, o) in &ca.observables.0 {
+        if !o.event.contains_key("S") {
+            p.insert(name.clone(), num::parse_canonical("1/4").unwrap());
+        }
+    }
+    for (w0, w1, valid) in [
+        ("1/2", "1/2", true),
+        ("1/2", "0", false),
+        ("1/4", "1/4", false),
+        ("1", "0", true),
+    ] {
+        p.insert("p_S_0".into(), num::parse_canonical(w0).unwrap());
+        p.insert("p_S_1".into(), num::parse_canonical(w1).unwrap());
+        let row = evaluate_any(&ca, &p).unwrap();
+        assert_eq!(row.valid, valid, "{w0}, {w1}: {row:?}");
+        assert_eq!(row.probability_violations.is_empty(), valid);
+        assert!(row.violations.is_empty());
+    }
+}
+
 fn tampered(f: impl Fn(&mut serde_json::Value)) -> Vec<String> {
     let ca = average_bounds(&base(), "S", 2).unwrap();
     let mut v: serde_json::Value = serde_json::from_str(&ca.to_json_pretty()).unwrap();

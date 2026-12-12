@@ -15,9 +15,15 @@ evaluate(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
 }
 \value{
 A \code{co_evaluation} data frame with one row per scenario: \code{lower}, \code{upper}, \code{lower_term},
-\code{upper_term} (index of the first active term), \code{valid} (every observable constraint holds
-and no probability is negative) and \code{violations} (a list column of violated constraint
-indices). The probability vector actually used is attached as the \code{p} attribute.
+\code{upper_term} (index of the first active term), \code{valid} (standard probability checks and
+all listed observable constraints hold), and \code{violations} (a list column of violated
+model-specific constraint indices). Standard probability errors are separately attached
+as the \code{probability_violations} attribute; \code{p} contains the probability vector used.
+Normalization is checked exactly, including for double inputs converted to decimals;
+near-one totals are not automatically rounded or normalized. Supply exact rational
+strings or counts if floating-point rounding makes a stratum sum differ from one.
+Older saved bounds lacking normalization metadata cannot detect all sub-unit totals;
+re-solve the model to include the metadata.
 }
 \description{
 Evaluates the lower and upper bound at one or more distributions of the observables, exactly
@@ -48,7 +54,7 @@ as \code{"0"} and \code{"1"} are interpreted as indices, and nonnumeric labels a
 \examples{
 m <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
 b <- solve(m)
-p <- stats::setNames(rep(1 / 8, 8), observables(b))
+p <- stats::setNames(rep(1 / 4, 8), observables(b))
 evaluate(b, probs = p)
 }
 \seealso{

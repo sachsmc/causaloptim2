@@ -590,6 +590,24 @@ pub fn solve(
     let symbols: Vec<String> = problem.p.rows.iter().map(|o| o.symbol.clone()).collect();
     let domain0 = Domain::from_columns(symbols, &problem.p.columns);
     let givens: Vec<String> = problem.p.rows.iter().map(|o| o.stratum_key()).collect();
+    // Preserve each actual stratum sum, rather than its RREF (which mixes strata).
+    // Test the identity on P itself, including missing cells and experimental arms.
+    let strata = crate::observable::strata(&givens);
+    let mut normalized_groups = Vec::<Vec<String>>::new();
+    for s in 0..strata.iter().copied().max().map_or(0, |x| x + 1) {
+        let mut identity = vec![crate::num::zero(); strata.len() + 1];
+        identity[0] = -crate::num::one();
+        let mut group = Vec::new();
+        for (i, row) in problem.p.rows.iter().enumerate() {
+            if strata[i] == s {
+                identity[i + 1] = crate::num::one();
+                group.push(row.symbol.clone());
+            }
+        }
+        if domain0.is_identity(&identity) {
+            normalized_groups.push(group);
+        }
+    }
     let has_rows = !problem.constraint_rows.is_empty();
     let backend_err = |what: &str, e: crate::backend::BackendError| {
         SolveError::one(
@@ -851,7 +869,14 @@ pub fn solve(
             created: opts.created.clone(),
             note: None,
         },
-        extensions: None,
+        extensions: Some(
+            [(
+                crate::eval::NORMALIZED_GROUPS.to_string(),
+                json!(normalized_groups),
+            )]
+            .into_iter()
+            .collect(),
+        ),
     };
     let diagnostics: Vec<Diagnostic> = compiled
         .diagnostics

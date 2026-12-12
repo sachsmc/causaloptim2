@@ -1490,6 +1490,9 @@ impl<B: BoundNode + Serialize> BoundResult<B> {
                 Err(e) => out.push(format!("embedded model: {e}")),
             }
         }
+        if let Err(e) = crate::eval::normalized_groups(self) {
+            out.push(e);
+        }
         if let Some(ext) = &self.extensions {
             for k in ext.keys() {
                 let ok = k.strip_prefix("x-").is_some_and(|r| {
