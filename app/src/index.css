@@ -281,6 +281,49 @@ input {
 .editor-host .cm-cursor {
   border-left-color: var(--text);
 }
+/* Lezer highlighting classes (src/query/language.ts). */
+.editor-host .tok-keyword {
+  color: var(--accent, #7c3aed);
+  font-weight: 600;
+}
+.editor-host .tok-variable {
+  color: var(--text);
+}
+.editor-host .tok-number {
+  color: var(--success, #15803d);
+}
+.editor-host .tok-operator {
+  color: var(--danger, #b91c1c);
+}
+.editor-host .tok-bracket,
+.editor-host .tok-punctuation {
+  color: var(--muted, #6b7280);
+}
+.editor-host .tok-property {
+  color: var(--info, #1d4ed8);
+}
+.query-preview {
+  border-top: 1px solid var(--border);
+  margin-top: 8px;
+  padding-top: 4px;
+}
+.templates {
+  list-style: none;
+  margin: 4px 0;
+  padding-left: 0;
+}
+.templates li {
+  margin: 4px 0;
+}
+.templates button {
+  margin-right: 8px;
+}
+.constraint-row {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  margin: 6px 0;
+  padding: 6px;
+}
 
 /* ---- results ---- */
 .bound-list {

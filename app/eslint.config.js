@@ -33,7 +33,7 @@ export default tseslint.config(
     },
   },
   {
-    files: ['*.config.{ts,js}', 'e2e/**', 'packages/engine/browser-test/*.mjs'],
+    files: ['*.config.{ts,js}', 'e2e/**', 'packages/engine/browser-test/*.mjs', 'scripts/*.mjs'],
     languageOptions: { globals: { ...globals.node } },
   },
   {
