@@ -42,7 +42,9 @@ evaluate(b, probs = c(
 Pass probabilities as character rationals (`"p/q"`) for exactness. Doubles
 are read as their shortest decimal representation instead, so `171/991`
 as a double is first rounded to binary and then read back as that
-decimal — not as the exact fraction; use the character form above.
+decimal — not as the exact fraction; use the character form above. `evaluate()`
+and `solve_at()` snap doubles within `prob_tol = 1e-9` to the simplex and warn
+when changed; `prob_tol = 0` restores strict checks. Exact inputs are never snapped.
 
 ## The rest of the API
 

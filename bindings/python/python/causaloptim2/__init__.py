@@ -903,8 +903,8 @@ class Bounds:
         return None
 
     # -- evaluation (spec §4) --
-    def evaluate(self, probs=None, counts=None, data=None, exact=False):
-        return evaluate(self, probs=probs, counts=counts, data=data, exact=exact)
+    def evaluate(self, probs=None, counts=None, data=None, exact=False, prob_tol=1e-9):
+        return evaluate(self, probs=probs, counts=counts, data=data, exact=exact, prob_tol=prob_tol)
 
     def evaluate_with_parameters(self, probs, parameters, exact=False):
         return evaluate_with_parameters(self, probs, parameters, exact=exact)
@@ -993,9 +993,9 @@ def solve_many(models, parallel=True, **kwargs):
 def _exact_p_hint(probs):
     if isinstance(probs, (str, Fraction)):
         return None
-    return ("the engine is exact, and a float `p` is read as its shortest decimal rational, "
-            "so it is generally a hair outside the model. Pass exact rationals: values from "
-            "`observable_probs(b, counts=d, exact=True)` or a row of "
+    return ("the probability point may be incompatible with the exact model; check its cells, "
+            "the tolerance used, and any model-specific constraints. Exact rationals can be "
+            "obtained from `observable_probs(b, counts=d, exact=True)` or "
             "`sample_distribution_rational()`.")
 
 
@@ -1012,10 +1012,11 @@ def _call_at(op, m, probs, extra=None, names_from=None):
         raise
 
 
-def solve_at(m, probs, exact=False):
+def solve_at(m, probs, exact=False, prob_tol=1e-9):
     """Exact bounds at a distribution, without vertex enumeration (spec §3)."""
     _check_model(m)
-    res = _call_at("solve_at", m, probs)
+    extra = {"prob_tol": _prob_tol(prob_tol)} if _has_float(probs) else None
+    res = _call_at("solve_at", m, probs, extra=extra)
     return {
         "lower": _num(res["lower"]["value"], exact),
         "upper": _num(res["upper"]["value"], exact),
@@ -1366,8 +1367,33 @@ def _data_json(b, probs=None, counts=None, data=None):
 # ------------------------------------------------------------------ evaluation
 
 
-def _evaluate_request(b, req, exact):
-    res = _call("evaluate", bounds=b.json, data=req, exact=bool(exact))
+def _has_float(value):
+    if isinstance(value, (str, Fraction, numbers.Integral)) or value is None:
+        return False
+    if isinstance(value, dict):
+        return any(_has_float(v) for v in value.values())
+    if isinstance(value, (list, tuple)):
+        return any(_has_float(v) for v in value)
+    if hasattr(value, "to_numpy"):
+        return _has_float(value.to_numpy().tolist())
+    if isinstance(value, numbers.Real):
+        return True
+    if hasattr(value, "item"):
+        inner = value.item()
+        if inner is not value:
+            return _has_float(inner)
+    return hasattr(value, "__float__")
+
+
+def _prob_tol(value):
+    import math
+    if not isinstance(value, numbers.Real) or not math.isfinite(value) or value < 0:
+        raise EngineError([_diag("X001", "`prob_tol` must be a finite nonnegative number")])
+    return _rat(value)
+
+
+def _evaluate_request(b, req, exact, prob_tol=None):
+    res = _call("evaluate", bounds=b.json, data=req, exact=bool(exact), prob_tol=prob_tol)
     rows = res.get("rows") or []
     out = []
     ps = []
@@ -1386,13 +1412,14 @@ def _evaluate_request(b, req, exact):
     return Evaluation(out, ps, exact)
 
 
-def evaluate(b, probs=None, counts=None, data=None, exact=False):
+def evaluate(b, probs=None, counts=None, data=None, exact=False, prob_tol=1e-9):
     """Evaluate bounds on data (spec §4). Exactly one of probs/counts/data."""
     _check_bounds(b)
     if sum(x is not None for x in (probs, counts, data)) != 1:
         raise EngineError([_diag("X001", "give exactly one of `probs`, `counts` and `data`")])
     req = _data_json(b, probs=probs, counts=counts, data=data)
-    return _evaluate_request(b, req, exact)
+    tol = _prob_tol(prob_tol) if "probabilities" in req and _has_float(probs) else None
+    return _evaluate_request(b, req, exact, tol)
 
 
 def observable_probs(x, counts=None, data=None, exact=False):

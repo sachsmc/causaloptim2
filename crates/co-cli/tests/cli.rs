@@ -147,6 +147,15 @@ fn sensitivity_solve_and_evaluate_json() {
         .arg("--data")
         .arg(&input)
         .assert()
+        .success()
+        .stderr(predicate::str::contains("W402"));
+    cli()
+        .arg("eval")
+        .arg(&bounds)
+        .arg("--data")
+        .arg(&input)
+        .args(["--prob-tol", "0"])
+        .assert()
         .code(3)
         .stderr(predicate::str::contains("infeasible joint point"));
 }

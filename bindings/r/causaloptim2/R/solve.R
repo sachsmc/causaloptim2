@@ -105,19 +105,18 @@ solve_many <- function(models, ..., parallel = TRUE) {
 #' @param probs A named vector of observable probabilities (identifier or display form, or the
 #'   1.x names for a `from_causaloptim()` model).
 #' @param exact Return `gmp::bigq` values instead of doubles.
+#' @param prob_tol Nonnegative tolerance for snapping double probabilities to the simplex;
+#'   default `1e-9`, or zero for strict exact checks. Exact inputs are never snapped.
 #' @return A list with `lower`, `upper` (the values) and `q` (the attaining distributions).
 #' @section Exactness:
-#' The engine is exact, and a double `p` is read as its shortest decimal rational, so a `p` that
-#' is only *approximately* a distribution of the model (every `p` computed in floating point,
-#' including `sample_distribution()`) is generally a hair outside it and the LP is infeasible.
-#' Pass exact rationals for such `p`: values from
-#' `observable_probs(b, counts = d, exact = TRUE)` or a row of
-#' [sample_distribution_rational()]. [evaluate()] has no such requirement, because it only
-#' evaluates the bound terms at `p`.
+#' The LP uses exact rational arithmetic. Double probabilities within `prob_tol` are snapped
+#' exactly to the simplex, with warning W402 when changed. Values beyond the tolerance or
+#' incompatible with the model are rejected. Rational strings and `bigq` are checked exactly.
 #' @export
-solve_at <- function(m, probs, exact = FALSE) {
+solve_at <- function(m, probs, exact = FALSE, prob_tol = 1e-9) {
   .co_check_model(m)
-  res <- .co_call_at("solve_at", m, probs)
+  tol <- if (.co_has_double(probs)) .co_prob_tol(prob_tol) else NULL
+  res <- .co_call_at("solve_at", m, probs, extra = list(prob_tol = tol))
   out <- list(
     lower = .co_num(list(res$lower$value), exact)[[1]],
     upper = .co_num(list(res$upper$value), exact)[[1]],
@@ -155,9 +154,9 @@ solve_at <- function(m, probs, exact = FALSE) {
     return(NA_character_)
   }
   paste0(
-    "the engine is exact, and a double `p` is read as its shortest decimal rational, so it is ",
-    "generally a hair outside the model. Pass exact rationals: values from ",
-    "`observable_probs(b, counts = d, exact = TRUE)` or a row of `sample_distribution_rational()`."
+    "the probability point may be incompatible with the exact model; check its cells, ",
+    "the tolerance used, and any model-specific constraints. Exact rationals can be obtained ",
+    "from `observable_probs(b, counts = d, exact = TRUE)` or `sample_distribution_rational()`."
   )
 }
 

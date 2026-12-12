@@ -190,6 +190,9 @@ enum Command {
         /// Print exact rationals instead of numbers.
         #[arg(long)]
         exact: bool,
+        /// Tolerance for snapping JSON-number probabilities to the simplex.
+        #[arg(long, default_value = "1e-9")]
+        prob_tol: String,
         /// Output format.
         #[arg(long, value_enum, default_value_t = Format::Json)]
         format: Format,
@@ -770,13 +773,47 @@ fn cmd_check(file: &Path, format: Format) -> Result<(), Failure> {
     Ok(())
 }
 
-fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(), Failure> {
+fn number_scenarios(v: &Value) -> Vec<bool> {
+    if v.get("counts").is_some() || v.get("rows").is_some() {
+        return vec![false];
+    }
+    if let Some(p) = v.get("probabilities") {
+        return number_scenarios(p);
+    }
+    match v {
+        Value::Object(m) => vec![m.values().any(Value::is_number)],
+        Value::Array(a) => a
+            .iter()
+            .map(|item| {
+                item.as_object()
+                    .is_some_and(|m| m.values().any(Value::is_number))
+            })
+            .collect(),
+        _ => vec![],
+    }
+}
+
+fn cli_tolerance(s: &str) -> Result<co_bounds::num::Q, Failure> {
+    let tol = co_bounds::num::parse_lenient(s).map_err(Failure::Input)?;
+    if tol < co_bounds::num::zero() {
+        return Err(Failure::Input("prob-tol must be nonnegative".into()));
+    }
+    Ok(tol)
+}
+
+fn cmd_eval(
+    bounds: &Path,
+    data: &Path,
+    exact: bool,
+    format: Format,
+    prob_tol: &str,
+) -> Result<(), Failure> {
     let btext = std::fs::read_to_string(bounds)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", bounds.display())))?;
     let any = AnyBoundResult::from_json_any(&btext).map_err(|e| Failure::Input(e.to_string()))?;
     let b = match any.into_affine() {
         Ok(b) => b,
-        Err(avg) => return cmd_eval_average(&avg, data, exact, format),
+        Err(avg) => return cmd_eval_average(&avg, data, exact, format, prob_tol),
     };
     let dtext = std::fs::read_to_string(data)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", data.display())))?;
@@ -785,9 +822,11 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
         || dtext.trim_start().starts_with(['{', '[']);
     let mut parameters = None;
-    let dists = if is_json {
+    let mut numbers = Vec::new();
+    let mut dists = if is_json {
         let v: Value = serde_json::from_str(&dtext)
             .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+        numbers = number_scenarios(&v);
         if b.joint_domain.is_some() {
             let obj = v.get("parameters").and_then(Value::as_object).ok_or_else(|| Failure::Input("parameterized evaluation requires a JSON object with `probabilities` and `parameters`".into()))?;
             let mut values = std::collections::BTreeMap::new();
@@ -803,6 +842,19 @@ fn cmd_eval(bounds: &Path, data: &Path, exact: bool, format: Format) -> Result<(
         eval::distributions_from_csv(&b, &dtext)
     }
     .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+    let tol = cli_tolerance(prob_tol)?;
+    let mut change = co_bounds::num::zero();
+    for (i, p) in dists.iter_mut().enumerate() {
+        if numbers.get(i).copied().unwrap_or(false) {
+            change = change.max(eval::snap_probabilities(&b, p, &tol).map_err(Failure::Input)?);
+        }
+    }
+    if change != co_bounds::num::zero() {
+        eprintln!(
+            "warning[W402]: probabilities rescaled to the simplex (max change {})",
+            co_bounds::num::to_string(&change)
+        );
+    }
     let mut rows = Vec::with_capacity(dists.len());
     for p in &dists {
         rows.push(
@@ -854,6 +906,7 @@ fn cmd_eval_average(
     data: &Path,
     exact: bool,
     format: Format,
+    prob_tol: &str,
 ) -> Result<(), Failure> {
     let dtext = std::fs::read_to_string(data)
         .map_err(|e| Failure::Input(format!("cannot read {}: {e}", data.display())))?;
@@ -861,14 +914,29 @@ fn cmd_eval_average(
         .extension()
         .is_some_and(|e| e.eq_ignore_ascii_case("json"))
         || dtext.trim_start().starts_with(['{', '[']);
-    let dists = if is_json {
+    let mut numbers = Vec::new();
+    let mut dists = if is_json {
         let v: Value = serde_json::from_str(&dtext)
             .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+        numbers = number_scenarios(&v);
         eval::distributions_from_json(b, &v)
     } else {
         eval::distributions_from_csv(b, &dtext)
     }
     .map_err(|e| Failure::Input(format!("{}: {e}", data.display())))?;
+    let tol = cli_tolerance(prob_tol)?;
+    let mut change = co_bounds::num::zero();
+    for (i, p) in dists.iter_mut().enumerate() {
+        if numbers.get(i).copied().unwrap_or(false) {
+            change = change.max(eval::snap_probabilities(b, p, &tol).map_err(Failure::Input)?);
+        }
+    }
+    if change != co_bounds::num::zero() {
+        eprintln!(
+            "warning[W402]: probabilities rescaled to the simplex (max change {})",
+            co_bounds::num::to_string(&change)
+        );
+    }
     let mut rows = Vec::with_capacity(dists.len());
     for p in &dists {
         rows.push(
@@ -1269,8 +1337,9 @@ fn run(cli: Cli) -> Result<(), Failure> {
             bounds,
             data,
             exact,
+            prob_tol,
             format,
-        } => cmd_eval(&bounds, &data, exact, format),
+        } => cmd_eval(&bounds, &data, exact, format, &prob_tol),
         Command::Matrices { file, format, out } => cmd_matrices(&file, format, out.as_deref()),
         Command::Covariates {
             file,

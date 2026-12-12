@@ -66,6 +66,72 @@ fn conditional_strata_are_not_pooled() {
 }
 
 #[test]
+fn snap_clamps_and_rescales_only_within_tolerance() {
+    let solved = case("confounded_xy");
+    let b = &solved.result;
+    let tol = num::parse_lenient("1e-9").unwrap();
+    let point = |values: &[&str]| -> BTreeMap<String, num::Q> {
+        b.observables
+            .symbols()
+            .zip(values.iter())
+            .map(|(s, v)| (s.to_owned(), num::parse_lenient(v).unwrap()))
+            .collect()
+    };
+    let mut exact = point(&["1/4", "1/4", "1/4", "1/4"]);
+    let old = exact.clone();
+    assert_eq!(
+        eval::snap_probabilities(b, &mut exact, &tol).unwrap(),
+        num::zero()
+    );
+    assert_eq!(exact, old);
+    let mut p = point(&[
+        "0.3333333333333333",
+        "0.3333333333333333",
+        "0.3333333333333333",
+        "0",
+    ]);
+    let mut compiled = p.clone();
+    let diff = eval::snap_probabilities(b, &mut p, &tol).unwrap();
+    assert!(diff > num::zero());
+    assert_eq!(p.values().cloned().sum::<num::Q>(), num::one());
+    assert_eq!(
+        eval::snap_compiled_probabilities(solved.compiled.problem(), &mut compiled, &tol).unwrap(),
+        diff
+    );
+    assert_eq!(p, compiled);
+    let mut p = point(&["-1e-10", "1/2", "1/2", "0"]);
+    assert!(eval::snap_probabilities(b, &mut p, &tol).unwrap() > num::zero());
+    assert!(eval::probability_violations(b, &p).unwrap().is_empty());
+    let mut bad = point(&["0.251", "1/4", "1/4", "1/4"]);
+    assert_eq!(
+        eval::snap_probabilities(b, &mut bad, &tol).unwrap(),
+        num::zero()
+    );
+    assert!(!eval::probability_violations(b, &bad).unwrap().is_empty());
+    let mut strict = point(&[
+        "0.3333333333333333",
+        "0.3333333333333333",
+        "0.3333333333333333",
+        "0",
+    ]);
+    assert_eq!(
+        eval::snap_probabilities(b, &mut strict, &num::zero()).unwrap(),
+        num::zero()
+    );
+    assert!(!eval::probability_violations(b, &strict).unwrap().is_empty());
+    let mut legacy = b.clone();
+    legacy.extensions = None;
+    let mut partial = point(&["0.5000000001", "1/2", "0", "0"]);
+    assert!(eval::snap_probabilities(&legacy, &mut partial, &tol).unwrap() > num::zero());
+    assert_eq!(partial.values().cloned().sum::<num::Q>(), num::one());
+    let mut below = point(&["1/4", "1/4", "0", "0"]);
+    assert_eq!(
+        eval::snap_probabilities(&legacy, &mut below, &tol).unwrap(),
+        num::zero()
+    );
+}
+
+#[test]
 fn missing_cells_and_experimental_arms_use_only_proved_identities() {
     let path =
         PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/cases/confounded_xy.cobound");

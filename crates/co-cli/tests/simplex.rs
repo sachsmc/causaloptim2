@@ -81,3 +81,62 @@ fn eval_checks_exact_simplex_and_keeps_conditional_strata_separate() {
     let row: Value = serde_json::from_slice(&out.stdout).unwrap();
     assert_eq!(row["rows"][0]["valid"], true);
 }
+
+#[test]
+fn json_number_snapping_is_optional_and_strings_remain_exact() {
+    let dir = tempfile::tempdir().unwrap();
+    let bounds = dir.path().join("bounds.json");
+    let data = dir.path().join("point.json");
+    cli()
+        .arg("solve")
+        .arg(corpus("confounded_xy"))
+        .arg("--out")
+        .arg(&bounds)
+        .assert()
+        .success();
+    for (point, tol, valid, warned) in [
+        (
+            json!({"p_X_0_Y_0":0.3333333333333333,"p_X_0_Y_1":0.3333333333333333,"p_X_1_Y_0":0.3333333333333333,"p_X_1_Y_1":0}),
+            "1e-9",
+            true,
+            true,
+        ),
+        (
+            json!({"p_X_0_Y_0":0.3333333333333333,"p_X_0_Y_1":0.3333333333333333,"p_X_1_Y_0":0.3333333333333333,"p_X_1_Y_1":0}),
+            "0",
+            false,
+            false,
+        ),
+        (
+            json!({"p_X_0_Y_0":"1.000000000001","p_X_0_Y_1":"0","p_X_1_Y_0":"0","p_X_1_Y_1":"0"}),
+            "1e-9",
+            false,
+            false,
+        ),
+        (
+            json!({"p_X_0_Y_0":1.001,"p_X_0_Y_1":0,"p_X_1_Y_0":0,"p_X_1_Y_1":0}),
+            "1e-9",
+            false,
+            false,
+        ),
+    ] {
+        std::fs::write(&data, point.to_string()).unwrap();
+        let out = cli()
+            .arg("eval")
+            .arg(&bounds)
+            .arg("--data")
+            .arg(&data)
+            .args(["--exact", "--prob-tol", tol])
+            .output()
+            .unwrap();
+        assert!(out.status.success());
+        assert_eq!(
+            serde_json::from_slice::<Value>(&out.stdout).unwrap()["rows"][0]["valid"],
+            valid
+        );
+        assert_eq!(
+            String::from_utf8_lossy(&out.stderr).contains("W402"),
+            warned
+        );
+    }
+}

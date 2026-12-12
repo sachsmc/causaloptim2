@@ -4,7 +4,7 @@
 \alias{evaluate}
 \title{Evaluate bounds on data}
 \usage{
-evaluate(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
+evaluate(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE, prob_tol = 1e-9)
 }
 \arguments{
 \item{b}{A \code{co_bounds}.}
@@ -12,6 +12,9 @@ evaluate(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
 \item{probs, counts, data}{The data (see Details).}
 
 \item{exact}{Return \code{gmp::bigq} values instead of doubles.}
+
+\item{prob_tol}{Nonnegative tolerance for snapping double probabilities to the simplex;
+default \code{1e-9}, or zero for strict exact checks. Exact inputs are never snapped.}
 }
 \value{
 A \code{co_evaluation} data frame with one row per scenario: \code{lower}, \code{upper}, \code{lower_term},
@@ -19,9 +22,8 @@ A \code{co_evaluation} data frame with one row per scenario: \code{lower}, \code
 all listed observable constraints hold), and \code{violations} (a list column of violated
 model-specific constraint indices). Standard probability errors are separately attached
 as the \code{probability_violations} attribute; \code{p} contains the probability vector used.
-Normalization is checked exactly, including for double inputs converted to decimals;
-near-one totals are not automatically rounded or normalized. Supply exact rational
-strings or counts if floating-point rounding makes a stratum sum differ from one.
+Double inputs within \code{prob_tol} are snapped exactly to the simplex with warning W402
+when changed. Rational strings, \code{bigq}, counts and data are checked exactly.
 Older saved bounds lacking normalization metadata cannot detect all sub-unit totals;
 re-solve the model to include the metadata.
 }
