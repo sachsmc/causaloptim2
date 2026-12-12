@@ -52,6 +52,11 @@ export interface CovariateOptions {
  * given and derived from the model otherwise; a placed role with the
  * covariate absent from the model is an error (the user must first add it to
  * the DAG), as is a CSV without an S column.
+ *
+ * For the ancillary role with S in the DAG the model sent is the base model
+ * (S deleted): sending the augmented model would make the engine treat the
+ * covariate as placed and return the placed analysis instead. The resolved
+ * level count (options.levels, else the DAG's levels for S) is sent.
  */
 export function buildCovariateRequest(doc: Cobound, options: CovariateOptions): CovariateRequest {
   const { covariate } = options;
@@ -62,17 +67,19 @@ export function buildCovariateRequest(doc: Cobound, options: CovariateOptions): 
     throw new Error(
       `${covariate} is not in the DAG yet: add it to the graph first, or choose the ancillary role.`,
     );
+  let levels: number | undefined;
   if (role === 'ancillary') {
-    const levels = options.levels ?? doc.variables.find((v) => v.name === covariate)?.levels;
+    levels = options.levels ?? doc.variables.find((v) => v.name === covariate)?.levels;
     if (!levels || levels < 2) throw new Error('An ancillary covariate needs at least 2 levels.');
   }
   const data = options.data ?? null;
   if (data && !data.variables.includes(covariate))
     throw new Error(`The data CSV has no ${covariate} column.`);
+  const base = baseOf(doc, covariate);
   const request: CovariateRequest = {
-    model: doc,
+    model: role === 'placed' ? doc : base,
     covariate,
-    ...(role === 'placed' ? { base: baseOf(doc, covariate) } : { levels: options.levels }),
+    ...(role === 'placed' ? { base } : { levels }),
     ...(data ? { data: covariateData(data) } : {}),
     samples: options.samples ?? 200,
     seed: options.seed ?? 1,

@@ -53,6 +53,26 @@ describe('covariate model', () => {
     expect(req.base).toBeUndefined();
   });
 
+  it('routes an ancillary role with S in the DAG to the base model with resolved levels', () => {
+    // S is in the model but the user chose ancillary: the request must carry
+    // the S-deleted model, otherwise the engine runs the placed analysis.
+    const req = buildCovariateRequest(augmented, { covariate: 'S', role: 'ancillary' });
+    expect(req.levels).toBe(2); // resolved from the DAG, not undefined
+    expect((req.model as Cobound).variables.map((v) => v.name)).toEqual(['Z', 'X', 'Y']);
+    expect((req.model as Cobound).edges).toEqual(base.edges);
+    expect(req.base).toBeUndefined();
+  });
+
+  it('keeps an explicit ancillary levels override with S in the DAG', () => {
+    const req = buildCovariateRequest(augmented, {
+      covariate: 'S',
+      levels: 4,
+      role: 'ancillary',
+    });
+    expect(req.levels).toBe(4);
+    expect((req.model as Cobound).variables.map((v) => v.name)).toEqual(['Z', 'X', 'Y']);
+  });
+
   it('rejects a placed role with S absent and a CSV without an S column', () => {
     expect(() => buildCovariateRequest(base, { covariate: 'S', role: 'placed' })).toThrow(
       /not in the DAG/,

@@ -53,12 +53,27 @@ export interface AtData {
   violations: { cm: number[]; ca: number[]; co: number[] };
 }
 
+/** A sampled observed distribution: covariate levels then a probability. */
+export interface ObservedDistribution {
+  variables: string[];
+  rows: (number | string)[][];
+}
+
+/**
+ * The validity counterexample of the audit: the bound that failed
+ * (`bound` like `cm_upper`), the sampled distribution (`draw`),
+ * `value` (the bound) vs `truth` (the true value from the witness
+ * response types), `level` for a conditional bound, and the witness
+ * (`observed` P, `response_types` q).
+ */
 export interface ValidityCounterexample {
-  level?: number;
-  theta?: string;
-  lower?: string;
-  upper?: string;
-  [key: string]: unknown;
+  bound: string;
+  draw: number;
+  level: number | null;
+  value: string;
+  truth: string;
+  observed: ObservedDistribution;
+  response_types: Record<string, string>;
 }
 export interface ValidityAudit {
   strata_checked: number;
@@ -74,7 +89,7 @@ export interface GapDraw {
   co: [string, string];
   gap_lower: string;
   gap_upper: string;
-  observed: { variables: string[]; rows: (number | string)[][] };
+  observed: ObservedDistribution;
   response_types: Record<string, string>;
   co_attained: {
     side: 'lower' | 'upper';

@@ -4,7 +4,11 @@
 // gaps: gap_lower = co.lower − ca.lower, gap_upper = ca.upper − co.upper —
 // positive means ca is wider (not sharp); negative means ca is narrower,
 // which is a validity problem for ca only when co is sharp.
-import type { CovariateAnalysis, GapDraw } from './types';
+import type { CovariateAnalysis, GapDraw, ValidityCounterexample } from './types';
+// D1 doc fragment (context `covariates.sharpness_audit`): pointwise vs
+// uniform sharpness, Props. 1-2 of Jonzon et al. 2025 (Lean
+// `CausalOptim.Covariates.proposition1/2`).
+import pointwiseUniform from '../../../docs/fragments/pointwise-vs-uniform.md?raw';
 
 function GapDrawView({ draw, label, testid }: { draw: GapDraw; label: string; testid: string }) {
   return (
@@ -14,7 +18,8 @@ function GapDrawView({ draw, label, testid }: { draw: GapDraw; label: string; te
         {draw.draw !== undefined ? ` (draw ${draw.draw})` : ''}
       </p>
       <p>
-        Gaps: lower {draw.gap_lower}, upper {draw.gap_upper}
+        Gaps (signed: lower = co.lower − ca.lower, upper = ca.upper − co.upper): lower{' '}
+        {draw.gap_lower}, upper {draw.gap_upper}
       </p>
       <details>
         <summary>Counterexample distributions</summary>
@@ -32,6 +37,30 @@ function GapDrawView({ draw, label, testid }: { draw: GapDraw; label: string; te
             </pre>
           </>
         )}
+      </details>
+    </div>
+  );
+}
+
+function ValidityCounterexampleView({
+  counterexample,
+}: {
+  counterexample: ValidityCounterexample;
+}) {
+  const c = counterexample;
+  return (
+    <div data-testid="cov-validity-counterexample">
+      <p role="alert">
+        Counterexample: <code>{c.bound}</code> = {c.value} but the true value is {c.truth}
+        {c.draw !== undefined ? ` (draw ${c.draw})` : ''}
+        {c.level !== null && c.level !== undefined ? `, stratum ${c.level}` : ''}.
+      </p>
+      <details>
+        <summary>Witness distributions</summary>
+        <p>Observed P({(c.observed?.variables ?? []).join(', ')}):</p>
+        <pre className="cov-json">{JSON.stringify(c.observed?.rows ?? [], null, 1)}</pre>
+        <p>Response types (q):</p>
+        <pre className="cov-json">{JSON.stringify(c.response_types ?? {}, null, 1)}</pre>
       </details>
     </div>
   );
@@ -64,9 +93,7 @@ export function CovariateAudits({ result }: Props) {
               requested).
             </p>
             {audit.validity.counterexample ? (
-              <p role="alert" data-testid="cov-validity-counterexample">
-                Counterexample: {JSON.stringify(audit.validity.counterexample)}
-              </p>
+              <ValidityCounterexampleView counterexample={audit.validity.counterexample} />
             ) : (
               <p data-testid="cov-validity-ok">No validity counterexample.</p>
             )}
@@ -110,6 +137,10 @@ export function CovariateAudits({ result }: Props) {
               {audit.containment.co_in_ca}, ca ⊆ cm {audit.containment.ca_in_cm}, co = ca{' '}
               {audit.containment.co_eq_ca}, of {audit.containment.n}.
             </p>
+            <details data-testid="cov-sharpness-fragment">
+              <summary>Pointwise vs uniform sharpness (why the sharpness audit matters)</summary>
+              <div style={{ whiteSpace: 'pre-wrap' }}>{pointwiseUniform.trim()}</div>
+            </details>
           </div>
         </>
       )}

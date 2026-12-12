@@ -1,8 +1,10 @@
 // cm / ca / co side by side (V3, proposal §6): each bound with its
-// guarantee label and the explanation behind it (Props. 1–2 of Jonzon et
-// al. 2025; Lean `CausalOptim.Covariates.proposition1/2`). When co is
-// unavailable the engine's reason is shown verbatim.
-import type { BoundResult } from '../model/types';
+// guarantee label and the engine's sharpness explanation (message plus Lean
+// theorem per reason — Props. 1–2 of Jonzon et al. 2025 are the ca reasons;
+// Lean `CausalOptim.Covariates.proposition1/2`). At-data bounds whose data
+// violate their observable constraints are flagged "not meaningful", and the
+// at-data gaps are withheld in that case.
+import type { BoundResult, SharpnessReason } from '../model/types';
 import type { AnyBoundResult, BoundExpr, CovariateAnalysis } from './types';
 
 function stratumCount(expr: BoundExpr): number {
@@ -15,33 +17,85 @@ function termCounts(b: AnyBoundResult | BoundResult): string {
   return `${count(b.lower)} lower / ${count(b.upper)} upper terms`;
 }
 
+function ReasonList({ reasons, testid }: { reasons: SharpnessReason[]; testid: string }) {
+  if (reasons.length === 0) return null;
+  return (
+    <ul data-testid={testid}>
+      {reasons.map((r) => (
+        <li key={r.code}>
+          <code>{r.code}</code> — {r.message}
+          {r.theorem ? (
+            <>
+              {' '}
+              (<code>{r.theorem}</code>)
+            </>
+          ) : null}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Sharpness({
+  result,
+  labelTestid,
+  reasonsTestid,
+}: {
+  result: AnyBoundResult | BoundResult;
+  labelTestid: string;
+  reasonsTestid: string;
+}) {
+  const label = result.sharpness?.label ?? 'unknown';
+  return (
+    <>
+      <p>
+        <span className={`chip ${label === 'sharp' ? 'chip-sharp' : ''}`} data-testid={labelTestid}>
+          guarantee: {label}
+        </span>{' '}
+        <span className="visually-hidden">sharpness label</span>
+      </p>
+      <ReasonList reasons={result.sharpness?.reasons ?? []} testid={reasonsTestid} />
+    </>
+  );
+}
+
 function AtData({
   value,
   label,
   testid,
+  violations,
+  violationsTestid,
 }: {
   value: [string, string] | null;
   label: string;
   testid: string;
+  violations: number[];
+  violationsTestid: string;
 }) {
   if (!value) return null;
+  const violated = violations.length > 0;
   return (
-    <p>
-      At your data: <code data-testid={testid}>{`[${value[0]}, ${value[1]}]`}</code>{' '}
-      <span className="visually-hidden">({label})</span>
-    </p>
-  );
-}
-
-function Sharpness({ result, testid }: { result: BoundResult; testid: string }) {
-  const label = result.sharpness?.label ?? 'unknown';
-  return (
-    <p>
-      <span className={`chip ${label === 'sharp' ? 'chip-sharp' : ''}`} data-testid={testid}>
-        {label}
-      </span>{' '}
-      <span className="visually-hidden">sharpness label</span>
-    </p>
+    <>
+      <p>
+        At your data: <code data-testid={testid}>{`[${value[0]}, ${value[1]}]`}</code>{' '}
+        <span className="visually-hidden">({label})</span>
+        {violated ? (
+          <>
+            {' '}
+            <span data-testid={violationsTestid}>
+              (flagged: not meaningful — the data violate {violations.length} of {label}&apos;s
+              observable constraints, indices {violations.join(', ')})
+            </span>
+          </>
+        ) : null}
+      </p>
+      {violated && (
+        <p role="alert" data-testid={`${violationsTestid}-alert`}>
+          The data violate {violations.length} observable constraint(s) of {label} (indices:{' '}
+          {violations.join(', ')}); the {label} bound at these data is not meaningful.
+        </p>
+      )}
+    </>
   );
 }
 
@@ -54,6 +108,8 @@ interface Props {
 export function CovariateResults({ result, stale }: Props) {
   const at = result.at_data;
   const co = result.co;
+  const viols = at?.violations ?? { cm: [], ca: [], co: [] };
+  const coViolated = viols.co.length > 0;
   return (
     <div data-testid="covariate-results">
       {stale && (
@@ -66,14 +122,24 @@ export function CovariateResults({ result, stale }: Props) {
           <h4>cm — covariate-marginal</h4>
           <p>
             The base bound ignoring <code>{result.covariate}</code>: the bound of the model without
-            S.
+            <code>{result.covariate}</code>.
           </p>
-          <Sharpness result={result.cm} testid="cov-cm-sharpness" />
+          <Sharpness
+            result={result.cm}
+            labelTestid="cov-cm-sharpness"
+            reasonsTestid="cov-cm-reasons"
+          />
           <p>{termCounts(result.cm)}</p>
           {result.cm.observable_constraints && (
             <p>{result.cm.observable_constraints.length} testable observable constraints.</p>
           )}
-          <AtData value={at?.cm ?? null} label="cm" testid="cov-cm-atdata" />
+          <AtData
+            value={at?.cm ?? null}
+            label="cm"
+            testid="cov-cm-atdata"
+            violations={viols.cm}
+            violationsTestid="cov-cm-violations"
+          />
         </section>
         <section aria-label="Covariate-averaged bound" data-testid="cov-ca">
           <h4>ca — covariate-averaged</h4>
@@ -81,17 +147,22 @@ export function CovariateResults({ result, stale }: Props) {
             {'L̄ = Σ_s p(s)·L_s(p(·|s))'}: the base bound conditioned on each level of{' '}
             <code>{result.covariate}</code>, averaged by <code>p(s)</code>.
           </p>
-          <p data-testid="cov-ca-guarantee">
-            Valid whenever the conditional bounds are pointwise valid (Jonzon et al., Prop. 1;{' '}
-            <code>CausalOptim.Covariates.proposition1</code>). Averaging needs no new enumeration:
-            each <code>L_s</code> is the base bound with every observable conditioned on{' '}
-            <code>{result.covariate}=s</code>.
-          </p>
+          <Sharpness
+            result={result.ca}
+            labelTestid="cov-ca-sharpness"
+            reasonsTestid="cov-ca-guarantee"
+          />
           <p>
             {stratumCount(result.ca.lower)} strata of {result.levels} levels;{' '}
             {termCounts(result.ca)}.
           </p>
-          <AtData value={at?.ca ?? null} label="ca" testid="cov-ca-atdata" />
+          <AtData
+            value={at?.ca ?? null}
+            label="ca"
+            testid="cov-ca-atdata"
+            violations={viols.ca}
+            violationsTestid="cov-ca-violations"
+          />
           {at && at.strata.length > 0 && (
             <table className="cov-strata" data-testid="cov-ca-strata">
               <caption>Weights and conditional bounds at your data</caption>
@@ -119,15 +190,33 @@ export function CovariateResults({ result, stale }: Props) {
           {co.status === 'available' && (
             <>
               <p>
-                The bound with <code>{result.covariate}</code> placed in the DAG: always contained
-                in cm and ca when it exists.
+                The bound with <code>{result.covariate}</code> placed in the DAG (the S-augmented
+                model).
               </p>
-              <Sharpness result={co.result} testid="cov-co-sharpness" />
+              <Sharpness
+                result={co.result}
+                labelTestid="cov-co-sharpness"
+                reasonsTestid="cov-co-reasons"
+              />
               <p>{termCounts(co.result)}</p>
-              <AtData value={at?.co ?? null} label="co" testid="cov-co-atdata" />
-              {at?.gaps && (
+              <AtData
+                value={at?.co ?? null}
+                label="co"
+                testid="cov-co-atdata"
+                violations={viols.co}
+                violationsTestid="cov-co-violations"
+              />
+              {at?.gaps && !coViolated && (
                 <p data-testid="cov-gaps">
-                  Gaps (co − ca): lower {at.gaps.lower}, upper {at.gaps.upper}
+                  Gaps (signed, engine convention: lower = co.lower − ca.lower, upper = ca.upper −
+                  co.upper; positive means ca is wider, negative means ca is narrower): lower{' '}
+                  {at.gaps.lower}, upper {at.gaps.upper}
+                </p>
+              )}
+              {at?.gaps && coViolated && (
+                <p data-testid="cov-gaps-withheld">
+                  The at-data gaps are withheld: the data violate co&apos;s observable constraints
+                  (see the co warning above), so the gaps are not meaningful.
                 </p>
               )}
             </>
@@ -142,6 +231,7 @@ export function CovariateResults({ result, stale }: Props) {
                     <li key={i} className="sev-error">
                       <code>{d.code}</code> — {d.message}
                       {d.fix ? ` Fix: ${d.fix}` : ''}
+                      {d.theorem ? ` (${d.theorem})` : ''}
                     </li>
                   ))}
                 </ul>
@@ -149,17 +239,12 @@ export function CovariateResults({ result, stale }: Props) {
             </div>
           )}
           {co.status === 'not_applicable' && (
-            <p>
+            <p data-testid="cov-co-not-applicable">
               co is not applicable: <code>{result.covariate}</code> is ancillary (not placed in the
               DAG), so there is no S-augmented model. ca is still valid if the base model holds
               conditional on every level of S (pointwise validity, Prop. 1).
             </p>
           )}
-          <p>
-            Sharpness of ca is the equality ca = co, i.e. pointwise-sharp conditional bounds that
-            are uniformly sharp (Jonzon et al., Prop. 2;{' '}
-            <code>CausalOptim.Covariates.proposition2</code>).
-          </p>
         </section>
       </div>
       {result.hint && (

@@ -101,6 +101,19 @@ export const useCovariate = create<CovariateState>((set, get) => ({
       });
       const res = await getEngine().covariates(request);
       if (res.ok && res.result) {
+        // Guard against a silent role mismatch: the engine decides the role
+        // from the model it received, so a mismatch means the request did
+        // not carry the role the user chose.
+        if (res.result.role !== role) {
+          set({
+            status: 'failed',
+            result: null,
+            resultRevision: null,
+            diagnostics: res.diagnostics,
+            error: `The engine returned role "${res.result.role}" but "${role}" was chosen.`,
+          });
+          return;
+        }
         set({
           status: 'done',
           result: res.result,
