@@ -1,0 +1,22 @@
+[package]
+name = "co-cov"
+description = "causaloptim2: covariate-conditional, averaged and optimal bounds, and their audits"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.90"
+authors = ["Michael C Sachs"]
+repository = "https://github.com/sachsmc/causaloptim2"
+# MIT (decision D2): vertex enumeration and LPs go through `co_bounds::PolyBackend`, so this
+# crate does not link cddlib. Only the tests use the cddlib backend.
+license = "MIT"
+
+[dependencies]
+co-bounds = { path = "../co-bounds" }
+co-cert = { path = "../co-cert" }
+co-lp = { path = "../co-lp" }
+co-model = { path = "../co-model" }
+num-traits = "0.2"
+serde_json = "1"
+
+[dev-dependencies]
+co-bounds = { path = "../co-bounds", features = ["cdd"] }

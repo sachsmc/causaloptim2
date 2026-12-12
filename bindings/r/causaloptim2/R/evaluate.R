@@ -54,8 +54,9 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
   out <- data.frame(
     lower = .co_num(lapply(rows, `[[`, "lower"), exact),
     upper = .co_num(lapply(rows, `[[`, "upper"), exact),
-    lower_term = vapply(rows, function(r) as.integer(r$lower_term) + 1L, integer(1)),
-    upper_term = vapply(rows, function(r) as.integer(r$upper_term) + 1L, integer(1)),
+    # A covariate-averaged bound has no single active term: `NA`.
+    lower_term = vapply(rows, function(r) if (is.null(r$lower_term)) NA_integer_ else as.integer(r$lower_term) + 1L, integer(1)),
+    upper_term = vapply(rows, function(r) if (is.null(r$upper_term)) NA_integer_ else as.integer(r$upper_term) + 1L, integer(1)),
     valid = vapply(rows, function(r) isTRUE(r$valid), logical(1)),
     violations = I(lapply(rows, function(r) as.integer(unlist(r$violations)) + 1L)),
     stringsAsFactors = FALSE

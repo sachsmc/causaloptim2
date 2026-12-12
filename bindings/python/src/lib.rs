@@ -1363,7 +1363,10 @@ fn co_api(request: String) -> String {
 fn co_bounds_text(bounds_json: String) -> String {
     match BoundResult::from_json_str(&bounds_json) {
         Ok(b) => text::render(&b),
-        Err(e) => format!("invalid bound result: {e}"),
+        Err(e) => match BoundResult::from_json_any(&bounds_json) {
+            Ok(any) => text::render_any(&any),
+            Err(_) => format!("invalid bound result: {e}"),
+        },
     }
 }
 

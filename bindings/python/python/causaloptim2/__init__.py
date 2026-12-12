@@ -78,7 +78,12 @@ __all__ = [
     "condition_bounds",
     "average_bounds",
     "average_bounds_predicted",
+    "average_bounds_discrete",
+    "stratified_predictions",
     "bootstrap_averaged",
+    "AveragedBounds",
+    "CovariateBounds",
+    "DiscreteAverage",
     "covariate_bounds",
     "audit_covariate",
     "read_cobound",
@@ -2338,56 +2343,510 @@ def random_model(n_vars=4, max_levels=2, seed=None, edge_prob=0.4, latent_prob=0
 def condition_bounds(b, covariate, level=0):
     """The base bound with every observable conditioned on `covariate = level` (§10)."""
     _check_bounds(b)
-    res = _call("condition_bounds", bounds=b.json, covariate=str(covariate), level=int(level))
+    res = _call("condition_bounds", bounds=b.json, covariate=_cov_name(covariate), level=int(level))
     return _new_bounds(res, b.model)
 
 
-def average_bounds(b, covariate, levels):
-    """The symbolic covariate-averaged bound `Lbar = sum_s p(S=s) L_s` (§10)."""
+def _cov_name(covariate):
+    if not isinstance(covariate, str) or not covariate:
+        raise EngineError([_diag("X001", "`covariate` must be a single variable name")])
+    return covariate
+
+
+def average_bounds(b, covariate=None, levels=None, *, predictions=None, weights=None):
+    """Covariate-averaged bounds (§10). Two forms share the name.
+
+    * Discrete S, `average_bounds(b, covariate, levels)`: the symbolic bound
+      `Lbar = sum_s p(S=s) L_s`, a bound of kind `average` (bound-result schema 1.1) that
+      `evaluate`, `bootstrap` and `export` accept like any other bound.
+    * Predictions, `average_bounds(b, predictions)` (a DataFrame as the second argument, or
+      `predictions=`): the numeric average `n^-1 sum_i L(p_hat(. | S_i))`, i.e.
+      `average_bounds_predicted`.
+    """
     _check_bounds(b)
-    res = _call("average_bounds", bounds=b.json, covariate=str(covariate), levels=int(levels))
+    if covariate is not None and not isinstance(covariate, str):
+        predictions, covariate = covariate, None
+    if predictions is not None:
+        if covariate is not None or levels is not None:
+            raise EngineError([_diag("X001", "give either `predictions` or (`covariate`, `levels`), not both")])
+        return average_bounds_predicted(b, predictions, weights=weights)
+    if covariate is None or levels is None:
+        raise EngineError([_diag("X001", "give `covariate` and `levels` (discrete S) or "
+                                         "`predictions` (fitted p(. | S_i))")])
+    if weights is not None:
+        raise EngineError([_diag("X001", "`weights` apply to predictions only")])
+    if isinstance(levels, bool) or not isinstance(levels, numbers.Integral) or levels < 1:
+        raise EngineError([_diag("X001", "`levels` must be a positive integer")])
+    res = _call("average_bounds", bounds=b.json, covariate=_cov_name(covariate), levels=int(levels))
     return _new_bounds(res, b.model)
 
 
-def average_bounds_predicted(b, predictions, weights=None):
-    raise NotImplementedError(
-        "average_bounds_predicted is a V2 covariate hook (spec §10): fitting conditional "
-        "observable probabilities per unit is not implemented yet")
+class DiscreteAverage:
+    """Result of `average_bounds_discrete`: the symbolic average, its estimate and the bootstrap."""
+
+    def __init__(self, bounds, estimate, bootstrap):
+        self.bounds = bounds
+        self.estimate = estimate
+        self.bootstrap = bootstrap
+
+    def __repr__(self):
+        e = self.estimate
+        return (f"<DiscreteAverage lower={e.lower[0]:.6g} upper={e.upper[0]:.6g}"
+                f"{' bootstrap' if self.bootstrap is not None else ''}>")
 
 
-def bootstrap_averaged(b, data, fit, n_boot=1000, **kwargs):
-    raise NotImplementedError(
-        "bootstrap_averaged is a V2 covariate hook (spec §10): user-supplied `fit` refit "
-        "in each replicate is not implemented yet")
+def _cov_codes(s, covariate):
+    import numpy as np
+    import pandas as pd
+
+    if isinstance(s.dtype, pd.CategoricalDtype):
+        s = s.cat.codes
+    vals = np.asarray(s)
+    if vals.dtype.kind not in "iuf" or np.isnan(vals.astype(float)).any() or (vals < 0).any() \
+            or (vals != np.floor(vals)).any():
+        raise EngineError([_diag("X001", f"covariate {covariate!r} must hold zero-based integer "
+                                         "levels (or be categorical)")])
+    return vals.astype(int)
 
 
-def covariate_bounds(m, covariate, role="ancillary", data=None, levels=None, samples=200, seed=1):
-    """cm (marginal), ca (averaged), co (optimal) side by side (§10).
+def average_bounds_discrete(b, covariate, data, levels=None, n_boot=0, level=0.95,
+                            method="percentile", seed=None, strata=None):
+    """Discrete covariate: symbolic average, estimate and bootstrap in one call (§10).
+
+    A wrapper over the symbolic average of `average_bounds`: builds `Lbar = sum_s p(S=s) L_s`,
+    evaluates it at `data` (one row per unit, the base variables plus the covariate column) and
+    optionally bootstraps over rows. The estimate equals
+    `average_bounds_predicted(b, stratified_predictions(b, data, covariate))`.
+    """
+    import pandas as pd
+
+    _check_bounds(b)
+    covariate = _cov_name(covariate)
+    if not isinstance(data, pd.DataFrame) or covariate not in data.columns:
+        raise EngineError([_diag("X001", "`data` must be a DataFrame with a column named by `covariate`")])
+    data = data.copy()
+    data[covariate] = _cov_codes(data[covariate], covariate)
+    if levels is None:
+        levels = int(data[covariate].max()) + 1
+    avg = average_bounds(b, covariate, levels)
+    est = evaluate(avg, data=data)
+    boot = None
+    if n_boot > 0:
+        boot = bootstrap(avg, data=data, n_boot=n_boot, level=level, method=method, seed=seed,
+                         strata=strata)
+    return DiscreteAverage(avg, est, boot)
+
+
+def stratified_predictions(b, data, covariate):
+    """Per-unit observable probabilities estimated within each unit's own stratum S = S_i (§10).
+
+    Use as the `fit` of `bootstrap_averaged` when S is discrete; its `average_bounds_predicted`
+    equals the symbolic average of `average_bounds` at the data. Returns a DataFrame with one
+    row per unit and one column per observable of `b`.
+    """
+    import numpy as np
+    import pandas as pd
+
+    _check_bounds(b)
+    covariate = _cov_name(covariate)
+    if not isinstance(data, pd.DataFrame) or covariate not in data.columns:
+        raise EngineError([_diag("X001", "`data` must be a DataFrame with a column named by `covariate`")])
+    ids = b.observables
+    s = data[covariate].to_numpy()
+    out = np.full((len(data), len(ids)), np.nan)
+    rest = data.drop(columns=[covariate])
+    for lv in pd.unique(s):
+        rows = np.flatnonzero(s == lv)
+        p = observable_probs(b, data=rest.iloc[rows])
+        out[rows, :] = [float(p[nm]) for nm in ids]
+    return pd.DataFrame(out, columns=ids, index=data.index)
+
+
+class _AvgPrep:
+    """What a numeric evaluation needs from a plain affine bound, extracted once."""
+
+    def __init__(self, b):
+        import numpy as np
+
+        r = b.result
+        lo, up = r.get("lower") or {}, r.get("upper") or {}
+        if lo.get("kind") == "average" or up.get("kind") == "average":
+            raise EngineError([_diag("X001", "`b` is already covariate-averaged; give the base bound "
+                                             "(without S)")])
+        if r.get("parameters"):
+            raise EngineError([_diag("X001", "bounds with free parameters are not supported here; "
+                                             "fix the parameters first")])
+        obs = r.get("observables") or {}
+        self.ids = list(obs)
+        self.display = [str(o.get("display") or "") for o in obs.values()]
+        pos = {nm: i for i, nm in enumerate(self.ids)}
+
+        def affine(items):
+            const = np.array([float(Fraction(str(t.get("constant", "0")))) for t in items])
+            coef = np.zeros((len(self.ids), len(items)))
+            for j, t in enumerate(items):
+                for nm, v in (t.get("coefficients") or {}).items():
+                    coef[pos[nm], j] = float(Fraction(str(v)))
+            return const, coef
+
+        self.lower = affine(lo.get("terms") or [])
+        self.upper = affine(up.get("terms") or [])
+        self.lower_kind = lo.get("kind")
+        self.upper_kind = up.get("kind")
+        cons = r.get("observable_constraints") or []
+        self.con_const, self.con_coef = affine(cons)
+        self.con_eq = np.array([c.get("relation") == "==" for c in cons], dtype=bool)
+        groups = {}
+        for i, o in enumerate(obs.values()):
+            given = o.get("given") or {}
+            key = ",".join(f"{k}={given[k]}" for k in sorted(given))
+            groups.setdefault(key, []).append(i)
+        self.groups = list(groups.values())
+
+
+def _avg_matrix(b, prep, predictions, check, tol):
+    import numpy as np
+    import pandas as pd
+
+    if isinstance(predictions, dict):
+        predictions = pd.DataFrame(predictions)
+    if isinstance(predictions, np.ndarray) or not isinstance(predictions, pd.DataFrame) \
+            or predictions.shape[1] == 0:
+        raise EngineError([_diag("X001", "`predictions` must be a DataFrame (or a dict of columns) "
+                                         "with one column per observable")])
+    nm = _translate_names(b, [str(c) for c in predictions.columns])
+    nm = [prep.ids[prep.display.index(x)] if x in prep.display else x for x in nm]
+    if len(set(nm)) != len(nm):
+        raise EngineError([_diag("X001", "`predictions` has duplicate observable columns")])
+    unknown = [x for x in nm if x not in prep.ids]
+    if unknown:
+        raise EngineError([_diag("X001", "`predictions` has columns that are not observables of the "
+                                         f"bound: {', '.join(unknown[:5])}")])
+    missing = [x for x in prep.ids if x not in nm]
+    if missing:
+        raise EngineError([_diag("X001", f"`predictions` lacks observable columns: {', '.join(missing[:5])}")])
+    try:
+        P = predictions.to_numpy(dtype=float)
+    except (TypeError, ValueError):
+        raise EngineError([_diag("X001", "`predictions` columns must be numeric")]) from None
+    P = P[:, [nm.index(x) for x in prep.ids]]
+    if P.shape[0] == 0:
+        raise EngineError([_diag("X001", "`predictions` has no rows")])
+    if not np.isfinite(P).all():
+        raise EngineError([_diag("X001", "`predictions` must be finite (no NaN)")])
+    if check:
+        if (P < -tol).any() or (P > 1 + tol).any():
+            raise EngineError([_diag("X001", "`predictions` must be probabilities in [0, 1]")])
+        for g in prep.groups:
+            s = P[:, g].sum(axis=1)
+            bad = np.flatnonzero(np.abs(s - 1) > tol)
+            if bad.size:
+                raise EngineError([_diag("X001", "predicted probabilities must sum to 1 within each "
+                                                 f"conditioning stratum; row {int(bad[0]) + 1} sums to "
+                                                 f"{s[bad[0]]:.8g} (tolerance {tol:g}). Pass "
+                                                 "`check=False` to skip this check.")])
+    return P
+
+
+def _eval_side(P, affine, kind):
+    const, coef = affine
+    M = P @ coef + const
+    return M.max(axis=1) if kind == "max" else M.min(axis=1)
+
+
+def _unit_bounds(prep, P, tol):
+    import numpy as np
+
+    valid = np.ones(P.shape[0], dtype=bool)
+    if prep.con_coef.shape[1]:
+        V = P @ prep.con_coef + prep.con_const
+        ok = np.where(prep.con_eq, np.abs(V) <= tol, V >= -tol)
+        valid = ok.all(axis=1)
+    return (_eval_side(P, prep.lower, prep.lower_kind), _eval_side(P, prep.upper, prep.upper_kind),
+            valid)
+
+
+def _check_weights(weights, n):
+    import numpy as np
+
+    if weights is None:
+        return np.ones(n)
+    w = np.asarray(weights, dtype=float)
+    if w.ndim != 1 or w.shape[0] != n or not np.isfinite(w).all() or (w < 0).any() or w.sum() <= 0:
+        raise EngineError([_diag("X001", "`weights` must be one non-negative finite number per unit "
+                                         "with a positive sum")])
+    return w
+
+
+class AveragedBounds:
+    """Covariate-averaged bounds from fitted conditional probabilities (§10).
+
+    `lower` and `upper` are `n^-1 sum_i L(p_hat(. | S_i))` (weighted if weights were given);
+    `unit` is a DataFrame of the per-unit `lower`, `upper` and `valid` (the unit's predicted
+    distribution satisfies the model's testable implications); `n_invalid` counts the units
+    where it does not.
+    """
+
+    def __init__(self, lower, upper, n, weights, unit):
+        self.lower = lower
+        self.upper = upper
+        self.n = n
+        self.weights = weights
+        self.unit = unit
+
+    @property
+    def n_invalid(self):
+        return int((~self.unit["valid"]).sum())
+
+    def __repr__(self):
+        s = (f"<AveragedBounds n={self.n} lower={self.lower:.6g} upper={self.upper:.6g}"
+             f"{f' ({self.n_invalid} invalid units)' if self.n_invalid else ''}>")
+        return s
+
+
+def average_bounds_predicted(b, predictions, weights=None, check=True, tol=1e-6):
+    """Covariate-averaged bounds from fitted conditional probabilities (spec §10).
+
+    `predictions` has one row per unit and one column per observable of `b`, named by the
+    identifier form (`p_X_1_Y_0__Z_1`; the display form is accepted too): the fitted
+    probability of that observable event at the unit's `S_i` (and, for observables with a
+    conditioning set such as Z, conditional on it). Probabilities that share a conditioning set
+    must sum to one within each unit (`check`). Returns an `AveragedBounds` holding
+    `n^-1 sum_i L(p_hat(. | S_i))` and its upper counterpart, in double precision. With constant
+    predictions the result equals the base bound at that distribution (`evaluate`).
+    `weights` are optional non-negative unit weights (the average is weighted and normalized).
+    """
+    import pandas as pd
+
+    _check_bounds(b)
+    prep = _AvgPrep(b)
+    P = _avg_matrix(b, prep, predictions, check, tol)
+    w = _check_weights(weights, P.shape[0])
+    lo, up, valid = _unit_bounds(prep, P, tol)
+    wn = w / w.sum()
+    unit = pd.DataFrame({"lower": lo, "upper": up, "valid": valid})
+    return AveragedBounds(float(wn @ lo), float(wn @ up), P.shape[0], w, unit)
+
+
+def bootstrap_averaged(b, data, fit, n_boot=1000, level=0.95, method="percentile", strata=None,
+                       weights=None, seed=None, on_error="error", check=True, tol=1e-6, **fit_kwargs):
+    """Bootstrap for covariate-averaged bounds (spec §10).
+
+    Nonparametric bootstrap over the rows of `data` (a DataFrame) with the user's `fit` refit in
+    every replicate: each replicate resamples units with replacement, calls
+    `fit(data_star, **fit_kwargs)` and averages the bound over the returned predictions. The
+    percentile (or `basic`) interval of the replicate lower bounds is the confidence interval for
+    the lower bound, likewise for the upper bound (the convention of `bootstrap`).
+
+    `fit(data)` must return the predictions for the rows of the DataFrame it is given, same rows
+    and order: a DataFrame with one column per observable (see `average_bounds_predicted`).
+    `strata` (column names) resamples within strata; `weights` is a column name or one weight per
+    row, resampled with the rows. `on_error="skip"` drops failing replicates (counted in
+    `n_failed`, with a warning) instead of stopping. Returns a `BootstrapResult` with `estimate`
+    (the `AveragedBounds` at the original data) and `n_failed` added. The interval reflects
+    sampling variability of the fitted model and of the S distribution, not misspecification.
+    """
+    import numpy as np
+    import pandas as pd
+
+    _check_bounds(b)
+    prep = _AvgPrep(b)
+    if method not in ("percentile", "basic"):
+        raise EngineError([_diag("X001", f"unknown method {method!r}")])
+    if on_error not in ("error", "skip"):
+        raise EngineError([_diag("X001", f"unknown on_error {on_error!r}")])
+    if not isinstance(data, pd.DataFrame) or len(data) == 0:
+        raise EngineError([_diag("X001", "`data` must be a DataFrame with at least one row")])
+    if not callable(fit):
+        raise EngineError([_diag("X001", "`fit` must be callable: fit(data) -> predictions")])
+    if isinstance(n_boot, bool) or not isinstance(n_boot, numbers.Integral) or n_boot < 1:
+        raise EngineError([_diag("X001", "`n_boot` must be a positive integer")])
+    if not (0 < level < 1):
+        raise EngineError([_diag("X001", "`level` must be between 0 and 1")])
+    strata = list(strata) if strata else None
+    if strata and (any(s not in data.columns for s in strata) or data[strata].isna().any().any()):
+        raise EngineError([_diag("X001", "`strata` must name non-missing columns of `data`")])
+    if isinstance(weights, str) and weights in data.columns:
+        weights = data[weights].to_numpy()
+    n = len(data)
+    w = _check_weights(weights, n)
+    rng = np.random.default_rng(seed)
+
+    def run(d, wd):
+        preds = fit(d, **fit_kwargs)
+        if isinstance(preds, dict):
+            preds = pd.DataFrame(preds)
+        if not isinstance(preds, pd.DataFrame) or len(preds) != len(d):
+            got = len(preds) if hasattr(preds, "__len__") else type(preds).__name__
+            raise EngineError([_diag("X001", "`fit` must return one row of predictions per row of "
+                                             f"its data ({len(d)}), got {got}")])
+        P = _avg_matrix(b, prep, preds.reset_index(drop=True), check, tol)
+        lo, up, valid = _unit_bounds(prep, P, tol)
+        wn = wd / wd.sum()
+        return float(wn @ lo), float(wn @ up), lo, up, valid
+
+    lo0, up0, ulo, uup, uvalid = run(data.reset_index(drop=True), w)
+    estimate = AveragedBounds(lo0, up0, n, w, pd.DataFrame({"lower": ulo, "upper": uup, "valid": uvalid}))
+    if strata:
+        groups = [np.asarray(ix) for ix in data.groupby(strata, sort=False).indices.values()]
+    else:
+        groups = [np.arange(n)]
+    lo = np.full(n_boot, np.nan)
+    up = np.full(n_boot, np.nan)
+    errors = []
+    for r in range(n_boot):
+        idx = np.concatenate([g[rng.integers(0, len(g), len(g))] for g in groups])
+        d = data.iloc[idx].reset_index(drop=True)
+        try:
+            lo[r], up[r], *_ = run(d, w[idx])
+        except Exception as e:  # the user's fit may raise anything
+            if on_error == "error":
+                raise EngineError([_diag("X001", f"bootstrap replicate {r + 1} failed: {e}")]) from e
+            errors.append(str(e))
+    defined = ~np.isnan(lo)
+    n_failed = int((~defined).sum())
+    if n_failed:
+        warnings.warn(f"{n_failed} of {n_boot} bootstrap replicates failed and were dropped "
+                      f"(first error: {errors[0]})", stacklevel=2)
+    if not defined.any():
+        raise EngineError([_diag("X001", "every bootstrap replicate failed")])
+    a = (1 - level) / 2
+    qs = np.quantile(lo[defined], [a, 1 - a])
+    qu = np.quantile(up[defined], [a, 1 - a])
+    if method == "basic":
+        qs = 2 * lo0 - qs[::-1]
+        qu = 2 * up0 - qu[::-1]
+    ci = {"lower": {"lo": float(qs[0]), "hi": float(qs[1])},
+          "upper": {"lo": float(qu[0]), "hi": float(qu[1])}}
+    res = BootstrapResult({"lower": lo0, "upper": up0}, ci, level, method, n_boot, strata, None,
+                          pd.DataFrame({"lower": lo, "upper": up, "defined": defined}))
+    res.estimate = estimate
+    res.n_failed = n_failed
+    return res
+
+
+class CovariateBounds:
+    """cm (marginal), ca (averaged) and co (optimal) side by side, with audits (§10).
+
+    Attributes: `covariate`, `role`, `levels`, `cm`, `ca` (`Bounds`), `co` (`Bounds` or `None`),
+    `co_status` (`"available"`/`"unavailable"`), `co_label`, `co_diagnostics`, `co_reason`, `hint`,
+    `at_data`, `audit`, `verdicts`, `notes` and `raw`, the engine result. `result["audit"]`
+    also works (the raw dict).
+    """
+
+    def __init__(self, raw):
+        co = raw.get("co") or {}
+        self.raw = raw
+        self.covariate = raw.get("covariate")
+        self.role = raw.get("role")
+        self.levels = raw.get("levels")
+        self.cm = _new_bounds(raw["cm"])
+        self.ca = _new_bounds(raw["ca"])
+        self.co_status = co.get("status", "unavailable")
+        self.co = _new_bounds(co["result"]) if self.co_status == "available" else None
+        self.co_label = co.get("label")
+        self.co_diagnostics = co.get("diagnostics")
+        self.co_reason = co.get("reason")
+        self.hint = raw.get("hint")
+        self.at_data = raw.get("at_data")
+        self.audit = raw.get("audit")
+        self.verdicts = raw.get("verdicts")
+        self.notes = raw.get("notes")
+
+    def __getitem__(self, key):
+        return self.raw[key]
+
+    def get(self, key, default=None):
+        return self.raw.get(key, default)
+
+    def __contains__(self, key):
+        return key in self.raw
+
+    def __repr__(self):
+        def size(b):
+            def side(s):
+                r = b.result.get(s) or {}
+                return (f"{len(r.get('strata') or [])} strata" if r.get("kind") == "average"
+                        else f"{len(r.get('terms') or [])} terms")
+            return f"lower {side('lower')}, upper {side('upper')}"
+
+        lines = [f"Covariate {self.covariate} ({self.role} role, {self.levels} levels)",
+                 f"  cm (marginal): {size(self.cm)}", f"  ca (averaged): {size(self.ca)}",
+                 "  co (optimal):  " + (f"{self.co_label}, {size(self.co)}" if self.co is not None
+                                        else f"unavailable ({self.co_reason or 'see co_diagnostics'})")]
+        lines += [f"  - {v}" for v in (self.verdicts or {}).values()]
+        return "\n".join(lines)
+
+
+def _cov_data(data, counts):
+    """Data/counts -> the engine's table (`{"rows": ...}` / `{"counts": ...}`) over the observed variables."""
+    import pandas as pd
+
+    if data is not None and counts is not None:
+        raise EngineError([_diag("X001", "give at most one of `data` and `counts`")])
+    if isinstance(data, dict):
+        return data
+    if data is not None:
+        return {"rows": _table_json(data, None, None)}
+    if counts is not None:
+        frame, weight = _counts_frame(counts, None) if isinstance(counts, pd.DataFrame) else (counts, None)
+        return {"counts": _table_json(frame, weight, None)}
+    return None
+
+
+def covariate_bounds(m, covariate, role=None, data=None, levels=None, samples=200, seed=1,
+                     base=None, counts=None):
+    """cm (marginal), ca (averaged), co (optimal) side by side, with audits (§10).
 
     Implemented through the engine's `covariates` call (`co_cov::api::covariates`).
-    `data` is an engine data table (`{"counts": ...}` or `{"rows": ...}` over the
-    observed variables including S); `levels` is the covariate's level count,
-    required for role `"ancillary"`. The engine infers the role from whether the
-    model contains the covariate; `role` is accepted for spec compatibility.
+    Two ways to specify the model: *placed* (`m` is the S-augmented model containing `covariate`;
+    give the base model without S as `base`, or it is derived by deleting S) and *ancillary* (`m`
+    is the base model without S and `levels` gives the number of levels of S; only cm and ca). The
+    role follows from whether `m` contains the covariate; `role` is checked against it if given.
+    `data` (a DataFrame of units over the observed variables including S, or an engine table) or
+    `counts` compare the bounds at data. co is computed only when the S-augmented model is
+    admissible in 2.0; otherwise `co_status == "unavailable"` with the engine's diagnostics.
+    Returns a `CovariateBounds`.
     """
     _check_model(m)
+    covariate = _cov_name(covariate)
+    in_model = covariate in [v["name"] for v in m.document.get("variables", [])]
+    if role is not None:
+        if role not in ("placed", "ancillary"):
+            raise EngineError([_diag("X001", "`role` must be 'placed' or 'ancillary'")])
+        if (role == "placed") != in_model:
+            raise EngineError([_diag("X001", f"role {role!r} does not match the model: it "
+                                             f"{'contains' if in_model else 'does not contain'} "
+                                             f"the covariate {covariate!r}")])
+    if not in_model and levels is None:
+        raise EngineError([_diag("X001", "`levels` (the number of levels of the covariate) is "
+                                         "required when the model does not contain it")])
     req = {"api_version": "1", "op": "covariates",
-           "model": json.loads(m.json), "covariate": str(covariate),
-           "samples": samples, "seed": seed}
+           "model": json.loads(m.json), "covariate": covariate,
+           "samples": int(samples), "seed": int(seed)}
+    if base is not None:
+        _check_model(base)
+        req["base"] = json.loads(base.json)
     if levels is not None:
         req["levels"] = int(levels)
-    if data is not None:
-        req["data"] = data
+    table = _cov_data(data, counts)
+    if table is not None:
+        req["data"] = table
     out = _call_raw(**req)
     if not out.get("ok"):
         raise EngineError(out.get("diagnostics") or [])
-    return out["result"]
+    return CovariateBounds(out["result"])
 
 
-def audit_covariate(m, covariate, probs=None, n_sample=100, seed=1):
-    """Prop. 2 sharpness audit and validity audit (§10): the `audit` of `covariate_bounds`."""
-    analysis = covariate_bounds(m, covariate, samples=n_sample, seed=seed)
-    return analysis.get("audit")
+def audit_covariate(m, covariate, probs=None, n_sample=100, seed=1, **kwargs):
+    """Prop. 2 sharpness audit and validity audit (§10): the `audit` of `covariate_bounds`.
+
+    `probs` is an optional joint distribution over the observed variables including S (a
+    DataFrame with one column per variable and a `prob` column); the engine then also compares cm,
+    ca and co at it. Other keyword arguments go to `covariate_bounds` (`base`, `levels`).
+    """
+    return covariate_bounds(m, covariate, counts=probs, samples=n_sample, seed=seed,
+                            **kwargs).audit
 
 
 # ------------------------------------------------------------------ IO (spec §11)

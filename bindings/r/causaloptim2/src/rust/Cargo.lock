@@ -84,6 +84,7 @@ version = "0.1.0"
 dependencies = [
  "co-bounds",
  "co-cert",
+ "co-cov",
  "co-lp",
  "co-model",
  "co-query",
@@ -150,6 +151,18 @@ name = "co-cert"
 version = "0.1.0"
 dependencies = [
  "co-bounds",
+ "co-lp",
+ "co-model",
+ "num-traits",
+ "serde_json",
+]
+
+[[package]]
+name = "co-cov"
+version = "0.1.0"
+dependencies = [
+ "co-bounds",
+ "co-cert",
  "co-lp",
  "co-model",
  "num-traits",

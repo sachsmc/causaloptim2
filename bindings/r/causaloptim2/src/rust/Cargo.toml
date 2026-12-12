@@ -12,6 +12,7 @@ name = "causaloptim2"
 [dependencies]
 co-bounds = { path = "crates/co-bounds", features = ["cdd", "lrs"] }
 co-cert = { path = "crates/co-cert" }
+co-cov = { path = "crates/co-cov" }
 co-lp = { path = "crates/co-lp" }
 co-model = { path = "crates/co-model" }
 co-query = { path = "crates/co-query" }

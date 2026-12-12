@@ -1,0 +1,42 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Balke-Pearl IV: the base model of the Jonzon et al. (2025) covariate settings",
+    "description": "Z -> X -> Y with X and Y confounded; the covariate-marginal bound cm of every setting a-f.",
+    "citation": "Jonzon, Gabriel, Sjolander & Sachs (2025), arXiv:2502.03156v2, Section 5 and 6"
+  },
+  "variables": [
+    {
+      "name": "Z",
+      "levels": 2
+    },
+    {
+      "name": "X",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "Z",
+      "to": "X"
+    },
+    {
+      "from": "X",
+      "to": "Y"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "X",
+        "Y"
+      ],
+      "name": "Ur"
+    }
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

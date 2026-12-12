@@ -38,12 +38,13 @@
 
 use std::collections::BTreeMap;
 
-use co_bounds::eval::{distributions_from_json, evaluate, evaluate_with_parameters};
+use co_bounds::eval::{distributions_from_json, evaluate, evaluate_any, evaluate_with_parameters};
 use co_bounds::num::{self, Q};
 use co_bounds::{
     export, matrices, solve, text, AutoBackend, BackendChoice, BoundResult, CddBackend,
     DualProblem, Side, SolveOptions,
 };
+use co_cov::{average_bounds, condition_bounds};
 use co_lp::{compile, CompileOptions, Diagnostic};
 use co_model::Model;
 use extendr_api::prelude::*;
@@ -422,8 +423,44 @@ fn op_solve_at(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
 }
 
 fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
-    let b = parse_bounds(&req["bounds"])?;
     let exact = req["exact"].as_bool().unwrap_or(false);
+    // Covariate-averaged results (schema 1.1) evaluate per stratum.
+    if parse_bounds(&req["bounds"]).is_err() {
+        let text = match &req["bounds"] {
+            Value::String(s) => s.clone(),
+            other => other.to_string(),
+        };
+        if let Ok(any) = BoundResult::from_json_any(&text) {
+            let dists = distributions_from_json(&any, &req["data"])
+                .map_err(|e| vec![err_value("E001", e)])?;
+            let mut rows = Vec::with_capacity(dists.len());
+            for p in &dists {
+                let row = evaluate_any(&any, p).map_err(|e| vec![err_value("E002", e)])?;
+                let mut v = row.to_json(exact);
+                if let Some(o) = v.as_object_mut() {
+                    o.insert(
+                        "p".into(),
+                        json!(p
+                            .iter()
+                            .map(|(k, q)| {
+                                (
+                                    k.clone(),
+                                    if exact {
+                                        json!(format_q(q))
+                                    } else {
+                                        json!(num::to_f64(q))
+                                    },
+                                )
+                            })
+                            .collect::<serde_json::Map<String, Value>>()),
+                    );
+                }
+                rows.push(v);
+            }
+            return Ok((json!({"rows": rows}), vec![]));
+        }
+    }
+    let b = parse_bounds(&req["bounds"])?;
     let dists =
         distributions_from_json(&b, &req["data"]).map_err(|e| vec![err_value("E001", e)])?;
     let mut rows = Vec::with_capacity(dists.len());
@@ -1216,6 +1253,28 @@ fn op_version(_req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     ))
 }
 
+fn op_condition_bounds(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let b = parse_bounds(&req["bounds"])?;
+    let covariate = req["covariate"].as_str().unwrap_or("");
+    let level = req["level"].as_u64().unwrap_or(0) as u32;
+    let out = condition_bounds(&b, covariate, level)
+        .map_err(|e| vec![err_value("V501", e.to_string())])?;
+    serde_json::to_value(&out)
+        .map_err(|e| vec![err_value("X001", e.to_string())])
+        .map(|v| (v, vec![]))
+}
+
+fn op_average_bounds(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
+    let b = parse_bounds(&req["bounds"])?;
+    let covariate = req["covariate"].as_str().unwrap_or("");
+    let levels = req["levels"].as_u64().unwrap_or(0) as u32;
+    let out = average_bounds(&b, covariate, levels)
+        .map_err(|e| vec![err_value("V501", e.to_string())])?;
+    serde_json::to_value(&out)
+        .map_err(|e| vec![err_value("X001", e.to_string())])
+        .map(|v| (v, vec![]))
+}
+
 // ---------------------------------------------------------------------------- entry point
 
 fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
@@ -1229,8 +1288,11 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             };
             let b = co_bounds::AnyBoundResult::from_json_any(&text)
                 .map_err(|e| vec![err_value("M001", format!("invalid bound result: {e}"))])?;
-            Ok((json!({"model_json": b.model.map(|m| m.to_string())}), vec![]))
-        },
+            Ok((
+                json!({"model_json": b.model.map(|m| m.to_string())}),
+                vec![],
+            ))
+        }
         "compile" => op_compile(req),
         "check" => inspection::check(req),
         "query_paths" => inspection::query_paths(req),
@@ -1249,6 +1311,8 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         "verify" => op_verify(req),
         "parse" => op_parse(req),
         "version" => op_version(req),
+        "condition_bounds" => op_condition_bounds(req),
+        "average_bounds" => op_average_bounds(req),
         other => Err(vec![err_value("X001", format!("unknown op {other:?}"))]),
     }
 }
@@ -1258,6 +1322,13 @@ fn dispatch(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
 /// @export
 #[extendr]
 fn co_api(request: String) -> String {
+    // The covariate analysis has its own envelope (spec/api.md §12); pass it through.
+    if request.contains("\"covariates\"") {
+        let probe: Value = serde_json::from_str(&request).unwrap_or(Value::Null);
+        if probe["op"].as_str() == Some("covariates") {
+            return co_cov::api::covariates(&request, &CddBackend);
+        }
+    }
     let req: Value = match serde_json::from_str(&request) {
         Ok(v) => v,
         Err(e) => {
@@ -1280,7 +1351,10 @@ fn co_api(request: String) -> String {
 fn co_bounds_text(bounds_json: String) -> String {
     match BoundResult::from_json_str(&bounds_json) {
         Ok(b) => text::render(&b),
-        Err(e) => format!("invalid bound result: {e}"),
+        Err(e) => match BoundResult::from_json_any(&bounds_json) {
+            Ok(any) => text::render_any(&any),
+            Err(_) => format!("invalid bound result: {e}"),
+        },
     }
 }
 
