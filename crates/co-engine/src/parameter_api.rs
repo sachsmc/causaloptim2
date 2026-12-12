@@ -82,6 +82,12 @@ fn parse_map(value: &Value) -> Result<Point, String> {
     map.iter()
         .map(|(name, value)| {
             let number = match value {
+                // Decimal notation is user input, not a serialized bound-result rational.
+                // Keep integer and fraction strings canonical as specified by the wire
+                // contract, while extending it to exact finite decimal notation.
+                Value::String(s) if !s.contains('/') && s.contains(['.', 'e', 'E']) => {
+                    num::parse_lenient(s)
+                }
                 Value::String(s) => num::parse_canonical(s),
                 Value::Number(n) => num::parse_lenient(&n.to_string()),
                 other => Err(format!(

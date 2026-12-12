@@ -349,8 +349,12 @@ the JSON form mirrors. Python's per-point `error` is a `co.EngineError` carrying
 (`infeasible` vs `invalid`), whereas R's is the message string.
 
 **Parameter maps.** A parameter map is a JSON object keyed by parameter name: `{"delta": "1/2", "unused": "1/4"}`.
-Values are canonical rational strings (`"p/q"`, `"1/2"`) or JSON numbers, which the engine reads as exact decimals
-(`0.1` → `1/10`); `exact` selects the *output* encoding only. A map must contain every parameter declared by the
+Values are canonical integer or rational strings (`"0"`, `"1/2"`), finite decimal strings (including exponent notation,
+such as `"0.25"` or `"2.5e-1"`), or JSON numbers. Decimal input is read exactly without binary floating-point
+conversion (`"0.1"` or `0.1` → `1/10`); string fractions remain canonical and reduced (`"2/4"` is invalid).
+Decimal strings use the user-data parser, including its optional sign, surrounding whitespace, and exponent magnitude
+limit of 4096. They are exact inputs, not eligible for probability snapping; `exact` selects the *output* encoding
+only. A map must contain every parameter declared by the
 bound result and no others — missing or unknown names are point errors (code `invalid`), and parameter defaults are
 never substituted. `probabilities` obeys the same encoding rules and must contain exactly the result's observables.
 
