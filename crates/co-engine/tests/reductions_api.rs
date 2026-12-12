@@ -19,6 +19,41 @@ fn solve(model: &Value, options: Value) -> Value {
     result["result"].clone()
 }
 #[test]
+fn pruning_budget_fallback_is_atomic_and_warns() {
+    let m = model();
+    let expected = solve(&m, json!({"prune": false}));
+    let response = call(
+        api::solve,
+        json!({"api_version":"1", "model":m, "options":{"prune":true, "prune_budget":0}}),
+    );
+    assert_eq!(response["ok"], true, "{response}");
+    let b = &response["result"];
+    assert_eq!(b["lower"], expected["lower"]);
+    assert_eq!(b["upper"], expected["upper"]);
+    assert_eq!(b["provenance"]["options"]["prune"], false);
+    assert_eq!(
+        b["provenance"]["options"]["prune_skipped_reason"],
+        "budget_exceeded"
+    );
+    assert_eq!(b["provenance"]["options"]["prune_budget"], 0);
+    assert!(
+        response["diagnostics"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["code"] == "W302" && d["severity"] == "warning"),
+        "{response}"
+    );
+    for invalid in [json!(-1), json!(1.5), json!("100"), Value::Null] {
+        let response = call(
+            api::solve,
+            json!({"api_version":"1", "model":m, "options":{"prune_budget":invalid}}),
+        );
+        assert_eq!(response["ok"], false, "{response}");
+    }
+}
+
+#[test]
 fn pruning_hyperarc_and_certificates_compose() {
     let m = model();
     let default = solve(&m, json!({}));

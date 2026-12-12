@@ -76,7 +76,7 @@ export type CompileOptions = { hyperarc?: boolean, merge_columns?: boolean, };
 
 export type Backend = "auto" | "cddlib" | "lrslib" | "native";
 
-export type SolveOptions = { backend?: Backend, prune?: boolean, hyperarc?: boolean, certificates?: boolean, omit_model?: boolean, include_model?: boolean, timeout_ms?: number, };
+export type SolveOptions = { backend?: Backend, prune?: boolean, prune_budget?: number, hyperarc?: boolean, certificates?: boolean, omit_model?: boolean, include_model?: boolean, timeout_ms?: number, };
 
 export type ExplainStep = "response_types" | "p_matrix" | "alpha" | "lp" | "dual_vertices" | "term_map";
 

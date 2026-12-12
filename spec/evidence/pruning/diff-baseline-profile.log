@@ -1,0 +1,10 @@
+unpruned_seconds=721.875 cols=72 rows=96 constraints=0 terms_lower=64 terms_upper=46656
+lower seconds=0.002 calls=0 outcome=Ok(64)
+LP 1: dim=73 rows=46728 cells=3457872 (base/q constraints repeated each LP)
+LP 1 exact_cdd_and_checked_seconds=6.407
+LP 2: dim=73 rows=46728 cells=3457872 (base/q constraints repeated each LP)
+LP 2 exact_cdd_and_checked_seconds=5.894
+LP 3: dim=73 rows=46728 cells=3457872 (base/q constraints repeated each LP)
+LP 3 exact_cdd_and_checked_seconds=5.738
+LP 4: dim=73 rows=46728 cells=3457872 (base/q constraints repeated each LP)
+upper seconds=33.844 calls=4 outcome=Err(BackendError("profiler LP cap reached"))

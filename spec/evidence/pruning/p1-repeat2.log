@@ -1,0 +1,15 @@
+    Finished `bench` profile [optimized] target(s) in 0.14s
+     Running benches/corpus.rs (target/release/deps/corpus-bb37dda3396a9722)
+Benchmarking enum_lower/iv_y3_true
+Benchmarking enum_lower/iv_y3_true: Warming up for 1.0000 s
+
+Warning: Unable to complete 20 samples in 3.0s. You may wish to increase target time to 3.8s, enable flat sampling, or reduce sample count to 10.
+Benchmarking enum_lower/iv_y3_true: Collecting 20 samples in estimated 3.8318 s (210 iterations)
+Benchmarking enum_lower/iv_y3_true: Analyzing
+enum_lower/iv_y3_true   time:   [18.459 ms 18.779 ms 19.115 ms]
+
+12 informational benchmarks (cases with no 1.1.0 baseline; not gated)
+worst e2e: 0.366 (iv_z4)
+worst enum_lower: 0.827 (confounded_x3_2v1)
+worst enum_upper: 1.029 (iv_yx_order)
+106 checks, scale 1.146: PASS -> target/pruning/p1-combined-auto.md

@@ -15,6 +15,7 @@ solve(a, b, ...)
   hyperarc = FALSE,
   certificates = FALSE,
   timeout = Inf,
+  prune_budget = NULL,
   ...
 )
 }
@@ -39,6 +40,9 @@ models. This reduction still constructs full response types before grouping them
 
 \item{timeout}{Wall-clock limit in seconds, including startup of the isolated R worker used
 for finite limits. The default \code{Inf} solves in the current process.}
+
+\item{prune_budget}{Maximum estimated dense rational LP cells across both bounds. Exceeding
+it skips pruning of both sides with warning W302. NULL selects the engine default.}
 }
 \value{
 A \code{co_bounds} object: \code{result} (the parsed bound-result JSON), \code{json} (the exact JSON

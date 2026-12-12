@@ -96,9 +96,7 @@ to_json <- function(x, pretty = TRUE) {
       if (length(map)) enc$names_1x <- as.list(map)
       result$extensions[["x-causaloptim2-r-encoding"]] <- enc
     }
-    return(as.character(jsonlite::toJSON(result, auto_unbox = TRUE, null = "null",
-      pretty = pretty, digits = NA
-    )))
+    return(.co_json_budget(result, c("provenance", "options"), pretty = pretty))
   }
   stop("`x` must be a co_model or a co_bounds", call. = FALSE)
 }

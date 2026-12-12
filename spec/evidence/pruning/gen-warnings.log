@@ -1,0 +1,4 @@
+info[M112] /sides: The sides override puts G and H on the outcome side; the automatic assignment would put them on the conditioning side. A smaller outcome side can give tighter bounds.
+  fix: Remove the sides override and use the automatic assignment.
+info[M110]: Condition 4 merges all confounding on the outcome side into one latent common cause of G, H, Y and Z2. The drawn model asserts less: the engine adds confounding of {H, Y}, {G, Y}, {H, Z2}, {G, H} and {G, Z2}. The bounds remain valid, but sharpness is not guaranteed (Corollary 2).
+warning[W302]: Pruning skipped: estimated work 714706944 exceeds budget 4000000 (dense rational LP cells); both bounds are unpruned

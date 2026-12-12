@@ -1,0 +1,6 @@
+{"mode": "unpruned", "seconds": 1.5599831069994252, "prune": false, "warning_W302": false, "terms": [256, 4096]}
+{"mode": "default", "seconds": 1.5514129910152406, "prune": false, "warning_W302": true, "terms": [256, 4096]}
+{"mode": "unpruned", "seconds": 1.626537450007163, "prune": false, "warning_W302": false, "terms": [256, 4096]}
+{"mode": "default", "seconds": 1.5887608740013093, "prune": false, "warning_W302": true, "terms": [256, 4096]}
+{"mode": "unpruned", "seconds": 1.5592208439775277, "prune": false, "warning_W302": false, "terms": [256, 4096]}
+{"mode": "default", "seconds": 1.569751233997522, "prune": false, "warning_W302": true, "terms": [256, 4096]}
