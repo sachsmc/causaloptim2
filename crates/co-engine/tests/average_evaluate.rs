@@ -259,6 +259,19 @@ fn nested_average_uses_recursive_schema_and_skips_only_zero_contexts() {
     b["lower"] = make_bound("max");
     b["upper"] = make_bound("min");
     b["observables"] = Value::Object(obs);
+    // The synthetic nested example replaces the original observables, so it must
+    // replace their normalization metadata too.
+    let mut groups = vec![vec!["p_W_0".to_string(), "p_W_1".to_string()]];
+    for w in 0..2 {
+        groups.push(vec![format!("p_Z_0__W_{w}"), format!("p_Z_1__W_{w}")]);
+        for z in 0..2 {
+            groups.push(vec![
+                format!("p_X_0__W_{w}_Z_{z}"),
+                format!("p_X_1__W_{w}_Z_{z}"),
+            ]);
+        }
+    }
+    b["extensions"] = json!({"x-normalized-observable-groups": groups});
     b["observable_constraints"] = json!([
         {"relation":">=","constant":"0","coefficients":{"p_X_0__W_0_Z_0":"1"}},
         {"relation":">=","constant":"0","coefficients":{"p_X_0__W_0_Z_1":"1"}},
@@ -270,10 +283,33 @@ fn nested_average_uses_recursive_schema_and_skips_only_zero_contexts() {
     let r = evaluate(&b, "probabilities", p.clone(), true);
     assert_eq!(r["ok"], true, "{r}");
     let row = &r["result"]["rows"][0];
+    assert_eq!(row["valid"], true);
     assert_eq!(row["lower"], "1/3");
     assert!(row["lower_detail"]["strata"][1]["bound"].is_null());
     assert!(row["lower_detail"]["strata"][0]["bound"]["strata"][1]["bound"].is_null());
     let _: types::AnyEvaluateResult = serde_json::from_value(r["result"].clone()).unwrap();
+    // Inner Z weights are normalized separately for each W, not summed globally.
+    let mut both = json!({"p_W_0":"1/2","p_W_1":"1/2"});
+    for w in 0..2 {
+        for z in 0..2 {
+            both[format!("p_Z_{z}__W_{w}")] = json!("1/2");
+            for x in 0..2 {
+                both[format!("p_X_{x}__W_{w}_Z_{z}")] = json!("1/2");
+            }
+        }
+    }
+    assert_eq!(
+        evaluate(&b, "probabilities", both.clone(), true)["result"]["rows"][0]["valid"],
+        true
+    );
+    both["p_Z_1__W_1"] = json!("0");
+    let invalid = evaluate(&b, "probabilities", both, true);
+    let invalid_row = &invalid["result"]["rows"][0];
+    assert_eq!(invalid_row["valid"], false, "{invalid}");
+    assert!(!invalid_row["probability_violations"]
+        .as_array()
+        .unwrap()
+        .is_empty());
     let mut missing = p;
     missing.as_object_mut().unwrap().remove("p_X_0__W_0_Z_0");
     assert_eq!(evaluate(&b, "probabilities", missing, true)["ok"], false);

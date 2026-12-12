@@ -27,7 +27,7 @@ fn worked_example_and_wire_types() {
     let points = json!([{"delta":"1/2","unused":"1/4"},{"delta":"0","unused":"1/4"},{"delta":0.5,"unused":0.5}]);
     let req = json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"points":points,"exact":true});
     let response = call(api::evaluate_parameter_grid, &req);
-    let row = json!({"lower":"-1/2","upper":"1/2","lower_term":1,"upper_term":4,"lower_active":[1,5,6,7],"upper_active":[4,5,6,7],"valid":true,"violations":[]});
+    let row = json!({"lower":"-1/2","upper":"1/2","lower_term":1,"upper_term":4,"lower_active":[1,5,6,7],"upper_active":[4,5,6,7],"valid":true,"violations":[],"probability_violations":[]});
     assert_eq!(
         response,
         json!({"api_version":"1","ok":true,"diagnostics":[],"result":{"points":[

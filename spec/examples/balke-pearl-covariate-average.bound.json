@@ -643,5 +643,37 @@
       "relax_sides": true
     },
     "note": "Covariate-averaged bound over S (2 levels) of the base bound of the model with the hash above (Jonzon et al. 2025, cards V1)"
+  },
+  "extensions": {
+    "x-normalized-observable-groups": [
+      [
+        "p_S_0",
+        "p_S_1"
+      ],
+      [
+        "p_X_0_Y_0__S_0_Z_0",
+        "p_X_1_Y_0__S_0_Z_0",
+        "p_X_0_Y_1__S_0_Z_0",
+        "p_X_1_Y_1__S_0_Z_0"
+      ],
+      [
+        "p_X_0_Y_0__S_0_Z_1",
+        "p_X_1_Y_0__S_0_Z_1",
+        "p_X_0_Y_1__S_0_Z_1",
+        "p_X_1_Y_1__S_0_Z_1"
+      ],
+      [
+        "p_X_0_Y_0__S_1_Z_0",
+        "p_X_1_Y_0__S_1_Z_0",
+        "p_X_0_Y_1__S_1_Z_0",
+        "p_X_1_Y_1__S_1_Z_0"
+      ],
+      [
+        "p_X_0_Y_0__S_1_Z_1",
+        "p_X_1_Y_0__S_1_Z_1",
+        "p_X_0_Y_1__S_1_Z_1",
+        "p_X_1_Y_1__S_1_Z_1"
+      ]
+    ]
   }
 }

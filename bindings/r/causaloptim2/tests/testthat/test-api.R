@@ -94,7 +94,7 @@ test_that("solve, accessors, print and format", {
 })
 
 test_that("evaluate on probabilities, counts and data", {
-  p <- stats::setNames(rep(1 / 8, 8), observables(b))
+  p <- stats::setNames(rep(1 / 4, 8), observables(b))
   ev <- evaluate(b, probs = p)
   expect_equal(nrow(ev), 1L)
   expect_true(all(c("lower", "upper", "lower_term", "upper_term", "valid", "violations") %in% names(ev)))
@@ -108,7 +108,7 @@ test_that("evaluate on probabilities, counts and data", {
   set.seed(1)
   d <- data.frame(X = rbinom(200, 1, 0.5), Y = rbinom(200, 1, 0.5), Z = rbinom(200, 1, 0.5))
   expect_equal(nrow(evaluate(b, data = d)), 1L)
-  df <- as.data.frame(matrix(rep(1 / 8, 16), nrow = 2, dimnames = list(NULL, observables(b))))
+  df <- as.data.frame(matrix(rep(1 / 4, 16), nrow = 2, dimnames = list(NULL, observables(b))))
   expect_equal(nrow(evaluate(b, probs = df)), 2L)
   expect_error(evaluate(b, probs = p, data = d), "exactly one")
   op <- observable_probs(b, counts = cnt)

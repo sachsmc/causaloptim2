@@ -129,7 +129,7 @@ def test_solve_accessors_print_and_format(iv_model, iv_bounds):
 # §4 evaluate
 def test_evaluate_on_probabilities_counts_and_data(iv_bounds):
     b = iv_bounds
-    p = {nm: "1/8" for nm in b.observables}
+    p = {nm: "1/4" for nm in b.observables}
     ev = co.evaluate(b, probs=p)
     assert len(ev) == 1
     assert ev.valid == [True]
@@ -143,8 +143,8 @@ def test_evaluate_on_probabilities_counts_and_data(iv_bounds):
     d = pd.DataFrame({"X": rng.integers(0, 2, 200), "Y": rng.integers(0, 2, 200),
                       "Z": rng.integers(0, 2, 200)})
     assert len(co.evaluate(b, data=d)) == 1
-    df = pd.DataFrame([[Fraction(1, 8)] * 8] * 2, columns=b.observables)
-    assert len(co.evaluate(b, probs=df)) == 2
+    df = pd.DataFrame([[Fraction(1, 4)] * 8] * 2, columns=b.observables)
+    assert co.evaluate(b, probs=df).valid == [True, True]
     with pytest.raises(co.EngineError, match="exactly one"):
         co.evaluate(b, probs=p, data=d)
     op = co.observable_probs(b, counts=cnt)
@@ -157,7 +157,26 @@ def test_evaluate_on_probabilities_counts_and_data(iv_bounds):
     # joint-probability table form of probs
     jt = pd.DataFrame({"X": [0] * 4 + [1] * 4, "Y": [0, 0, 1, 1] * 2, "Z": [0, 1] * 4,
                        "prob": [1 / 8] * 8})
-    assert len(co.evaluate(b, probs=jt)) == 1
+    assert co.evaluate(b, probs=jt).valid == [True]
+
+
+# Exact validity uses the shared evaluator, not just model implications.
+@pytest.mark.parametrize("mass,valid", [("2", False), ("1/2", False), ("1", True)])
+def test_exact_observable_simplex_and_diagnostics(mass, valid):
+    m = co.model("X -> Y; X <-> Y", query="ATE(X -> Y)")
+    b = co.solve(m)
+    p = {nm: "0" for nm in b.observables}
+    p["p_X_0_Y_0"] = mass
+    result = co.evaluate(b, probs=p, exact=True)
+    assert result.valid == [valid]
+    assert bool(result.probability_violations[0]) is not valid
+    assert result.violations == [[]]
+    if valid:
+        assert (result.lower[0], result.upper[0]) == (Fraction(0), Fraction(1))
+        assert Fraction(co.solve_at(m, p, exact=True)["lower"]) == 0
+    else:
+        with pytest.raises(co.EngineError):
+            co.solve_at(m, p, exact=True)
 
 
 # §5 bootstrap
@@ -268,7 +287,7 @@ def test_io_roundtrip(iv_model, iv_bounds, tmp_path):
     g = tmp_path / "b.json"
     co.write_bounds(iv_bounds, str(g))
     b2 = co.read_bounds(str(g))
-    p = {nm: "1/8" for nm in iv_bounds.observables}
+    p = {nm: "1/4" for nm in iv_bounds.observables}
     assert co.evaluate(b2, probs=p).lower == co.evaluate(iv_bounds, probs=p).lower
     m3 = co.from_json(co.to_json(iv_model))
     assert isinstance(m3, co.Model)

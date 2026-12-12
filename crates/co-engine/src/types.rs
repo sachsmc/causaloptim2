@@ -564,6 +564,9 @@ pub struct EvaluateRow {
     pub valid: bool,
     #[ts(type = "number[]")]
     pub violations: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub probability_violations: Option<Vec<String>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct EvaluateResult {
@@ -601,6 +604,9 @@ pub struct AverageEvaluateRow {
     pub valid: bool,
     #[ts(type = "number[]")]
     pub violations: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub probability_violations: Option<Vec<String>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(untagged)]
@@ -627,6 +633,9 @@ pub struct ParameterEvaluateRow {
     pub valid: bool,
     #[ts(type = "number[]")]
     pub violations: Vec<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[ts(optional)]
+    pub probability_violations: Option<Vec<String>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 #[serde(rename_all = "lowercase")]

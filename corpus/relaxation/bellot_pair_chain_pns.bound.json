@@ -210,5 +210,19 @@
       "redundancy": "duplicates",
       "relax_sides": true
     }
+  },
+  "extensions": {
+    "x-normalized-observable-groups": [
+      [
+        "p_W_0_X_0_Y_0",
+        "p_W_0_X_1_Y_0",
+        "p_W_1_X_0_Y_0",
+        "p_W_1_X_1_Y_0",
+        "p_W_0_X_0_Y_1",
+        "p_W_0_X_1_Y_1",
+        "p_W_1_X_0_Y_1",
+        "p_W_1_X_1_Y_1"
+      ]
+    ]
   }
 }

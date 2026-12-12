@@ -25,14 +25,20 @@
 #' @param probs,counts,data The data (see Details).
 #' @param exact Return `gmp::bigq` values instead of doubles.
 #' @return A `co_evaluation` data frame with one row per scenario: `lower`, `upper`, `lower_term`,
-#'   `upper_term` (index of the first active term), `valid` (every observable constraint holds
-#'   and no probability is negative) and `violations` (a list column of violated constraint
-#'   indices). The probability vector actually used is attached as the `p` attribute.
+#'   `upper_term` (index of the first active term), `valid` (standard probability checks and
+#'   all listed observable constraints hold), and `violations` (a list column of violated
+#'   model-specific constraint indices). Standard probability errors are separately attached
+#'   as the `probability_violations` attribute; `p` contains the probability vector used.
+#'   Normalization is checked exactly, including for double inputs converted to decimals;
+#'   near-one totals are not automatically rounded or normalized. Supply exact rational
+#'   strings or counts if floating-point rounding makes a stratum sum differ from one.
+#'   Older saved bounds lacking normalization metadata cannot detect all sub-unit totals;
+#'   re-solve the model to include the metadata.
 #' @seealso [check_observable_constraints()], [as_function()], [bootstrap()]
 #' @examples
 #' m <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
 #' b <- solve(m)
-#' p <- stats::setNames(rep(1 / 8, 8), observables(b))
+#' p <- stats::setNames(rep(1 / 4, 8), observables(b))
 #' evaluate(b, probs = p)
 #' @export
 evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE) {
@@ -62,6 +68,7 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     stringsAsFactors = FALSE
   )
   attr(out, "p") <- lapply(rows, function(r) .co_num_map(r$p, exact))
+  attr(out, "probability_violations") <- lapply(rows, function(r) as.character(unlist(r$probability_violations)))
   structure(out, class = c("co_evaluation", "data.frame"))
 }
 
@@ -72,6 +79,7 @@ evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE)
     valid = logical(), violations = I(list()), stringsAsFactors = FALSE
   )
   attr(out, "p") <- list()
+  attr(out, "probability_violations") <- list()
   structure(out, class = c("co_evaluation", "data.frame"))
 }
 
@@ -226,7 +234,9 @@ observable_probs <- function(x, counts = NULL, data = NULL, exact = FALSE) {
 #' Check the testable implications of a model at data
 #'
 #' Port of causaloptim 1.x `check_constraints_violated`: evaluates every observable constraint
-#' implied by the model at the given distribution(s) and reports which fail.
+#' implied by the model at the given distribution(s) and reports which fail. Standard
+#' probability checks, including normalization, are separate; see [evaluate()] and its
+#' `probability_violations` attribute.
 #'
 #' @param b A `co_bounds`.
 #' @param probs,counts,data As in [evaluate()].

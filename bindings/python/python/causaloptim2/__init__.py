@@ -1058,7 +1058,9 @@ class Evaluation:
 
     Columns: `lower`, `upper`, `lower_term`, `upper_term` (1-based indices, as in
     R), `valid`, `violations` (1-based indices). The probability vector actually
-    used is in `.p` (one dict per row). Convert with `.to_pandas()`.
+    used is in `.p` (one dict per row). Standard probability failures, separate
+    from testable implications, are in `.probability_violations`. Convert with
+    `.to_pandas()`.
     """
 
     def __init__(self, rows, p=None, exact=False):
@@ -1092,6 +1094,10 @@ class Evaluation:
     @property
     def violations(self):
         return self._col("violations")
+
+    @property
+    def probability_violations(self):
+        return self._col("probability_violations")
 
     def __len__(self):
         return len(self._rows)
@@ -1374,6 +1380,7 @@ def _evaluate_request(b, req, exact):
             "upper_term": ut + 1 if ut is not None else None,
             "valid": bool(r["valid"]),
             "violations": [int(v) + 1 for v in (r.get("violations") or [])],
+            "probability_violations": list(r.get("probability_violations") or []),
         })
         ps.append(_num_map(r.get("p") or {}, exact))
     return Evaluation(out, ps, exact)

@@ -26,5 +26,7 @@ violated constraint indices and the exact residuals are attached as the \code{vi
 }
 \description{
 Port of causaloptim 1.x \code{check_constraints_violated}: evaluates every observable constraint
-implied by the model at the given distribution(s) and reports which fail.
+implied by the model at the given distribution(s) and reports which fail. Standard
+probability checks, including normalization, are separate; see \code{\link[=evaluate]{evaluate()}} and its
+\code{probability_violations} attribute.
 }
