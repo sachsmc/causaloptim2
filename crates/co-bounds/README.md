@@ -135,7 +135,8 @@ cddlib, GPL-2.0-or-later), so a binary built with it is GPL-2.0-or-later (`LICEN
   six observation-regime cases `ods_*` and `iv_bivariate`, `iv_experimental_arm`, `iv_missing_*`; 2 with latent
   variables from fixtures in `tests/data` that use the `marginal` regime; report in `spec/reports/co-bounds-corpus.md`,
   regenerated with `CO_BOUNDS_UPDATE_REPORT=1 … --release`). `tests/data/interventional_direct_explicit.expected.json` is
-  1.x reference data written by `Rscript corpus/tools/extract_fixtures.R`.
+  1.x reference data written by `Rscript corpus/tools/extract_fixtures.R`. The 296-case corpus is split into a default
+  suite (294 cases) and a slow suite (`diff-253`, `diff-254`; `CO_SLOW_CORPUS=1`, or `all` for everything); see `corpus/README.md`.
 * `tests/observation.rs` (card X1): validity and tightness of every observation regime on 200 random instances each
   (`CO_X1_INSTANCES=<n>`), the semantics of the observation map against the joint model, experimental-arm testable
   implications, pooled tables (`L207`/`L209`) and `L210`.

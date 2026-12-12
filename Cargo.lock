@@ -576,6 +576,7 @@ name = "co-bounds"
 version = "0.1.0"
 dependencies = [
  "co-bounds",
+ "co-gen",
  "co-lp",
  "co-model",
  "co-poly",
@@ -611,6 +612,7 @@ dependencies = [
  "co-bounds",
  "co-cert",
  "co-cov",
+ "co-gen",
  "co-lp",
  "co-model",
  "co-query",
@@ -647,6 +649,16 @@ dependencies = [
  "serde",
  "serde_json",
  "ts-rs",
+]
+
+[[package]]
+name = "co-gen"
+version = "0.1.0"
+dependencies = [
+ "co-gen",
+ "co-model",
+ "proptest",
+ "serde_json",
 ]
 
 [[package]]

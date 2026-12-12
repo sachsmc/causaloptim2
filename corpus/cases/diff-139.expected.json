@@ -1,0 +1,1650 @@
+{
+ "schema": "corpus-expected/1",
+ "case": "diff-139",
+ "title": "diff-139: children_on_left (original gen-1644)",
+ "source": "co-gen: gen-1644.cobound (differential run run1)",
+ "status": "ok",
+ "versions": {
+  "causaloptim": "1.1.0",
+  "rcdd": "1.6.1",
+  "igraph": "2.1.4",
+  "R": "R version 4.5.3 (2026-03-11)"
+ },
+ "query": {
+  "effect": "p{K(N = 0) = 0; K(N = 1) = 0}",
+  "constraints": []
+ },
+ "model": {
+  "variables": [
+   {
+    "name": "N",
+    "levels": 2,
+    "side": "left"
+   },
+   {
+    "name": "A",
+    "levels": 2,
+    "side": "left"
+   },
+   {
+    "name": "K",
+    "levels": 2,
+    "side": "right"
+   }
+  ],
+  "sides_1x": {
+   "left": [
+    "N",
+    "A"
+   ],
+   "right": [
+    "K"
+   ]
+  },
+  "latent_nodes": [
+   "Ul",
+   "Ur"
+  ],
+  "cobound": "diff-139.cobound",
+  "cobound_note": null,
+  "observation": "joint"
+ },
+ "rightvars": [
+  "K"
+ ],
+ "condvars": [
+  "N",
+  "A"
+ ],
+ "response_variables": [
+  "K"
+ ],
+ "parameters": [
+  {
+   "name_1x": "p0_00",
+   "symbol": "p_K_0__A_0_N_0",
+   "display": "p[K=0|A=0,N=0]",
+   "event": {
+    "K": 0
+   },
+   "given": {
+    "A": 0,
+    "N": 0
+   }
+  },
+  {
+   "name_1x": "p0_10",
+   "symbol": "p_K_0__A_0_N_1",
+   "display": "p[K=0|A=0,N=1]",
+   "event": {
+    "K": 0
+   },
+   "given": {
+    "A": 0,
+    "N": 1
+   }
+  },
+  {
+   "name_1x": "p0_01",
+   "symbol": "p_K_0__A_1_N_0",
+   "display": "p[K=0|A=1,N=0]",
+   "event": {
+    "K": 0
+   },
+   "given": {
+    "A": 1,
+    "N": 0
+   }
+  },
+  {
+   "name_1x": "p0_11",
+   "symbol": "p_K_0__A_1_N_1",
+   "display": "p[K=0|A=1,N=1]",
+   "event": {
+    "K": 0
+   },
+   "given": {
+    "A": 1,
+    "N": 1
+   }
+  },
+  {
+   "name_1x": "p1_00",
+   "symbol": "p_K_1__A_0_N_0",
+   "display": "p[K=1|A=0,N=0]",
+   "event": {
+    "K": 1
+   },
+   "given": {
+    "A": 0,
+    "N": 0
+   }
+  },
+  {
+   "name_1x": "p1_10",
+   "symbol": "p_K_1__A_0_N_1",
+   "display": "p[K=1|A=0,N=1]",
+   "event": {
+    "K": 1
+   },
+   "given": {
+    "A": 0,
+    "N": 1
+   }
+  },
+  {
+   "name_1x": "p1_01",
+   "symbol": "p_K_1__A_1_N_0",
+   "display": "p[K=1|A=1,N=0]",
+   "event": {
+    "K": 1
+   },
+   "given": {
+    "A": 1,
+    "N": 0
+   }
+  },
+  {
+   "name_1x": "p1_11",
+   "symbol": "p_K_1__A_1_N_1",
+   "display": "p[K=1|A=1,N=1]",
+   "event": {
+    "K": 1
+   },
+   "given": {
+    "A": 1,
+    "N": 1
+   }
+  }
+ ],
+ "response_functions": {
+  "K": {
+   "parents": [
+    "N"
+   ],
+   "functions": [
+    {
+     "index": 0,
+     "columns": [
+      "N",
+      "K"
+     ],
+     "table": [
+      [
+       "0",
+       "0"
+      ],
+      [
+       "1",
+       "0"
+      ]
+     ]
+    },
+    {
+     "index": 1,
+     "columns": [
+      "N",
+      "K"
+     ],
+     "table": [
+      [
+       "0",
+       "1"
+      ],
+      [
+       "1",
+       "0"
+      ]
+     ]
+    },
+    {
+     "index": 2,
+     "columns": [
+      "N",
+      "K"
+     ],
+     "table": [
+      [
+       "0",
+       "0"
+      ],
+      [
+       "1",
+       "1"
+      ]
+     ]
+    },
+    {
+     "index": 3,
+     "columns": [
+      "N",
+      "K"
+     ],
+     "table": [
+      [
+       "0",
+       "1"
+      ],
+      [
+       "1",
+       "1"
+      ]
+     ]
+    }
+   ]
+  },
+  "N": {
+   "parents": [],
+   "functions": [
+    {
+     "index": 0,
+     "columns": [
+      "N"
+     ],
+     "table": [
+      [
+       "0"
+      ]
+     ]
+    },
+    {
+     "index": 1,
+     "columns": [
+      "N"
+     ],
+     "table": [
+      [
+       "1"
+      ]
+     ]
+    }
+   ]
+  },
+  "A": {
+   "parents": [
+    "N"
+   ],
+   "functions": [
+    {
+     "index": 0,
+     "columns": [
+      "N",
+      "A"
+     ],
+     "table": [
+      [
+       "0",
+       "0"
+      ],
+      [
+       "1",
+       "0"
+      ]
+     ]
+    },
+    {
+     "index": 1,
+     "columns": [
+      "N",
+      "A"
+     ],
+     "table": [
+      [
+       "0",
+       "1"
+      ],
+      [
+       "1",
+       "0"
+      ]
+     ]
+    },
+    {
+     "index": 2,
+     "columns": [
+      "N",
+      "A"
+     ],
+     "table": [
+      [
+       "0",
+       "0"
+      ],
+      [
+       "1",
+       "1"
+      ]
+     ]
+    },
+    {
+     "index": 3,
+     "columns": [
+      "N",
+      "A"
+     ],
+     "table": [
+      [
+       "0",
+       "1"
+      ],
+      [
+       "1",
+       "1"
+      ]
+     ]
+    }
+   ]
+  }
+ },
+ "R_matrix": {
+  "note": "R has one row per observable plus the normalisation row first (row 0 is the all-ones row); p = R q.",
+  "rows": [
+   [
+    "1",
+    "1",
+    "1",
+    "1"
+   ],
+   [
+    "1",
+    "0",
+    "1",
+    "0"
+   ],
+   [
+    "1",
+    "1",
+    "0",
+    "0"
+   ],
+   [
+    "1",
+    "0",
+    "1",
+    "0"
+   ],
+   [
+    "1",
+    "1",
+    "0",
+    "0"
+   ],
+   [
+    "0",
+    "1",
+    "0",
+    "1"
+   ],
+   [
+    "0",
+    "0",
+    "1",
+    "1"
+   ],
+   [
+    "0",
+    "1",
+    "0",
+    "1"
+   ],
+   [
+    "0",
+    "0",
+    "1",
+    "1"
+   ]
+  ]
+ },
+ "cm_checks": {
+  "linear_if_true": true,
+  "n_columns_R": 4,
+  "n_parameters": 8
+ },
+ "observable_constraints": {
+  "meaning": "sum_j coefficients[j] * p[j]  (relation)  bound; eq: equality, le: less than or equal. Rows come from the facets of the response-function polytope (rcdd::scdd of the V-representation of the columns of R[-1, ]).",
+  "n_rows": 10,
+  "n_listed_1x": 4,
+  "rows": [
+   {
+    "relation": "le",
+    "coefficients": {
+     "p_K_0__A_0_N_1": "-1"
+    },
+    "bound": "0",
+    "listed_1x": false
+   },
+   {
+    "relation": "le",
+    "coefficients": {
+     "p_K_0__A_0_N_0": "-1"
+    },
+    "bound": "0",
+    "listed_1x": false
+   },
+   {
+    "relation": "le",
+    "coefficients": {
+     "p_K_0__A_0_N_1": "1"
+    },
+    "bound": "1",
+    "listed_1x": false
+   },
+   {
+    "relation": "le",
+    "coefficients": {
+     "p_K_0__A_0_N_0": "1"
+    },
+    "bound": "1",
+    "listed_1x": false
+   },
+   {
+    "relation": "eq",
+    "coefficients": {
+     "p_K_0__A_0_N_0": "1",
+     "p_K_0__A_1_N_0": "-1"
+    },
+    "bound": "0",
+    "listed_1x": true,
+    "text_1x": "1 *( 1 * p0_00 + -1 * p0_01  -  0 ) = 0"
+   },
+   {
+    "relation": "eq",
+    "coefficients": {
+     "p_K_0__A_0_N_1": "1",
+     "p_K_0__A_1_N_1": "-1"
+    },
+    "bound": "0",
+    "listed_1x": true,
+    "text_1x": "1 *( 1 * p0_10 + -1 * p0_11  -  0 ) = 0"
+   },
+   {
+    "relation": "eq",
+    "coefficients": {
+     "p_K_0__A_0_N_0": "-1",
+     "p_K_1__A_0_N_0": "-1"
+    },
+    "bound": "-1",
+    "listed_1x": false
+   },
+   {
+    "relation": "eq",
+    "coefficients": {
+     "p_K_0__A_0_N_1": "-1",
+     "p_K_1__A_0_N_1": "-1"
+    },
+    "bound": "-1",
+    "listed_1x": false
+   },
+   {
+    "relation": "eq",
+    "coefficients": {
+     "p_K_0__A_0_N_0": "-1",
+     "p_K_1__A_1_N_0": "-1"
+    },
+    "bound": "-1",
+    "listed_1x": true,
+    "text_1x": "1 *( -1 * p0_00 + -1 * p1_01  -  -1 ) = 0"
+   },
+   {
+    "relation": "eq",
+    "coefficients": {
+     "p_K_0__A_0_N_1": "-1",
+     "p_K_1__A_1_N_1": "-1"
+    },
+    "bound": "-1",
+    "listed_1x": true,
+    "text_1x": "1 *( -1 * p0_10 + -1 * p1_11  -  -1 ) = 0"
+   }
+  ],
+  "a": [
+   [
+    "0",
+    "-1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "-1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "0",
+    "1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "1",
+    "0",
+    "-1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "0",
+    "1",
+    "0",
+    "-1",
+    "0",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "-1",
+    "0",
+    "0",
+    "0",
+    "-1",
+    "0",
+    "0",
+    "0"
+   ],
+   [
+    "0",
+    "-1",
+    "0",
+    "0",
+    "0",
+    "-1",
+    "0",
+    "0"
+   ],
+   [
+    "-1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "-1",
+    "0"
+   ],
+   [
+    "0",
+    "-1",
+    "0",
+    "0",
+    "0",
+    "0",
+    "0",
+    "-1"
+   ]
+  ],
+  "b": [
+   "0",
+   "0",
+   "1",
+   "1",
+   "0",
+   "0",
+   "-1",
+   "-1",
+   "-1",
+   "-1"
+  ],
+  "l": [
+   "0",
+   "0",
+   "0",
+   "0",
+   "1",
+   "1",
+   "1",
+   "1",
+   "1",
+   "1"
+  ]
+ },
+ "q_variables": [
+  {
+   "name": "q0",
+   "response": {
+    "K": 0
+   }
+  },
+  {
+   "name": "q1",
+   "response": {
+    "K": 1
+   }
+  },
+  {
+   "name": "q2",
+   "response": {
+    "K": 2
+   }
+  },
+  {
+   "name": "q3",
+   "response": {
+    "K": 3
+   }
+  }
+ ],
+ "R": [
+  [
+   "1",
+   "1",
+   "1",
+   "1"
+  ],
+  [
+   "1",
+   "0",
+   "1",
+   "0"
+  ],
+  [
+   "1",
+   "1",
+   "0",
+   "0"
+  ],
+  [
+   "1",
+   "0",
+   "1",
+   "0"
+  ],
+  [
+   "1",
+   "1",
+   "0",
+   "0"
+  ],
+  [
+   "0",
+   "1",
+   "0",
+   "1"
+  ],
+  [
+   "0",
+   "0",
+   "1",
+   "1"
+  ],
+  [
+   "0",
+   "1",
+   "0",
+   "1"
+  ],
+  [
+   "0",
+   "0",
+   "1",
+   "1"
+  ]
+ ],
+ "c0": [
+  "1",
+  "0",
+  "0",
+  "0"
+ ],
+ "objective_1x": "q0",
+ "dual": {
+  "min": {
+   "bound": "lower",
+   "meaning": "H-representation {y : rows} in rcdd format [linearity, b, -a] (b - a y >= 0; linearity 1 = equality) built exactly as opt_effect() does; vertices are the points of scdd's V-representation, in scdd's order.",
+   "hrep": {
+    "n_rows": 4,
+    "rows": [
+     [
+      "0",
+      "1",
+      "-1",
+      "-1",
+      "-1",
+      "-1",
+      "-1",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     [
+      "0",
+      "0",
+      "-1",
+      "0",
+      "-1",
+      "0",
+      "-1",
+      "-1",
+      "0",
+      "-1",
+      "0"
+     ],
+     [
+      "0",
+      "0",
+      "-1",
+      "-1",
+      "0",
+      "-1",
+      "0",
+      "0",
+      "-1",
+      "0",
+      "-1"
+     ],
+     [
+      "0",
+      "0",
+      "-1",
+      "0",
+      "0",
+      "0",
+      "0",
+      "-1",
+      "-1",
+      "-1",
+      "-1"
+     ]
+    ]
+   },
+   "n_vertices": 2,
+   "vertices": [
+    [
+     "-1",
+     "1",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ]
+   ],
+   "other_vrep_rows": [
+    [
+     "0",
+     "0",
+     "0",
+     "-1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0",
+     "-1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "-1",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "0",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "1",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "1"
+    ]
+   ]
+  },
+  "max": {
+   "bound": "upper",
+   "meaning": "H-representation {y : rows} in rcdd format [linearity, b, -a] (b - a y >= 0; linearity 1 = equality) built exactly as opt_effect() does; vertices are the points of scdd's V-representation, in scdd's order.",
+   "hrep": {
+    "n_rows": 4,
+    "rows": [
+     [
+      "0",
+      "-1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "1",
+      "0",
+      "0",
+      "0",
+      "0"
+     ],
+     [
+      "0",
+      "0",
+      "1",
+      "0",
+      "1",
+      "0",
+      "1",
+      "1",
+      "0",
+      "1",
+      "0"
+     ],
+     [
+      "0",
+      "0",
+      "1",
+      "1",
+      "0",
+      "1",
+      "0",
+      "0",
+      "1",
+      "0",
+      "1"
+     ],
+     [
+      "0",
+      "0",
+      "1",
+      "0",
+      "0",
+      "0",
+      "0",
+      "1",
+      "1",
+      "1",
+      "1"
+     ]
+    ]
+   },
+   "n_vertices": 2,
+   "vertices": [
+    [
+     "0",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ]
+   ],
+   "other_vrep_rows": [
+    [
+     "0",
+     "0",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "1",
+     "0",
+     "-1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "0",
+     "0",
+     "1",
+     "-1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "0",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "1",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "1",
+     "0"
+    ],
+    [
+     "1",
+     "0",
+     "-1",
+     "0",
+     "1",
+     "0",
+     "0",
+     "0",
+     "0",
+     "0",
+     "1"
+    ]
+   ]
+  }
+ },
+ "bounds": {
+  "lower": {
+   "kind": "max",
+   "terms": [
+    {
+     "constant": "-1",
+     "coefficients": {
+      "p_K_0__A_0_N_0": "1",
+      "p_K_0__A_0_N_1": "1"
+     }
+    },
+    {
+     "constant": "0",
+     "coefficients": {}
+    }
+   ]
+  },
+  "upper": {
+   "kind": "min",
+   "terms": [
+    {
+     "constant": "0",
+     "coefficients": {
+      "p_K_0__A_0_N_1": "1"
+     }
+    },
+    {
+     "constant": "0",
+     "coefficients": {
+      "p_K_0__A_0_N_0": "1"
+     }
+    }
+   ]
+  },
+  "printed_1x": {
+   "lower": "\nMAX {\n  -1 + p0_00 + p0_10,\n  0\n}\n",
+   "upper": "\nMIN {\n  p0_10,\n  p0_00\n}\n"
+  },
+  "expressions_1x": {
+   "lower": [
+    "  -1 + p0_00 + p0_10",
+    "  0"
+   ],
+   "upper": [
+    "  p0_10",
+    "  p0_00"
+   ]
+  },
+  "n_terms": {
+   "lower": 2,
+   "upper": 2
+  }
+ },
+ "sampling": {
+  "seed": 1002164,
+  "rng": "Mersenne-Twister/Inversion/Rejection",
+  "n_points": 20,
+  "sampler": "causaloptim::sample_distribution_rational(cm); set.seed(seed) once, then 20 draws in sequence",
+  "p_order": "parameters[] order; values are exact rationals (reduced strings)"
+ },
+ "sample_points": [
+  {
+   "p": [
+    "411/998",
+    "511/998",
+    "411/998",
+    "511/998",
+    "587/998",
+    "487/998",
+    "587/998",
+    "487/998"
+   ],
+   "lower": "0",
+   "upper": "411/998",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "818/999",
+    "644/999",
+    "818/999",
+    "644/999",
+    "181/999",
+    "355/999",
+    "181/999",
+    "355/999"
+   ],
+   "lower": "463/999",
+   "upper": "644/999",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "184/499",
+    "73/499",
+    "184/499",
+    "73/499",
+    "315/499",
+    "426/499",
+    "315/499",
+    "426/499"
+   ],
+   "lower": "0",
+   "upper": "73/499",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "315/499",
+    "553/998",
+    "315/499",
+    "553/998",
+    "184/499",
+    "445/998",
+    "184/499",
+    "445/998"
+   ],
+   "lower": "185/998",
+   "upper": "553/998",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "841/998",
+    "617/998",
+    "841/998",
+    "617/998",
+    "157/998",
+    "381/998",
+    "157/998",
+    "381/998"
+   ],
+   "lower": "230/499",
+   "upper": "617/998",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "197/499",
+    "289/998",
+    "197/499",
+    "289/998",
+    "302/499",
+    "709/998",
+    "302/499",
+    "709/998"
+   ],
+   "lower": "0",
+   "upper": "289/998",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "208/499",
+    "351/998",
+    "208/499",
+    "351/998",
+    "291/499",
+    "647/998",
+    "291/499",
+    "647/998"
+   ],
+   "lower": "0",
+   "upper": "351/998",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "242/499",
+    "209/499",
+    "242/499",
+    "209/499",
+    "257/499",
+    "290/499",
+    "257/499",
+    "290/499"
+   ],
+   "lower": "0",
+   "upper": "209/499",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "397/998",
+    "319/499",
+    "397/998",
+    "319/499",
+    "601/998",
+    "180/499",
+    "601/998",
+    "180/499"
+   ],
+   "lower": "37/998",
+   "upper": "397/998",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "499/999",
+    "673/999",
+    "499/999",
+    "673/999",
+    "500/999",
+    "326/999",
+    "500/999",
+    "326/999"
+   ],
+   "lower": "173/999",
+   "upper": "499/999",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "557/998",
+    "625/998",
+    "557/998",
+    "625/998",
+    "441/998",
+    "373/998",
+    "441/998",
+    "373/998"
+   ],
+   "lower": "92/499",
+   "upper": "557/998",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "611/998",
+    "179/998",
+    "611/998",
+    "179/998",
+    "387/998",
+    "819/998",
+    "387/998",
+    "819/998"
+   ],
+   "lower": "0",
+   "upper": "179/998",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "689/998",
+    "745/998",
+    "689/998",
+    "745/998",
+    "309/998",
+    "253/998",
+    "309/998",
+    "253/998"
+   ],
+   "lower": "218/499",
+   "upper": "689/998",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "221/499",
+    "163/998",
+    "221/499",
+    "163/998",
+    "278/499",
+    "835/998",
+    "278/499",
+    "835/998"
+   ],
+   "lower": "0",
+   "upper": "163/998",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "361/998",
+    "134/499",
+    "361/998",
+    "134/499",
+    "637/998",
+    "365/499",
+    "637/998",
+    "365/499"
+   ],
+   "lower": "0",
+   "upper": "134/499",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "455/998",
+    "293/499",
+    "455/998",
+    "293/499",
+    "543/998",
+    "206/499",
+    "543/998",
+    "206/499"
+   ],
+   "lower": "43/998",
+   "upper": "455/998",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "511/999",
+    "595/999",
+    "511/999",
+    "595/999",
+    "488/999",
+    "404/999",
+    "488/999",
+    "404/999"
+   ],
+   "lower": "107/999",
+   "upper": "511/999",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "677/997",
+    "484/997",
+    "677/997",
+    "484/997",
+    "320/997",
+    "513/997",
+    "320/997",
+    "513/997"
+   ],
+   "lower": "164/997",
+   "upper": "484/997",
+   "lower_active_terms": [
+    0
+   ],
+   "upper_active_terms": [
+    0
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "92/499",
+    "269/499",
+    "92/499",
+    "269/499",
+    "407/499",
+    "230/499",
+    "407/499",
+    "230/499"
+   ],
+   "lower": "0",
+   "upper": "92/499",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  },
+  {
+   "p": [
+    "131/999",
+    "283/333",
+    "131/999",
+    "283/333",
+    "868/999",
+    "50/333",
+    "868/999",
+    "50/333"
+   ],
+   "lower": "0",
+   "upper": "131/999",
+   "lower_active_terms": [
+    1
+   ],
+   "upper_active_terms": [
+    1
+   ],
+   "satisfies_observable_constraints": true
+  }
+ ],
+ "differential": {
+  "class": "semantic",
+  "class_label": "spec-defined semantic difference",
+  "root_cause": "children_on_left",
+  "summary": "Original generated problem gen-1644 (seed 1644, run1); triage class semantic, root cause children_on_left.",
+  "query": "p{K(N = 0) = 0; K(N = 1) = 0}",
+  "status_1x": "rejected",
+  "message_1x": "Cannot intervene on N because it has children on the leftside!",
+  "reference": "1x_relaxed",
+  "reference_query": "p{K(N = 0) = 0; K(N = 1) = 0}",
+  "origin": "co-gen seed 1644, original problem file target/e6/run1/problems/gen-1644.cobound (run1)",
+  "gen_id": "gen-1644",
+  "report": "spec/reports/differential.md",
+  "reference_file": "target/e6/run1/triage/gen-1644-relaxed.expected.json"
+ }
+}

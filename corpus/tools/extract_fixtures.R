@@ -29,7 +29,7 @@ FIXTURE_DIR <- file.path(ROOT_FX, "crates", "co-bounds", "tests", "data")
 # final main() call, with TOOLS pointing at corpus/tools.
 src <- readLines(file.path(TOOLS_FX, "extract.R"))
 src <- sub("^file_arg <- .*$", sprintf("file_arg <- %s", deparse(file.path(TOOLS_FX, "extract.R"))), src)
-stopifnot(identical(src[length(src)], "main()"))
+stopifnot(grepl("main()", src[length(src)], fixed = TRUE))   # last line is the (X3-guarded) main() call
 src <- src[-length(src)]
 # Seed from cs$seed_id when given (default: the case id, exactly as extract.R).
 seed_line <- grep("seed <- as.integer\\(\\(sum\\(utf8ToInt\\(id\\)", src)

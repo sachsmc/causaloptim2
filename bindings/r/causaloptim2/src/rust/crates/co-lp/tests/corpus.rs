@@ -215,6 +215,11 @@ fn corpus_parity_only_r_and_timing() {
     let mut table = String::new();
     let mut n_checked = 0;
     for case in &cases {
+        // E6 cases use triage-specific references and have no F3 timing baseline;
+        // the E5 harness checks these separately.
+        if !case.expected["differential"].is_null() {
+            continue;
+        }
         let id = case.id.as_str();
         let Some(model) = &case.model else {
             writeln!(

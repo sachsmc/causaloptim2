@@ -15,6 +15,25 @@ fn cli() -> Command {
     Command::cargo_bin("causaloptim2").unwrap()
 }
 
+#[test]
+fn gen_rejects_impossible_options_instead_of_silently_relaxing_them() {
+    for args in [
+        vec!["gen", "--max-p", "3"],
+        vec!["gen", "--min-vars", "6", "--max-p", "16"],
+        vec!["gen", "--max-q", "4097"],
+        vec!["gen", "--max-levels", "5"],
+        vec!["gen", "--count", "0"],
+        vec!["gen", "--seed", "18446744073709551615", "--count", "2"],
+        vec!["gen", "--max-vars", "2", "--template", "nested"],
+    ] {
+        cli()
+            .args(args)
+            .assert()
+            .code(3)
+            .stderr(predicate::str::is_empty().not());
+    }
+}
+
 fn solve_json(case: &str) -> Value {
     let out = cli().args(["solve"]).arg(corpus(case)).output().unwrap();
     assert!(

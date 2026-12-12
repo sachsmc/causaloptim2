@@ -718,7 +718,8 @@ write_docs <- function(results, found, baseline) {
     "* **Latent nodes with one child** (`Ul -+ Z`) have no effect on the model and are dropped from `latent_sets`.",
     "* **Outcome-dependent sampling** cases use `observation: {regime: \"selection\", condition: {S: 1}}` (card X1, `spec/observation-regimes.md` §4: the selected cells are known population probabilities, exactly as 1.x).",
     "* **Graph files.** `test-graphs/*.RData|rds` are checked to describe the same graph as the case they are listed with (`unconfounded_xy`, `confounded_xy`, `iv_ate`, `med_total`, `two_ivs`); `MIV-bounds-result.RData` is the old result checked against `two_ivs` (`legacy_check`).",
-    "* **Not run in the 1.1.0 test suite.** `iv_z4`, `iv_single_z1` (vignette chunk `eval = FALSE`) are included because the vignette builds them.")
+    "* **Not run in the 1.1.0 test suite.** `iv_z4`, `iv_single_z1` (vignette chunk `eval = FALSE`) are included because the vignette builds them.",
+    "* **Differential cases.** `diff-<n>.*` are not written by this script: they are the triaged discrepancies of the differential run against 1.1.0 (card E6), built by `corpus/tools/diff_cases.py` from `corpus/tools/diff_cases.json` and described in `spec/reports/differential.md`. Their `expected.json` has an extra `differential` block (class, root cause, the original 1.x outcome, and the 1.x reference run used). The counts above cover the cases of this script only.")
   skipped <- Filter(function(cs) !is.null(cs$skip), CASES)
   if (length(skipped)) readme <- c(readme, vapply(skipped, function(cs) sprintf("* **Listed, not run: `%s`** -- %s", cs$id, cs$skip), ""))
   readme <- c(readme, X1_README)

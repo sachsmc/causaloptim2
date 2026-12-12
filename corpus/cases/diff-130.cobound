@@ -1,0 +1,77 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 1589, original problem file target/e6/run1/problems/gen-1589.cobound (run1). spec-defined semantic difference: Original generated problem gen-1589 (seed 1589, run1); triage class semantic, root cause children_on_left.",
+    "generator": {
+      "command": "causaloptim2 gen --seed 1589 --min-vars 2 --max-vars 6 --max-levels 4 --max-q 4096 --max-p 96 --max-all 16384",
+      "name": "co-gen",
+      "options": {
+        "compat_1x": true,
+        "max_all": "16384",
+        "max_levels": 4,
+        "max_p": "96",
+        "max_q": "4096",
+        "max_vars": 6,
+        "monotonicity": true,
+        "sides": "explicit"
+      },
+      "seed": 1589,
+      "template": "ate",
+      "version": 1
+    },
+    "title": "diff-130: children_on_left (original gen-1589)"
+  },
+  "variables": [
+    {
+      "name": "Z",
+      "levels": 2
+    },
+    {
+      "name": "N",
+      "levels": 2
+    },
+    {
+      "name": "M1",
+      "levels": 3
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    },
+    {
+      "name": "M",
+      "levels": 2
+    },
+    {
+      "name": "Z1",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "Y",
+      "to": "Z1"
+    },
+    {
+      "from": "Z",
+      "to": "N"
+    },
+    {
+      "from": "Z",
+      "to": "Y"
+    }
+  ],
+  "sides": {
+    "left": [
+      "N",
+      "Z"
+    ],
+    "right": [
+      "M",
+      "M1",
+      "Y",
+      "Z1"
+    ]
+  },
+  "query": "p{Y(Z = 1) = 1} - p{Y(Z = 0) = 1}"
+}

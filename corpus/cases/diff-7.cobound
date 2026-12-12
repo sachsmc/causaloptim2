@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "diff-7: condition 6 crash with restriction",
+    "description": "Differential case (card E6, spec/reports/differential.md), reproducer from co-gen seed 2185. 1.x bug: Shrunk seed 2185 retains disconnected left variable, 1.x invalid argument error, and response restriction. Relaxed 1.x matches 2.0."
+  },
+  "variables": [
+    {
+      "name": "H",
+      "levels": 3
+    },
+    {
+      "name": "Z1",
+      "levels": 2
+    },
+    {
+      "name": "M1",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "Z1",
+      "to": "M1"
+    }
+  ],
+  "sides": {
+    "left": [
+      "H"
+    ],
+    "right": [
+      "Z1",
+      "M1"
+    ]
+  },
+  "constraints": [
+    "M1(Z1 = 1) >= M1(Z1 = 0)"
+  ],
+  "query": "p{M1(Z1 = 0) = 0} - p{M1(Z1 = 1) = 0}"
+}

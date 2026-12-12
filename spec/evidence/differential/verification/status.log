@@ -1,0 +1,7 @@
+fmt exit 0
+clippy exit 0
+binary target/release/deps/corpus-7ef4b259980ed507
+DONE-SHARDS
+properties exit 0
+workspace exit 0
+DONE

@@ -242,5 +242,21 @@ fn corpus_cobound_files_resolve_directly() {
         }
         n += 1;
     }
-    assert_eq!(n, 40);
+    // Baseline is 36 .cobound files from 1.x plus the 4 observation-regime cases
+    // of card X1 (40 total); E6 adds 254 differential (diff-*) cases on top, so
+    // the total is asserted as a floor, not an exact count, and the X1 files are
+    // checked by name (a floor alone would not notice X1 being dropped).
+    for x1 in [
+        "iv_bivariate",
+        "iv_experimental_arm",
+        "iv_missing_cell",
+        "iv_missing_x1_z1",
+    ] {
+        let p = std::path::Path::new(dir).join(format!("{x1}.cobound"));
+        assert!(p.exists(), "card X1 case file missing: {p:?}");
+    }
+    assert!(
+        n >= 40,
+        "baseline corpus files missing (36 from 1.x + 4 of card X1, plus E6 differential cases): {n}"
+    );
 }

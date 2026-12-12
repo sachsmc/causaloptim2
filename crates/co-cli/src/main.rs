@@ -25,6 +25,10 @@
 //!   `--strip-data-certificates` removes only sharpness witnesses explicitly tagged as
 //!   specific to one data point (`origin: "data"`); generic attained witnesses and validity
 //!   certificates are kept.
+//! * `gen [--seed N] [--count N] [--out-dir DIR] [--prefix F] [--min-vars N] [--max-vars N]`
+//!   `[--max-levels N] [--max-q N] [--max-p N] [--max-all N] [--auto-sides]`
+//!   `[--no-monotonicity] [--no-compat-1x] [--template T]`: random `.cobound` problems
+//!   (`co-gen`), for differential and property testing.
 //!
 //! Exit status: 0 success; 1 the model or the bounds are rejected (diagnostics are printed);
 //! 2 invalid command line; 3 an input file cannot be read or parsed.
@@ -201,6 +205,54 @@ enum Command {
         /// Output file (json) or directory (csv).
         #[arg(long)]
         out: Option<PathBuf>,
+    },
+    /// Generate random bounding problems (.cobound) for differential and property testing.
+    Gen {
+        /// Seed of the first problem; problem i of --count uses seed + i.
+        #[arg(long, default_value_t = 0)]
+        seed: u64,
+        /// Number of problems.
+        #[arg(long, default_value_t = 1)]
+        count: u64,
+        /// Write `<prefix><seed>.cobound` files and `index.jsonl` here (required when
+        /// --count > 1; otherwise the problem goes to standard output).
+        #[arg(long)]
+        out_dir: Option<PathBuf>,
+        /// File name prefix.
+        #[arg(long, default_value = "gen-")]
+        prefix: String,
+        /// Minimum number of variables.
+        #[arg(long, default_value_t = 2)]
+        min_vars: usize,
+        /// Maximum number of variables.
+        #[arg(long, default_value_t = 6)]
+        max_vars: usize,
+        /// Maximum number of levels per variable.
+        #[arg(long, default_value_t = 4)]
+        max_levels: u32,
+        /// Maximum number of right-side response types before restrictions (|q|).
+        #[arg(long, default_value_t = 4096)]
+        max_q: u64,
+        /// Maximum number of observable cells (|p|).
+        #[arg(long, default_value_t = 256)]
+        max_p: u64,
+        /// Maximum product over all variables of the number of response functions (bounds the
+        /// run time of causaloptim 1.1.0, which enumerates the left side too; ignored with
+        /// --no-compat-1x).
+        #[arg(long, default_value_t = 16384)]
+        max_all: u64,
+        /// Omit `sides` (automatic side assignment).
+        #[arg(long)]
+        auto_sides: bool,
+        /// No monotonicity restrictions.
+        #[arg(long)]
+        no_monotonicity: bool,
+        /// Allow constructs causaloptim 1.1.0 cannot express.
+        #[arg(long)]
+        no_compat_1x: bool,
+        /// Restrict the query templates (ate, cde, single, pns, joint, nested, sum, factual).
+        #[arg(long = "template")]
+        templates: Vec<String>,
     },
     /// Covariate analysis (Jonzon et al. 2025): the covariate-marginal bound cm, the symbolic
     /// covariate-averaged bound ca over a discrete covariate, and the covariate-optimal bound
@@ -918,6 +970,90 @@ fn cmd_matrices(file: &Path, format: MatrixFormat, out: Option<&Path>) -> Result
     }
 }
 
+fn cmd_gen(
+    seed: u64,
+    count: u64,
+    out_dir: Option<&Path>,
+    prefix: &str,
+    opts: &co_gen::GenOptions,
+) -> Result<(), Failure> {
+    if !(2..=6).contains(&opts.min_vars)
+        || !(opts.min_vars..=6).contains(&opts.max_vars)
+        || !(2..=4).contains(&opts.max_levels)
+        || !(4..=4096).contains(&opts.max_q)
+        || opts.max_p < (1u128 << opts.min_vars)
+        || (opts.compat_1x && opts.max_all < 4)
+    {
+        return Err(Failure::Input("infeasible generator options: require 2 <= min-vars <= max-vars <= 6, 2 <= max-levels <= 4, 4 <= max-q <= 4096, max-p >= 2^min-vars, and max-all >= 4 in 1.x mode".into()));
+    }
+    if count == 0 || seed.checked_add(count - 1).is_none() {
+        return Err(Failure::Input(
+            "generator count must be nonzero and its seed range must fit in u64".into(),
+        ));
+    }
+    let generate = |s| -> Result<co_gen::Problem, Failure> {
+        let p = co_gen::from_seed(s, opts);
+        if p.n() < opts.min_vars
+            || p.n() > opts.max_vars
+            || p.n_observables() > opts.max_p
+            || p.n_response_types() > opts.max_q
+            || (!opts.templates.is_empty() && !opts.templates.contains(&p.template))
+        {
+            return Err(Failure::Input(format!(
+                "seed {s}: generator could not satisfy the requested limits or templates"
+            )));
+        }
+        Ok(p)
+    };
+    let Some(dir) = out_dir else {
+        if count != 1 {
+            return Err(Failure::Input(
+                "--count > 1 needs --out-dir DIRECTORY".into(),
+            ));
+        }
+        let p = generate(seed)?;
+        let title = format!("co-gen seed {seed}");
+        print!(
+            "{}",
+            p.to_json_string(&title, co_gen::seed_metadata(seed, &p, opts))
+        );
+        return Ok(());
+    };
+    std::fs::create_dir_all(dir)
+        .map_err(|e| Failure::Input(format!("cannot create {}: {e}", dir.display())))?;
+    let mut index = String::new();
+    for offset in 0..count {
+        let s = seed + offset;
+        let p = generate(s)?;
+        let name = format!("{prefix}{s}.cobound");
+        let title = format!("co-gen seed {s}");
+        let path = dir.join(&name);
+        std::fs::write(
+            &path,
+            p.to_json_string(&title, co_gen::seed_metadata(s, &p, opts)),
+        )
+        .map_err(|e| Failure::Input(format!("cannot write {}: {e}", path.display())))?;
+        index.push_str(
+            &json!({
+                "file": name,
+                "seed": s,
+                "template": p.template.name(),
+                "n_vars": p.n(),
+                "n_edges": p.n_edges(),
+                "n_q": p.n_response_types().to_string(),
+                "n_p": p.n_observables().to_string(),
+                "n_constraints": p.constraints.len() + p.monotone_edges.len(),
+                "query": p.query,
+            })
+            .to_string(),
+        );
+        index.push('\n');
+    }
+    let ip = dir.join("index.jsonl");
+    std::fs::write(&ip, index)
+        .map_err(|e| Failure::Input(format!("cannot write {}: {e}", ip.display())))
+}
+
 #[allow(clippy::too_many_arguments)]
 fn cmd_covariates(
     file: &Path,
@@ -1005,6 +1141,52 @@ fn cmd_covariates(
 
 fn run(cli: Cli) -> Result<(), Failure> {
     match cli.command {
+        Command::Gen {
+            seed,
+            count,
+            out_dir,
+            prefix,
+            min_vars,
+            max_vars,
+            max_levels,
+            max_q,
+            max_p,
+            max_all,
+            auto_sides,
+            no_monotonicity,
+            no_compat_1x,
+            templates,
+        } => {
+            let mut ts = Vec::new();
+            for t in &templates {
+                ts.push(co_gen::Template::from_name(t).ok_or_else(|| {
+                    Failure::Input(format!(
+                        "unknown template {t:?} (ate, cde, single, pns, joint, nested, sum, factual)"
+                    ))
+                })?);
+            }
+            let opts = co_gen::GenOptions {
+                min_vars,
+                max_vars,
+                max_levels,
+                max_q: max_q as u128,
+                max_p: max_p as u128,
+                max_all: max_all as u128,
+                sides: if auto_sides {
+                    co_gen::SidesMode::Automatic
+                } else {
+                    co_gen::SidesMode::Explicit
+                },
+                monotonicity: !no_monotonicity,
+                templates: if ts.is_empty() {
+                    co_gen::Template::ALL.to_vec()
+                } else {
+                    ts
+                },
+                compat_1x: !no_compat_1x,
+            };
+            cmd_gen(seed, count, out_dir.as_deref(), &prefix, &opts)
+        }
         Command::Export {
             bounds,
             format,

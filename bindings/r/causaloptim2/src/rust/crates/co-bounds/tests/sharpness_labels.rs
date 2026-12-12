@@ -13,7 +13,8 @@
 //!   assumptions and notes;
 //! * that the JSON document validates and reads back unchanged.
 //!
-//! No `.cobound` of the corpus may be missing from the label file.
+//! No `.cobound` of the corpus may be missing from the label file, except the generated
+//! E6 differential cases `corpus/cases/diff-*`, which the E5 harness covers.
 
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
@@ -39,7 +40,13 @@ fn corpus_models(root: &Path) -> BTreeSet<String> {
     ] {
         for e in std::fs::read_dir(root.join(dir)).unwrap() {
             let p = e.unwrap().path();
-            if p.extension().is_some_and(|x| x == "cobound") {
+            // The 254 E6 differential cases (corpus/cases/diff-*) are random generated
+            // problems, two of them with tens of thousands of terms; they are verified by the
+            // E5 harness (tests/corpus.rs), not given individual guarantee labels here.
+            let diff = p
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with("diff-"));
+            if p.extension().is_some_and(|x| x == "cobound") && !diff {
                 out.insert(format!(
                     "{dir}/{}",
                     p.file_name().unwrap().to_string_lossy()

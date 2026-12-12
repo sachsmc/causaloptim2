@@ -22,17 +22,16 @@
 //! `spec/reports/co-bounds-corpus.md` (parity and an informational end-to-end timing table
 //! against `bench/baseline-1.1.0.json`; median of 5 solves per case).
 
-use std::collections::{BTreeMap, BTreeSet};
+mod common;
+
+use std::collections::BTreeMap;
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use co_bounds::num::{self, Q};
-use co_bounds::observable::{
-    canonical_facet, modulo, observable_constraints_from_dual, standard_identities,
-};
-use co_bounds::{solve, Bound, CddBackend, Domain, SolveOptions, Solved};
+use co_bounds::{solve, CddBackend, SolveOptions};
 use co_model::Model;
+use common::{as_set, compare, expected_terms, ours, point_map, side_points, Outcome};
 use serde_json::Value;
 
 fn repo_root() -> PathBuf {
@@ -107,10 +106,6 @@ fn load_cases() -> Vec<Case> {
         .collect()
 }
 
-fn q(v: &Value) -> Q {
-    num::parse_canonical(v.as_str().expect("rational string")).expect("canonical rational")
-}
-
 /// The nested equivalent of a query that 1.1.0 completes wrongly: the two path-completion cases
 /// (1.x rejects them) and `interventional_direct` (1.x accepts it and silently leaves M natural,
 /// deviation D4). Returns the reference id and whether it is a fixture-only reference
@@ -145,373 +140,20 @@ fn load_fixture_reference(id: &str) -> Case {
     }
 }
 
-/// Exact agreement of one side of our bound with 1.x data at its sample points:
-/// (points equal, points).
-fn side_points(s: &Solved, exp: &Value, side: &str) -> (usize, usize) {
-    let params: Vec<String> = exp["parameters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| p["symbol"].as_str().unwrap().to_string())
-        .collect();
-    let b = if side == "lower" {
-        &s.result.lower
-    } else {
-        &s.result.upper
-    };
-    let pts = exp["sample_points"].as_array().unwrap();
-    let ok = pts
+/// (sample points, points where both bounds evaluate to exactly 0).
+fn zero_points(s: &co_bounds::Solved, exp: &Value) -> (usize, usize) {
+    let pts = exp["sample_points"].as_array().cloned().unwrap_or_default();
+    let zero = co_bounds::num::zero();
+    let zeros = pts
         .iter()
         .filter(|pt| {
-            let p: BTreeMap<String, Q> = params
-                .iter()
-                .cloned()
-                .zip(pt["p"].as_array().unwrap().iter().map(q))
-                .collect();
-            b.eval(&|s: &str| p.get(s).cloned())
-                .is_ok_and(|v| v.value == q(&pt[side]))
+            let m = point_map(exp, pt);
+            let get = |x: &str| m.get(x).cloned();
+            s.result.lower.eval(&get).is_ok_and(|v| v.value == zero)
+                && s.result.upper.eval(&get).is_ok_and(|v| v.value == zero)
         })
         .count();
-    (ok, pts.len())
-}
-
-/// Canonical dense terms of 1.x bound terms (`{constant, coefficients}`), sorted.
-fn expected_terms(domain: &Domain, terms: &Value) -> Result<Vec<Vec<Q>>, String> {
-    let mut out = Vec::new();
-    for t in terms.as_array().unwrap() {
-        let mut v = vec![num::zero(); domain.symbols().len() + 1];
-        v[0] = q(&t["constant"]);
-        for (s, c) in t["coefficients"].as_object().unwrap() {
-            let i = domain.index_of(s).ok_or_else(|| {
-                format!("1.x term uses {s}, which is not an observable of the 2.0 model")
-            })?;
-            v[i + 1] = &v[i + 1] + q(c);
-        }
-        domain.reduce(&mut v);
-        out.push(v);
-    }
-    Ok(out)
-}
-
-fn ours(domain: &Domain, b: &Bound) -> Vec<Vec<Q>> {
-    co_bounds::solve::dense_terms(domain, b).unwrap()
-}
-
-fn as_set(v: &[Vec<Q>]) -> BTreeSet<Vec<Q>> {
-    v.iter().cloned().collect()
-}
-
-#[derive(Default)]
-struct Outcome {
-    /// Problems found (empty = parity).
-    problems: Vec<String>,
-    /// Short per-column notes for the report.
-    terms: String,
-    points: String,
-    constraints: String,
-}
-
-/// Compare a solve with 1.x reference data `exp` (an ok case).
-fn compare(s: &Solved, exp: &Value, out: &mut Outcome) {
-    let d = &s.domain;
-    let r = &s.result;
-    // ---- term sets ----
-    let mut term_ok = true;
-    let mut exp_terms: BTreeMap<&str, Vec<Vec<Q>>> = BTreeMap::new();
-    for (side, b) in [("lower", &r.lower), ("upper", &r.upper)] {
-        match expected_terms(d, &exp["bounds"][side]["terms"]) {
-            Err(e) => {
-                out.problems.push(format!("{side}: {e}"));
-                term_ok = false;
-            }
-            Ok(e) => {
-                let mine = ours(d, b);
-                if as_set(&mine) != as_set(&e) {
-                    term_ok = false;
-                    out.problems.push(format!(
-                        "{side} term sets differ: {} ours vs {} 1.x ({} only ours, {} only 1.x)",
-                        mine.len(),
-                        e.len(),
-                        as_set(&mine).difference(&as_set(&e)).count(),
-                        as_set(&e).difference(&as_set(&mine)).count()
-                    ));
-                }
-                if mine.len() != as_set(&mine).len() {
-                    term_ok = false;
-                    out.problems
-                        .push(format!("{side}: duplicate terms in our bound"));
-                }
-                exp_terms.insert(side, e);
-            }
-        }
-    }
-    out.terms = format!(
-        "{} / {} {}",
-        r.lower.terms.len(),
-        r.upper.terms.len(),
-        if term_ok { "equal" } else { "**DIFFER**" }
-    );
-
-    // ---- sample points and extra points ----
-    let params: Vec<String> = exp["parameters"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|p| p["symbol"].as_str().unwrap().to_string())
-        .collect();
-    let mut n_pts = 0;
-    let mut n_ok = 0;
-    let mut n_active = 0;
-    let points = exp["sample_points"].as_array().unwrap().iter().chain(
-        exp["extra_points"]
-            .as_array()
-            .map_or(&[][..], |v| v.as_slice())
-            .iter(),
-    );
-    for (k, pt) in points.enumerate() {
-        n_pts += 1;
-        let p: BTreeMap<String, Q> = params
-            .iter()
-            .cloned()
-            .zip(pt["p"].as_array().unwrap().iter().map(q))
-            .collect();
-        let get = |s: &str| p.get(s).cloned();
-        let (lo, up) = match (r.lower.eval(&get), r.upper.eval(&get)) {
-            (Ok(a), Ok(b)) => (a, b),
-            (Err(e), _) | (_, Err(e)) => {
-                out.problems.push(format!("point {k}: {e}"));
-                continue;
-            }
-        };
-        if lo.value == q(&pt["lower"]) && up.value == q(&pt["upper"]) {
-            n_ok += 1;
-        } else {
-            out.problems.push(format!(
-                "point {k}: ours [{}, {}] vs 1.x [{}, {}]",
-                num::to_string(&lo.value),
-                num::to_string(&up.value),
-                pt["lower"],
-                pt["upper"]
-            ));
-        }
-        // active terms, compared as canonical terms
-        let mut active_ok = true;
-        for (side, val) in [("lower", &lo), ("upper", &up)] {
-            let Some(e) = exp_terms.get(side) else {
-                continue;
-            };
-            let mine_terms = ours(d, if side == "lower" { &r.lower } else { &r.upper });
-            let mine: BTreeSet<Vec<Q>> =
-                val.active.iter().map(|&i| mine_terms[i].clone()).collect();
-            let theirs: BTreeSet<Vec<Q>> = pt[format!("{side}_active_terms")]
-                .as_array()
-                .unwrap()
-                .iter()
-                .map(|i| e[i.as_u64().unwrap() as usize].clone())
-                .collect();
-            if mine != theirs {
-                active_ok = false;
-                out.problems
-                    .push(format!("point {k}: {side} active terms differ"));
-            }
-        }
-        if active_ok {
-            n_active += 1;
-        }
-        // observable constraints verdict
-        if let Some(sat) = pt["satisfies_observable_constraints"].as_bool() {
-            let ok = r
-                .observable_constraints
-                .iter()
-                .all(|c| c.holds(&get).unwrap())
-                && p.values().all(|x| !num_traits::Signed::is_negative(x));
-            if ok != sat {
-                out.problems.push(format!(
-                    "point {k}: observable constraints say {ok}, 1.x says {sat}"
-                ));
-            }
-        }
-    }
-    out.points = format!("{n_ok}/{n_pts} exact, {n_active}/{n_pts} active");
-
-    // ---- observable constraints ----
-    let Some(oc) = &s.observable else {
-        out.problems
-            .push("observable constraints not computed".into());
-        return;
-    };
-    let m = d.symbols().len();
-    let row_of = |r: &Value| -> Result<(String, Vec<Q>), String> {
-        // 1.x: sum a p (le|eq) b  ->  [b, -a] (le: b - a.p >= 0) / [-b, a] (eq)
-        let rel = r["relation"].as_str().unwrap().to_string();
-        let b = q(&r["bound"]);
-        let mut v = vec![num::zero(); m + 1];
-        let sign = if rel == "le" {
-            -Q::from_integer(1.into())
-        } else {
-            Q::from_integer(1.into())
-        };
-        v[0] = -&sign * &b;
-        for (sym, c) in r["coefficients"].as_object().unwrap() {
-            let i = d
-                .index_of(sym)
-                .ok_or_else(|| format!("1.x observable constraint uses unknown {sym}"))?;
-            v[i + 1] = &sign * q(c);
-        }
-        Ok((rel, v))
-    };
-    let mut facets_1x = BTreeSet::new();
-    let mut listed_1x = BTreeSet::new();
-    let mut dropped_by_1x_rule = BTreeSet::new();
-    let mut eq_1x = Vec::new();
-    let mut eq_listed_1x = Vec::new();
-    let mut oc_ok = true;
-    for row in exp["observable_constraints"]["rows"].as_array().unwrap() {
-        match row_of(row) {
-            Err(e) => {
-                out.problems.push(e);
-                oc_ok = false;
-            }
-            Ok((rel, v)) if rel == "le" => {
-                let f = canonical_facet(d, &v);
-                if f.iter().all(num_traits::Zero::is_zero) {
-                    continue;
-                }
-                if row["listed_1x"].as_bool().unwrap() {
-                    listed_1x.insert(f.clone());
-                } else {
-                    // 1.x drops a row as "non-negativity" when it has exactly one -1 coefficient
-                    // and bound 0, without checking that the other coefficients are zero
-                    // (create_causalmodel, causal-model.R:240). Record such genuine
-                    // inequalities: 2.0 lists them (deviation D-OC1).
-                    let coeffs = row["coefficients"].as_object().unwrap();
-                    let n_minus = coeffs.values().filter(|c| c.as_str() == Some("-1")).count();
-                    if n_minus == 1 && row["bound"].as_str() == Some("0") && coeffs.len() > 1 {
-                        dropped_by_1x_rule.insert(f.clone());
-                    }
-                }
-                facets_1x.insert(f);
-            }
-            Ok((_, v)) => {
-                if !d.is_identity(&v) {
-                    oc_ok = false;
-                    out.problems
-                        .push("a 1.x equation is not an identity of our domain".into());
-                }
-                if row["listed_1x"].as_bool().unwrap() {
-                    eq_listed_1x.push(v.clone());
-                }
-                eq_1x.push(v);
-            }
-        }
-    }
-    let facets: BTreeSet<Vec<Q>> = oc.facets.iter().map(|f| f.row.clone()).collect();
-    if facets != facets_1x {
-        oc_ok = false;
-        out.problems.push(format!(
-            "facets differ: {} ours vs {} 1.x",
-            facets.len(),
-            facets_1x.len()
-        ));
-    }
-    if num::rref_last(eq_1x).len() != d.identities().len() {
-        oc_ok = false;
-        out.problems.push("affine hulls differ".into());
-    }
-    let listed: BTreeSet<Vec<Q>> = oc
-        .facets
-        .iter()
-        .filter(|f| !f.standard)
-        .map(|f| f.row.clone())
-        .collect();
-    let extra: BTreeSet<Vec<Q>> = listed.difference(&listed_1x).cloned().collect();
-    let listed_ok = listed_1x.is_subset(&listed) && extra.is_subset(&dropped_by_1x_rule);
-    if !listed_ok {
-        oc_ok = false;
-        if std::env::var("CO_BOUNDS_DEBUG").is_ok() {
-            let show = |v: &Vec<Q>| {
-                let (c, k) = d.sparse(v);
-                format!(
-                    "{} + {:?} >= 0",
-                    num::to_string(&c),
-                    k.iter()
-                        .map(|(s, x)| format!("{x}*{s}"))
-                        .collect::<Vec<_>>()
-                )
-            };
-            for f in &listed {
-                eprintln!(
-                    "ours: {}{}",
-                    show(f),
-                    if listed_1x.contains(f) {
-                        ""
-                    } else {
-                        "  [only ours]"
-                    }
-                );
-            }
-            for f in &listed_1x {
-                eprintln!(
-                    "1.x:  {}{}",
-                    show(f),
-                    if listed.contains(f) {
-                        ""
-                    } else {
-                        "  [only 1.x]"
-                    }
-                );
-            }
-        }
-        out.problems.push(format!(
-            "listed inequalities differ: {} ours vs {} 1.x",
-            listed.len(),
-            listed_1x.len()
-        ));
-    }
-    let givens: Vec<_> = s
-        .compiled
-        .problem()
-        .p
-        .rows
-        .iter()
-        .map(|o| o.stratum_key())
-        .collect();
-    let std = standard_identities(d, &givens);
-    let eq_ours: Vec<Vec<Q>> = oc.equations.iter().map(|e| e.row.clone()).collect();
-    if modulo(&std, &eq_listed_1x) != eq_ours {
-        oc_ok = false;
-        out.problems.push("listed equations differ".into());
-    }
-    // Cross-check of the constraint-row path (Farkas: images of the dual's extreme rays and
-    // lines, redundancy removed) against V→H of the columns of P.
-    let (farkas, fd) = observable_constraints_from_dual(
-        d,
-        &givens,
-        &s.lower.problem,
-        &s.lower.generators,
-        &CddBackend,
-    )
-    .expect("observable constraints from the dual rays");
-    if farkas.facets != oc.facets
-        || farkas.equations != oc.equations
-        || fd.identities() != d.identities()
-    {
-        oc_ok = false;
-        out.problems
-            .push("observable constraints from the dual rays differ from V→H".into());
-    }
-    out.constraints = format!(
-        "{} facets, {} listed + {} eq {}{}",
-        facets.len(),
-        listed.len(),
-        eq_ours.len(),
-        if oc_ok { "equal" } else { "**DIFFER**" },
-        if extra.is_empty() {
-            String::new()
-        } else {
-            format!(" (+{} that 1.x hides, D-OC1)", extra.len())
-        }
-    );
+    (pts.len(), zeros)
 }
 
 fn baseline() -> Value {
@@ -530,12 +172,68 @@ fn ms(d: Duration) -> f64 {
     d.as_secs_f64() * 1000.0
 }
 
+/// The slow differential cases: stock 1.x errors, checked against exact primal LPs only.
+fn is_slow(c: &Case) -> bool {
+    c.expected["differential"]["reference"].as_str() == Some("stock_error_primal")
+}
+
 #[test]
 fn corpus_parity() {
     let update = std::env::var("CO_BOUNDS_UPDATE_REPORT").is_ok_and(|v| v == "1");
+    // Shards are independent processes (cddlib has global state). This keeps the full
+    // E5 assertions while permitting the expanded differential corpus to run in parallel.
+    let shards = std::env::var("CO_CORPUS_SHARDS")
+        .map(|s| {
+            s.parse::<usize>()
+                .expect("CO_CORPUS_SHARDS must be an integer")
+        })
+        .unwrap_or(1);
+    let shard = std::env::var("CO_CORPUS_SHARD")
+        .map(|s| {
+            s.parse::<usize>()
+                .expect("CO_CORPUS_SHARD must be an integer")
+        })
+        .unwrap_or(0);
+    assert!(shards > 0 && shard < shards, "invalid corpus shard");
+    assert!(
+        !update || shards == 1,
+        "cannot update the report from a shard"
+    );
+    // CO_SLOW_CORPUS selects which part of the corpus runs: unset (or 0) = the default
+    // suite (every case except the slow ones), `1` = only the slow suite, `all` = both.
+    // The slow cases are the two `stock_error_primal` differential cases (diff-253/254,
+    // ~46k-term bounds; about 7-10 minutes each in a release build).
+    let slow_mode = std::env::var("CO_SLOW_CORPUS").unwrap_or_default();
+    assert!(
+        matches!(slow_mode.as_str(), "" | "0" | "1" | "all"),
+        "CO_SLOW_CORPUS must be unset, 0, 1 or all"
+    );
+    assert!(
+        !update || slow_mode == "all",
+        "updating the report needs the whole corpus: set CO_SLOW_CORPUS=all"
+    );
     let reps = if update { 5 } else { 1 };
-    let cases = load_cases();
-    assert_eq!(cases.len(), 42, "corpus case count");
+    let all_cases = load_cases();
+    assert_eq!(all_cases.len(), 296, "corpus case count");
+    assert_eq!(
+        all_cases.iter().filter(|c| is_slow(c)).count(),
+        2,
+        "slow corpus case count"
+    );
+    let cases: Vec<Case> = all_cases
+        .into_iter()
+        .filter(|c| match slow_mode.as_str() {
+            "1" => is_slow(c),
+            "all" => true,
+            _ => !is_slow(c),
+        })
+        .collect();
+    let expected_len = match slow_mode.as_str() {
+        "1" => 2,
+        "all" => 296,
+        _ => 294,
+    };
+    assert_eq!(cases.len(), expected_len, "selected corpus case count");
     let by_id: BTreeMap<&str, &Case> = cases.iter().map(|c| (c.id.as_str(), c)).collect();
     let base = baseline();
     let default_opts = SolveOptions::default();
@@ -544,7 +242,19 @@ fn corpus_parity() {
     let mut failures: Vec<String> = Vec::new();
     let (mut n_applicable, mut n_parity) = (0usize, 0usize);
     let mut worst_ratio = 0.0f64;
-    for c in &cases {
+    let selected = cases
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % shards == shard)
+        .count();
+    for (_, c) in cases
+        .iter()
+        .enumerate()
+        .filter(|(i, _)| i % shards == shard)
+    {
+        if std::env::var_os("CO_CORPUS_VERBOSE").is_some() {
+            eprintln!("checking {}", c.id);
+        }
         let b = &base["cases"][&c.id];
         let base_ms = b["total_s"].as_f64().map(|x| x * 1000.0);
         let Some(model) = &c.model else {
@@ -555,7 +265,18 @@ fn corpus_parity() {
             continue;
         };
         n_applicable += 1;
-        let opts = SolveOptions::default();
+        let primal_only = is_slow(c);
+        let opts = SolveOptions {
+            // The two large stock-error problems have no usable 1.x bound reference;
+            // verify the computed bounds against the exact primal LP instead. This
+            // intentionally does not claim observable-constraint parity.
+            observable_constraints: !primal_only,
+            // The primal-LP check evaluates the (unpruned) bound at exact points and does
+            // not need minimal term lists. LP dominance pruning of diff-253's 46,656
+            // upper-bound terms takes over an hour, against ~7.5 min unpruned.
+            prune: !primal_only,
+            ..SolveOptions::default()
+        };
         let mut times = Vec::new();
         let mut res = None;
         for _ in 0..reps {
@@ -651,6 +372,88 @@ fn corpus_parity() {
                     Err(e) => out.problems.push(format!("solve failed: {e}")),
                 }
             }
+            ("expected_error", None) if primal_only => {
+                kind = "stock 1.x error: 2.0 bounds checked against exact primal LP";
+                match &res {
+                    Ok(s) => {
+                        let pts = c.expected["sample_points"].as_array().unwrap();
+                        if pts.len() != 20 {
+                            out.problems
+                                .push(format!("expected 20 points, got {}", pts.len()));
+                        }
+                        let mut n_equal = 0;
+                        for pt in pts {
+                            let m = point_map(&c.expected, pt);
+                            let p = common::p_in_row_order(s, &m);
+                            let get = |x: &str| m.get(x).cloned();
+                            let bounds = (s.result.lower.eval(&get), s.result.upper.eval(&get));
+                            if let (Some((lo, up)), (Ok(l), Ok(u))) =
+                                (common::lp_bounds(s, &p), bounds)
+                            {
+                                if l.value == lo && u.value == up {
+                                    n_equal += 1;
+                                }
+                            }
+                        }
+                        if n_equal != pts.len() {
+                            out.problems.push(format!(
+                                "primal bounds differ at {} points",
+                                pts.len() - n_equal
+                            ));
+                        }
+                        if let Some(q) = c.expected["differential"]["expected_expansion"].as_str() {
+                            if s.result.query_expanded.as_deref() != Some(q) {
+                                out.problems.push("path completion differs".into());
+                            }
+                            if s.compiled.full.objective.as_ref().is_none_or(|o| {
+                                o.alpha.iter().all(|a| a.0 == co_bounds::num::zero())
+                            }) {
+                                out.problems.push("path-completed objective is zero".into());
+                            }
+                        }
+                        out.terms = format!(
+                            "{} / {}",
+                            s.result.lower.terms.len(),
+                            s.result.upper.terms.len()
+                        );
+                        out.points = format!("{n_equal}/{} exact primal comparisons", pts.len());
+                    }
+                    Err(e) => out.problems.push(format!("solve failed: {e}")),
+                }
+            }
+            ("expected_error", None)
+                if c.expected["differential"]["reference"].as_str() == Some("zero_objective") =>
+            {
+                // differential case (card E6): 1.x accepts the query, but its objective is
+                // identically zero and optimize_effect_2 prints no term (scdd finds no vertex of
+                // a dual cone with lines); the bounds are exactly [0, 0]
+                kind = "differential: 1.x prints empty bounds (zero objective); must be [0, 0]";
+                match &res {
+                    Ok(s) => {
+                        let objective_zero =
+                            s.compiled.full.objective.as_ref().is_some_and(|o| {
+                                o.alpha.iter().all(|a| a.0 == co_bounds::num::zero())
+                            });
+                        if !objective_zero {
+                            out.problems
+                                .push("objective is not identically zero".into());
+                        }
+                        let (n, zeros) = zero_points(s, &c.expected);
+                        out.terms = format!(
+                            "{} / {}",
+                            s.result.lower.terms.len(),
+                            s.result.upper.terms.len()
+                        );
+                        out.points = format!("{zeros}/{n} points with L = U = 0");
+                        if n == 0 || zeros != n {
+                            out.problems.push(format!(
+                                "bounds are not identically zero ({zeros}/{n} points)"
+                            ));
+                        }
+                    }
+                    Err(e) => out.problems.push(format!("solve failed: {e}")),
+                }
+            }
             ("expected_error", None) => {
                 kind = "expected error: must fail";
                 match &res {
@@ -713,17 +516,10 @@ Generated by `CO_BOUNDS_UPDATE_REPORT=1 cargo test -p co-bounds --release --test
 (`corpus/cases`, causaloptim 1.1.0) and the timing baseline `bench/baseline-1.1.0.json`. Do not edit by hand.\n\n\
 **Parity: {n_parity}/{n_applicable} cases** (all {} corpus cases). Worst end-to-end ratio (2.0 / 1.1.0, solved cases):\n\
 {worst_ratio:.4}.\n\n\
-{n_fixture} cases have latent non-`U` variables (a latent outcome measured with error; latent copies of the treatment).\n\
-The corpus (extracted from 1.x, which has no observation regimes) has no `.cobound` for them; they run from fixtures in\n\
-`crates/co-bounds/tests/data` that declare the variables and observe only the others, with the `marginal` observation\n\
-regime of card X1 (a table without the outcome-side variable sums it out of `P`; a conditioning-side variable left out of\n\
-the table must be a deterministic function of the other conditioning variables, and the strata where it disagrees are\n\
-dropped).\n\n\
-{n_x1} cases test the observation regimes of card X1 for which 1.x has no input syntax (marginal tables, experimental arms,\n\
-missing cells). Their reference data come from the 1.x engine itself, applied to an observation map built in R\n\
-(`corpus/tools/extract_x1.R`: 1.x `create_causalmodel`/`create_linearcausalproblem`, rows of `R` replaced by the observed\n\
-cells, then 1.x `optimize_effect_2`; the missing-cell case is a 1.x `p.vals` subset), with exact LP optima (rcdd `lpcdd`)\n\
-at the sample points. The two outcome-dependent-sampling cases (`ods_*`, selection regime) are 1.x test-suite models.\n\n\
+{n_fixture} cases have latent non-`U` variables (a latent outcome measured with error; latent copies of the treatment),\n\
+which `.cobound` v1 cannot declare, so the corpus has no `.cobound` for them. They run from fixtures in\n\
+`crates/co-bounds/tests/data` using the marginal observation regime.\n\n\
+{n_x1} cases use X1 observation maps and references from `corpus/tools/extract_x1.R`.\n\n\
 `interventional_direct` is accepted by 1.1.0 but silently mis-completed (deviation D4, `spec/query-language.md` §5.7,\n\
 `spec/reports/path-completion.md` §6; the 1.x upper bound is invalid). Like the two path-completion cases, it is compared\n\
 with 1.1.0 on its explicit nesting (`crates/co-bounds/tests/data/interventional_direct_explicit.expected.json`, from\n\
@@ -753,5 +549,5 @@ the corpus data of the implicit query only the lower bound (terms and points) mu
         "corpus parity failures:\n{}",
         failures.join("\n")
     );
-    assert_eq!(n_parity, cases.len(), "every corpus case");
+    assert_eq!(n_parity, selected, "every selected corpus case");
 }

@@ -1,0 +1,78 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "description": "Differential case (card E6, spec/reports/differential.md), co-gen seed 1597, original problem file target/e6/run1/problems/gen-1597.cobound (run1). 1.x bug: Original generated problem gen-1597 (seed 1597, run1); triage class 1x_bug, root cause monotone_nonbinary.",
+    "generator": {
+      "command": "causaloptim2 gen --seed 1597 --min-vars 2 --max-vars 6 --max-levels 4 --max-q 4096 --max-p 96 --max-all 16384",
+      "name": "co-gen",
+      "options": {
+        "compat_1x": true,
+        "max_all": "16384",
+        "max_levels": 4,
+        "max_p": "96",
+        "max_q": "4096",
+        "max_vars": 6,
+        "monotonicity": true,
+        "sides": "explicit"
+      },
+      "seed": 1597,
+      "template": "single",
+      "version": 1
+    },
+    "title": "diff-133: monotone_nonbinary (original gen-1597)"
+  },
+  "variables": [
+    {
+      "name": "N",
+      "levels": 2
+    },
+    {
+      "name": "Z",
+      "levels": 3
+    },
+    {
+      "name": "H",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 4
+    }
+  ],
+  "edges": [
+    {
+      "from": "N",
+      "to": "H"
+    },
+    {
+      "from": "N",
+      "to": "Y"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "H",
+        "Y"
+      ],
+      "name": "U1"
+    }
+  ],
+  "sides": {
+    "left": [
+      "N",
+      "Z"
+    ],
+    "right": [
+      "H",
+      "Y"
+    ]
+  },
+  "monotone_edges": [
+    {
+      "from": "N",
+      "to": "Y"
+    }
+  ],
+  "query": "p{Y(N = 0) = 1}"
+}

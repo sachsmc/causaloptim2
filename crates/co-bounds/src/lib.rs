@@ -42,6 +42,7 @@ pub mod matrices;
 pub mod normalize;
 pub mod num;
 pub mod observable;
+pub mod sample;
 pub mod sensitivity;
 pub mod solve;
 pub mod text;

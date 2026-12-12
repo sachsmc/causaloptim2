@@ -49,6 +49,9 @@ def fix(ct: pathlib.Path):
     # the FFI crate's [workspace] governs).
     text = re.sub(r"\n\[workspace\]\s*$", "\n", text)
     text = strip_sections(text).rstrip("\n") + "\n"
+    # co-gen (card E6) is a test-only generator that is not vendored; the dev-dependency would
+    # otherwise make cargo look for ../co-gen when it loads this path dependency.
+    text = re.sub(r"^co-gen\s*=.*\n", "", text, flags=re.M)
     ct.write_text(text)
 
 def main():

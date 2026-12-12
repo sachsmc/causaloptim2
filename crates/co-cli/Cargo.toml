@@ -18,6 +18,7 @@ path = "src/main.rs"
 clap.workspace = true
 co-bounds = { path = "../co-bounds", features = ["cdd"] }
 co-cert = { path = "../co-cert" }
+co-gen = { path = "../co-gen" }
 co-cov = { path = "../co-cov" }
 co-lp = { path = "../co-lp" }
 co-model = { path = "../co-model" }

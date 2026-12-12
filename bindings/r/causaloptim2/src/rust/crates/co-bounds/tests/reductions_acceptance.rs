@@ -247,6 +247,14 @@ fn corpus_reductions() {
     for path in paths {
         let exp: Value = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let id = exp["case"].as_str().unwrap();
+        // Only the two slow E6 differential cases (`stock_error_primal`: diff-253/254,
+        // ~46k-term bounds) are skipped: this three-way solve is impractical for them.
+        // They are covered by the slow E5 suite (`CO_SLOW_CORPUS=1`). The other ~252
+        // diff-* cases run here by default. Set CO_REDUCTIONS_SLOW=1 to include them.
+        let slow = exp["differential"]["reference"].as_str() == Some("stock_error_primal");
+        if slow && std::env::var_os("CO_REDUCTIONS_SLOW").is_none() {
+            continue;
+        }
         let fixture = fixtures.join(format!("{id}.cobound"));
         let modelpath = exp["model"]["cobound"]
             .as_str()
@@ -267,7 +275,10 @@ fn corpus_reductions() {
             continue;
         }
         println!("checking {id}");
-        match run_case(id, &model, &exp, &mut seed) {
+        let t0 = std::time::Instant::now();
+        let outcome = run_case(id, &model, &exp, &mut seed);
+        println!("  {id}: {:.1}s", t0.elapsed().as_secs_f64());
+        match outcome {
             Ok((l, lp2, u, up, s, r, nr, nh, fl, fu)) => {
                 succeeded += 1;
                 total_samples += s;
