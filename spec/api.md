@@ -50,7 +50,7 @@ implement. Data formats: [`cobound.schema.json`](cobound.schema.json),
 ### Sensitivity grid implementation (X2)
 
 The Rust engine exposes `co_bounds::evaluate_with_parameters(bounds, probabilities, parameters)` for an exact point and
-`co_bounds::evaluate_parameter_grid(bounds, probabilities, points)` for an ordered sequence of parameter maps. Each grid point has its own success or error: a point outside the declared ranges or the joint observable–parameter feasibility domain is not a bound. All declared parameters and observables must be supplied. The R package exposes `evaluate_bounds(bounds, probs, parameters)` and `evaluate_parameter_grid(bounds, probs, points)`; see its documentation for the per-point return shape. The engine JSON API (§12) exposes both operations over WASM and Tauri. The Python package (B5) is not yet implemented and must expose the same semantics and shapes given in §4 — named parameter maps, stable input order, per-point errors, never substituted defaults and never bounds for infeasible points. (The CLI implements the single-point form: a JSON data file with `probabilities` and `parameters`.)
+`co_bounds::evaluate_parameter_grid(bounds, probabilities, points)` for an ordered sequence of parameter maps. Each grid point has its own success or error: a point outside the declared ranges or the joint observable–parameter feasibility domain is not a bound. All declared parameters and observables must be supplied. The R package exposes `evaluate_bounds(bounds, probs, parameters)` and `evaluate_parameter_grid(bounds, probs, points)`; the Python package (B5) exposes `evaluate_with_parameters(bounds, probs, parameters)` and `evaluate_parameter_grid(bounds, probs, points)` with the same engine semantics and the shapes given in §4 — named parameter maps, stable input order, per-point errors, never substituted defaults and never bounds for infeasible points. The engine JSON API (§12) exposes both operations over WASM and Tauri. (The CLI implements the single-point form: a JSON data file with `probabilities` and `parameters`.)
 
 ## 1. Graph and model construction
 
@@ -121,8 +121,8 @@ All evaluation functions accept exactly one of `probs`, `counts` or `data`, and 
 | observable probabilities | `observable_probs(m_or_b, counts = , data = )` | `co.observable_probs(...)` | The p vector the bounds use (conditional cells per the regime) |
 | testable implications | `check_observable_constraints(b, probs = , counts = , data = , tol = 0)` | `co.check_observable_constraints(...)` | Port of `check_constraints_violated` |
 | bound as a function | `as_function(b)` | `b.as_function()` | R closure / Python callable `f(probs) -> (lower, upper)` |
-| evaluate at one parameter point | `evaluate_bounds(bounds, probs, parameters)` | `co.evaluate_with_parameters(bounds, probs, parameters, exact=False)` (also `b.evaluate_with_parameters(probs, parameters, exact=False)`) | §0 X2 note; §12 for the JSON form. `parameters` is a named map over **every** declared parameter (no defaults). Values accept `Fraction` / `int` / `"1/3"` / `float` (§0 exact numbers). An infeasible or invalid point raises `co.EngineError` — it never returns null bounds. **Python: future (B5).** |
-| evaluate a parameter grid | `evaluate_parameter_grid(bounds, probs, points)` | `co.evaluate_parameter_grid(bounds, probs, points, exact=False)` (also `b.evaluate_parameter_grid(probs, points, exact=False)`) | §0 X2 note; §12 for the JSON form. Returns `list[GridPointResult]` with fields `index`, `result` (`Evaluation` or `None`), `error` (`co.EngineError` or `None`): exactly one of `result`/`error` is set, entries follow input order, `points=[]` gives `[]`. `exact=False` returns floats, `exact=True` returns `fractions.Fraction`s. **Python: future (B5).** |
+| evaluate at one parameter point | `evaluate_bounds(bounds, probs, parameters)` | `co.evaluate_with_parameters(bounds, probs, parameters, exact=False)` (also `b.evaluate_with_parameters(probs, parameters, exact=False)`) | §0 X2 note; §12 for the JSON form. `parameters` is a named map over **every** declared parameter (no defaults). Values accept `Fraction` / `int` / `"1/3"` / `float` (§0 exact numbers). An infeasible or invalid point raises `co.EngineError` — it never returns null bounds. |
+| evaluate a parameter grid | `evaluate_parameter_grid(bounds, probs, points)` | `co.evaluate_parameter_grid(bounds, probs, points, exact=False)` (also `b.evaluate_parameter_grid(probs, points, exact=False)`) | §0 X2 note; §12 for the JSON form. Returns `list[GridPointResult]` with fields `index`, `result` (`Evaluation` or `None`), `error` (`co.EngineError` or `None`): exactly one of `result`/`error` is set, entries follow input order, `points=[]` gives `[]`. `exact=False` returns floats, `exact=True` returns `fractions.Fraction`s. The grid `error` carries the diagnostic code (`infeasible` vs `invalid`) in `EngineError.code` / `diagnostics[0].code`. |
 
 ## 5. Bootstrap
 
@@ -308,11 +308,13 @@ embeds by default, §7 — pass `omit_model` for a byte-identical core result): 
 
 ### Parameter grids over JSON (X2)
 
-**Status.** Rust (`co_bounds::evaluate_with_parameters` / `evaluate_parameter_grid`, `crates/co-bounds/src/eval.rs`)
-and R (`evaluate_bounds(bounds, probs, parameters)`, `evaluate_parameter_grid(bounds, probs, points)`, the CLI
-single-point form), and the engine JSON functions (native, WASM and Tauri) **implement** the semantics below. The Python
-binding of §4 **has not been implemented**. R's per-point shape — a list of entries each with `result` and `error`,
-exactly one of which is null — is the shape the JSON and Python forms mirror.
+**Status.** Rust (`co_bounds::evaluate_with_parameters` / `evaluate_parameter_grid`, `crates/co-bounds/src/eval.rs`),
+R (`evaluate_bounds(bounds, probs, parameters)`, `evaluate_parameter_grid(bounds, probs, points)`, the CLI
+single-point form), Python (B5, §4: `evaluate_with_parameters` / `evaluate_parameter_grid`) and the engine JSON
+functions (native, WASM and Tauri) **implement** the semantics below.
+R's per-point shape — a list of entries each with `result` and `error`, exactly one of which is null — is the shape
+the JSON form mirrors. Python's per-point `error` is a `co.EngineError` carrying the diagnostic code
+(`infeasible` vs `invalid`), whereas R's is the message string.
 
 **Parameter maps.** A parameter map is a JSON object keyed by parameter name: `{"delta": "1/2", "unused": "1/4"}`.
 Values are canonical rational strings (`"p/q"`, `"1/2"`) or JSON numbers, which the engine reads as exact decimals

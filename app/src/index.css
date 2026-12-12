@@ -432,3 +432,117 @@ table.data td {
 .graph-node .react-flow__handle {
   opacity: 0;
 }
+.graph-node.side-left {
+  border-color: var(--info);
+  box-shadow: inset 0 -4px 0 var(--info);
+}
+.graph-node.side-right {
+  border-color: var(--success);
+  box-shadow: inset 0 -4px 0 var(--success);
+}
+.graph-node-diag {
+  outline: 3px solid var(--danger);
+  outline-offset: 2px;
+}
+
+/* ---- graph editor (A2) ---- */
+.graph-editor {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+.graph-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  padding: 6px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.graph-toolbar input,
+.graph-toolbar select {
+  padding: 3px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.graph-canvas {
+  flex: 0 0 300px;
+  min-height: 220px;
+}
+.graph-side {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.graph-size-meter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.graph-size-meter[data-status='warn'] {
+  color: var(--warning);
+}
+.graph-size-meter[data-status='large'] {
+  color: var(--danger);
+}
+.size-meter-warning {
+  font-weight: 600;
+}
+.graph-diagnostics {
+  padding: 4px 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+}
+.graph-diagnostics .diagnostics .btn {
+  margin-left: 8px;
+  font-size: 12px;
+}
+.graph-added {
+  padding: 4px 8px;
+  border-top: 1px dashed var(--warning);
+  font-size: 12px;
+}
+.graph-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+  font-size: 12px;
+  overflow-y: auto;
+}
+.graph-form-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.graph-form-row input,
+.graph-form-row select {
+  padding: 3px 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.graph-form-row .btn[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--accent-contrast);
+  border-color: var(--accent);
+}
+.edge-diag .react-flow__edge-path {
+  stroke: var(--danger) !important;
+}
+.edge-added .react-flow__edge-path {
+  stroke: var(--warning) !important;
+}
