@@ -95,6 +95,92 @@ describe('template gallery', () => {
     expect(template('cde').admissible(dagOnly).ok).toBe(true);
   });
 
+  it('does not read roles off a p{...} query (iv_complier_defier, no roles)', () => {
+    // corpus/cases/iv_complier_defier.cobound: Z -> X -> Y, no roles, and
+    // a complier query whose counterfactual head is the exposure X, not
+    // the outcome. Reading the head as the outcome flipped the gallery
+    // to Z -> X and disabled the complier templates.
+    const COMPLIER_DEFIER: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'Z', levels: 2 },
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+      ],
+      edges: [
+        { from: 'X', to: 'Y' },
+        { from: 'Z', to: 'X' },
+      ],
+      latent_sets: [{ members: ['X', 'Y'] }],
+      query: 'p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}',
+    };
+    expect(template('ate').text(COMPLIER_DEFIER)).toBe('ATE(X -> Y)');
+    expect(template('pns').text(COMPLIER_DEFIER)).toBe('PNS(X -> Y)');
+    for (const id of ['complier', 'complier-defier']) {
+      const admissible = template(id).admissible(COMPLIER_DEFIER);
+      expect(admissible.ok, id).toBe(true);
+    }
+    expect(template('complier').text(COMPLIER_DEFIER)).toBe('p{X(Z = 1) = 1; X(Z = 0) = 0}');
+    expect(template('complier-defier').text(COMPLIER_DEFIER)).toBe(
+      'p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}',
+    );
+  });
+
+  it('is idempotent on Balke-Pearl without roles: applying a template does not flip the gallery', () => {
+    // Set each template's own text as the query; the gallery must still
+    // infer X -> Y (from the shorthand, or the DAG for a p{...} text)
+    // and keep the complier templates enabled (Z is X's instrument).
+    const BP_NO_ROLES: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'Z', levels: 2 },
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+      ],
+      edges: [
+        { from: 'Z', to: 'X' },
+        { from: 'X', to: 'Y' },
+      ],
+      latent_sets: [{ members: ['X', 'Y'] }],
+      query: '',
+    };
+    for (const t of TEMPLATES) {
+      const withOwnText: Cobound = { ...BP_NO_ROLES, query: t.text(BP_NO_ROLES) };
+      expect(template('ate').text(withOwnText), t.id).toBe('ATE(X -> Y)');
+      expect(template('complier').admissible(withOwnText).ok, t.id).toBe(true);
+      expect(template('complier-defier').admissible(withOwnText).ok, t.id).toBe(true);
+    }
+  });
+
+  it('picks the most upstream parent as exposure when the mediator is declared first', () => {
+    // rj_med_nde0 with variables declared M, X, Y and an empty query:
+    // the parents of the outcome Y are M (declared first) and X, and M
+    // is reachable from X, so the exposure is X, not M.
+    const MEDIATOR_FIRST: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'M', levels: 2 },
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+      ],
+      edges: [
+        { from: 'M', to: 'Y' },
+        { from: 'X', to: 'M' },
+        { from: 'X', to: 'Y' },
+      ],
+      query: '',
+    };
+    expect(template('ate').text(MEDIATOR_FIRST)).toBe('ATE(X -> Y)');
+    expect(template('pns').text(MEDIATOR_FIRST)).toBe('PNS(X -> Y)');
+    for (const id of ['cde', 'nde', 'nie']) {
+      const admissible = template(id).admissible(MEDIATOR_FIRST);
+      expect(admissible.ok, id).toBe(true);
+    }
+    expect(template('cde').text(MEDIATOR_FIRST)).toBe('CDE(X -> Y | M = 0)');
+    expect(template('nde').text(MEDIATOR_FIRST)).toBe('NDE(X -> Y via M)');
+    expect(template('nie').text(MEDIATOR_FIRST)).toBe('NIE(X -> Y via M)');
+  });
+
   it('disables inadmissible templates with a reason', () => {
     // No mediator in the Balke-Pearl model.
     for (const id of ['cde', 'nde', 'nie']) {

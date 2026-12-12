@@ -3,7 +3,7 @@
 // variables of the current model. A template is only offered when it is
 // admissible for the model; the reason is shown on the disabled button.
 import type { Cobound } from '../model/types';
-import { childNamed, childrenNamed, parseInput, textOf } from './parse';
+import { childrenNamed, parseInput, textOf } from './parse';
 
 export interface Template {
   id: string;
@@ -15,10 +15,14 @@ export interface Template {
 
 /** Exposure/outcome read off the current query, when it names them.
  *
- * A shorthand gives both (`ATE(X -> Y)`); a `p{...}` query gives the
- * outcome as the counterfactual head and the exposure as the first
- * intervened variable (`p{Y(X = 1) = 1}` -> X, Y). Returns null when the
- * query is absent, does not parse, or names variables outside the model.
+ * Only a shorthand (`ATE(X -> Y)`) states both roles explicitly, so only
+ * it is read. A `p{...}` query is deliberately NOT read: its first
+ * counterfactual head need not be the outcome — a complier query
+ * (`p{X(Z = 1) = 1; X(Z = 0) = 0}`) names the exposure X as the head and
+ * the instrument Z in its arguments, and reading it would flip the
+ * gallery to Z -> X and disable the complier templates. Returns null
+ * when the query is absent, does not parse, is not a shorthand, or
+ * names variables outside the model.
  */
 function fromQuery(doc: Cobound): { x: string; y: string } | null {
   const query = doc.query?.trim();
@@ -27,7 +31,6 @@ function fromQuery(doc: Cobound): { x: string; y: string } | null {
   if (parsed.kind !== 'query' || !parsed.ok) return null;
   const names = new Set(doc.variables.map((v) => v.name));
   const top = parsed.tree.topNode;
-  // Shorthand first: EffectSpec names both roles.
   const stack = [top];
   while (stack.length > 0) {
     const node = stack.pop()!;
@@ -42,32 +45,6 @@ function fromQuery(doc: Cobound): { x: string; y: string } | null {
     }
     for (let c = node.firstChild; c; c = c.nextSibling) stack.push(c);
   }
-  // Explicit query: first counterfactual term V(args) = level.
-  const firstCf = (() => {
-    const visit = (
-      node: import('@lezer/common').SyntaxNode,
-    ): import('@lezer/common').SyntaxNode | null => {
-      if (node.name === 'CfTerm') return node;
-      for (let c = node.firstChild; c; c = c.nextSibling) {
-        const found = visit(c);
-        if (found) return found;
-      }
-      return null;
-    };
-    return visit(top);
-  })();
-  if (!firstCf) return null;
-  const y = textOf(childNamed(firstCf, 'Identifier')!, query);
-  let x: string | null = null;
-  for (const arg of childrenNamed(firstCf, 'CfArg')) {
-    const set = childNamed(arg, 'SetArg');
-    if (set) {
-      x = textOf(childNamed(set, 'Identifier')!, query);
-      break;
-    }
-    // A nested argument's head is a mediator, not the exposure.
-  }
-  if (x && names.has(x) && names.has(y) && x !== y) return { x, y };
   return null;
 }
 
@@ -98,10 +75,13 @@ function inferPair(doc: Cobound): { x: string | null; y: string | null } {
 
   // DAG fallback (no roles, no usable query): the outcome is a sink —
   // the one with the most ancestors, ties broken by declaration order —
-  // and the exposure is the first-declared parent of the outcome (an
-  // ancestor that is not an instrument), else the first-declared
-  // ancestor. On rj_med_nde0 (X, Y, M declared; X->M->Y, X->Y) this
-  // gives X -> Y, not X -> M.
+  // and the exposure is the most upstream parent of the outcome: a
+  // parent not reachable from any other parent (declaration order as
+  // the tie-break). This picks an ancestor that is not an instrument
+  // and not a mediator regardless of declaration order. On
+  // rj_med_nde0 (declared M, X, Y; X->M->Y, X->Y) the parents of Y are
+  // M and X, M is reachable from X, so the exposure is X, not the
+  // first-declared parent M.
   let outcome = y ?? null;
   if (!outcome) {
     const sinks = names.filter((n) => !doc.edges.some((e) => e.from === n));
@@ -118,8 +98,12 @@ function inferPair(doc: Cobound): { x: string | null; y: string | null } {
   let exposure = x ?? null;
   if (!exposure && outcome) {
     const parents = names.filter((n) => doc.edges.some((e) => e.from === n && e.to === outcome));
+    const upstream = parents.filter(
+      (p) => !parents.some((other) => other !== p && reachableFrom(doc, other).has(p)),
+    );
     const ancestors = names.filter((n) => n !== outcome && reachableFrom(doc, n).has(outcome));
-    exposure = parents[0] ?? ancestors[0] ?? names.find((n) => n !== outcome) ?? null;
+    exposure =
+      upstream[0] ?? parents[0] ?? ancestors[0] ?? names.find((n) => n !== outcome) ?? null;
   }
   if (exposure === outcome) exposure = names.find((n) => n !== outcome) ?? null;
   return { x: exposure, y: outcome };
