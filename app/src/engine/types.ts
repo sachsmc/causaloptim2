@@ -6,6 +6,7 @@
 //     `JsonTransport` and is wrapped by `createJsonEngine` without any UI change.
 
 import type { BoundResult, Cobound } from '../model/types';
+import type { CovariateAnalysis, CovariateRequest } from '../covariates/types';
 
 export const API_VERSION = '1' as const;
 
@@ -18,6 +19,7 @@ export type EngineFn =
   | 'export'
   | 'explain_data'
   | 'certificates'
+  | 'covariates'
   | 'check'
   | 'parse'
   | 'version';
@@ -263,6 +265,11 @@ export interface Engine {
     extra?: { at?: Probabilities; side?: 'lower' | 'upper' },
     opts?: CallOptions,
   ): Promise<EngineResponse<unknown>>;
+  /** Covariate workflow (V3, proposal §6; spec/api.md §12 `covariates`). */
+  covariates(
+    request: CovariateRequest,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<CovariateAnalysis>>;
 }
 
 /**

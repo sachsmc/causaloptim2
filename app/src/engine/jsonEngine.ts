@@ -80,5 +80,6 @@ export function createJsonEngine(kind: Engine['kind'], transport: JsonTransport)
     explainData: (model, steps, limits, opts) =>
       call('explain_data', { model, steps, limits: limits ?? {} }, opts),
     certificates: (source, extra, opts) => call('certificates', { ...source, ...extra }, opts),
+    covariates: (request, opts) => call('covariates', { ...request }, opts),
   };
 }

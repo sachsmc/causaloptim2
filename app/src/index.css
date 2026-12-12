@@ -589,3 +589,40 @@ table.data td {
 .edge-added .react-flow__edge-path {
   stroke: var(--warning) !important;
 }
+
+/* Covariate workflow (V3): cm/ca/co side by side. */
+.cov-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.cov-grid > section {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px;
+  min-width: 0;
+}
+.cov-grid h4 {
+  margin: 0 0 4px;
+  font-size: 13px;
+}
+.cov-strata {
+  border-collapse: collapse;
+  width: 100%;
+  font-size: 12px;
+}
+.cov-strata th,
+.cov-strata td {
+  border: 1px solid var(--border);
+  padding: 2px 6px;
+  text-align: left;
+}
+.cov-json {
+  font-size: 11px;
+  max-height: 240px;
+  overflow: auto;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 6px;
+}
