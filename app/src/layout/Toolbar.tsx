@@ -1,6 +1,9 @@
 import { EXAMPLES } from '../engine/mock';
+import { useGallery } from '../gallery/store';
+import { appBase, shareHash } from '../gallery/share';
 import { useExplain } from '../explain/store';
 import { useProject } from '../project/store';
+import { serializeCobound } from '../project/validate';
 import { ThemeToggle } from '../theme/ThemeToggle';
 import { Menu, MenuItem, MenuNote } from './Menu';
 
@@ -12,6 +15,19 @@ export function Toolbar() {
     useProject.getState();
   const explainOpen = useExplain((s) => s.open);
   const toggleExplain = useExplain((s) => s.toggle);
+  const toggleGallery = useGallery((s) => s.toggle);
+
+  /** Copy a share link for the open project: the compressed `.cobound` in the
+   * URL hash (see gallery/share.ts). Works under any sub-path. */
+  const share = () => {
+    const current = useProject.getState().doc;
+    if (!current) return;
+    const hash = shareHash(serializeCobound(current));
+    window.location.hash = hash;
+    navigator.clipboard
+      ?.writeText(`${window.location.origin}${appBase()}${window.location.search}${hash}`)
+      .catch(() => undefined);
+  };
 
   return (
     <div className="toolbar" role="toolbar" aria-label="Project">
@@ -70,6 +86,18 @@ export function Toolbar() {
         Save as…
       </button>
       <span className="spacer" />
+      <button type="button" className="btn" onClick={toggleGallery} data-testid="open-gallery">
+        Gallery
+      </button>
+      <button
+        type="button"
+        className="btn"
+        disabled={!doc}
+        onClick={() => share()}
+        data-testid="share-link"
+      >
+        Share link
+      </button>
       <button
         type="button"
         className="btn"

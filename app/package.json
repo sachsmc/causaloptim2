@@ -14,6 +14,7 @@
     "build:wasm": "bash ../scripts/build_wasm.sh",
     "dev": "pnpm build:wasm && pnpm build:engine && vite",
     "build": "pnpm build:wasm && pnpm build:engine && tsc --noEmit && vite build",
+    "build:web": "pnpm build:engine && tsc --noEmit && vite build",
     "preview": "vite preview --host 127.0.0.1 --port 4173 --strictPort",
     "typecheck": "pnpm build:engine && tsc --noEmit",
     "lint": "eslint .",
@@ -43,6 +44,7 @@
     "ajv-formats": "^3.0.1",
     "codemirror": "^6.0.2",
     "katex": "^0.19.1",
+    "lz-string": "1.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "zustand": "^5.1.0"
