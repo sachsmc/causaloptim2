@@ -1,0 +1,80 @@
+# Python tutorial {#sec-tutorial-python}
+
+The Python package mirrors the R package function for function (`spec/api.md`; the method is
+@sachs2023jcgs, the interface history is @jonzon2023rj). All cells below run, in order, in one kernel.
+
+```{python, echo=TRUE}
+import causaloptim2 as co
+```
+
+## Build a model and solve it
+
+```{python, echo=TRUE}
+m = co.model("X -> Y; X <-> Y", query="ATE(X -> Y)")
+print(m)
+b = co.solve(m)
+print(b)
+```
+
+The accessors are properties, not methods (`sharpness`, `provenance`, `observable_constraints`), and the
+term tables are lists of dicts:
+
+```{python, echo=TRUE}
+print(b.lower)
+print(b.upper)
+print(b.observables)
+print(b.sharpness)
+print(b.provenance)
+```
+
+## Evaluate on data
+
+As in R, exact inputs are the safe ones. `sample_distribution_rational()` returns a DataFrame of exact
+rationals; `evaluate()` with `exact=True` returns `Fraction`s:
+
+```{python, echo=TRUE}
+p = co.sample_distribution_rational(m, n=3, denominator=20)
+print(p)
+ev = co.evaluate(b, probs=p.iloc[0].to_dict(), exact=True)
+print(ev.to_pandas())
+print(ev.lower, ev.upper, ev.valid)
+```
+
+## Export
+
+```{python, echo=TRUE}
+print(co.latex(b))
+print(co.export(b, "markdown"))
+```
+
+## Certificates and reproducibility
+
+```{python, echo=TRUE}
+cert = co.certificates(b)
+print(cert)
+print(co.verify_certificate(cert))
+print(m.model_hash())
+print(b.provenance["model_hash"])
+```
+
+A JSON round trip preserves the bounds; `same_bounds()` compares term sets canonically:
+
+```{python, echo=TRUE}
+import tempfile
+path = tempfile.mktemp(suffix=".json")
+co.write_bounds(b, path)
+b2 = co.read_bounds(path)
+print(co.same_bounds(b, b2))
+print(b2.provenance["model_hash"])
+```
+
+## Where to go next
+
+- R equivalents: @sec-tutorial-r. Command-line equivalents: @sec-tutorial-cli.
+- Published bounds reproduced live: @sec-gallery. The methodologist's workflow: @sec-workflow.
+- Covariates: @sec-covariates.
+
+## Sources {.unnumbered}
+
+* Interface and workflow: @jonzon2023rj. Method and guarantees: @sachs2023jcgs. API names:
+  `spec/api.md` §§1--8.

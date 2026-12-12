@@ -1,0 +1,74 @@
+# CLI tutorial {#sec-tutorial-cli}
+
+The `causaloptim2` binary computes the same exact bounds from the command line (@sachs2023jcgs;
+@jonzon2023rj describes the interactive setting the CLI replaces). Everything below runs against the
+corpus files in `corpus/cases/`; the binary must be on your `PATH` (build it with
+`cargo build -p co-cli --bin causaloptim2`, or install a release). Subcommands: `solve`, `check`,
+`eval`, `verify`, `export`, `matrices`, `covariates`, `gen`.
+
+## Check a model, then solve it
+
+```{bash}
+causaloptim2 check ../corpus/cases/iv_ate.cobound --format text
+```
+
+```{bash}
+causaloptim2 solve ../corpus/cases/iv_ate.cobound --format text
+```
+
+The default output is JSON (the bound-result document). Writing it to a file is how the next commands
+take it as input:
+
+```{bash}
+causaloptim2 solve ../corpus/cases/iv_ate.cobound --out /tmp/iv_ate.bounds.json
+ls -lh /tmp/iv_ate.bounds.json
+```
+
+## Evaluate on data
+
+The corpus records twenty exact sample points per case, each with its exact bounds. Evaluating the CLI
+result at the first point must reproduce them:
+
+```{bash}
+python3 - <<'PY'
+import json
+from pathlib import Path
+exp = json.loads(Path("../corpus/cases/iv_ate.expected.json").read_text())
+pt = exp["sample_points"][0]
+symbols = [pp["symbol"] for pp in exp["parameters"]]
+Path("/tmp/iv_ate.probs.json").write_text(json.dumps({"probabilities": dict(zip(symbols, pt["p"]))}))
+print(pt["lower"], pt["upper"])
+PY
+causaloptim2 eval /tmp/iv_ate.bounds.json --data /tmp/iv_ate.probs.json --exact
+```
+
+## Export
+
+```{bash}
+causaloptim2 export /tmp/iv_ate.bounds.json --format latex
+```
+
+`export` also produces Markdown, MathML, the report/`1x` text styles, generated R/Python/JavaScript/
+Stan/Julia functions, and JSON.
+
+## Certificates
+
+Solve with `--certificates` and verify the embedded certificates exactly, without solving anything:
+
+```{bash}
+causaloptim2 solve ../corpus/cases/iv_ate.cobound --certificates --out /tmp/iv_ate.cert.json
+causaloptim2 verify /tmp/iv_ate.cert.json
+```
+
+The bound-result JSON embeds the model (schema 1.4), so `verify` needs no second file; pass
+`--model <file.cobound>` to verify against an external model instead.
+
+## Where to go next
+
+- R: @sec-tutorial-r. Python: @sec-tutorial-python. App: @sec-tutorial-app.
+- Published bounds: @sec-gallery. Methodologist's workflow: @sec-workflow.
+
+## Sources {.unnumbered}
+
+* Interface history: @jonzon2023rj. Method and guarantees: @sachs2023jcgs. CLI flags: `crates/co-cli/src/main.rs`
+  (`--help` for the current version).

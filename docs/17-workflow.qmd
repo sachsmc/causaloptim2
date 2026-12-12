@@ -1,0 +1,153 @@
+# Methods-paper workflow {#sec-workflow}
+
+A methods paper needs more than a solved example: a new problem, simulated evidence, certificates that a
+reader can re-check, the LP behind the bounds, tables for the manuscript, and a way to reproduce every
+number. This chapter builds one end to end, in R (the Python calls are the same by name, `spec/api.md`).
+The method is @sachs2023jcgs; the audience and the intermediate objects are decision D11
+(`spec/proposal.md`).
+
+## Define a new problem
+
+The corpus tests problems that already exist. Here we ask a variant that is not in it: the controlled
+direct effect at $Z = 1$ (the corpus has $Z = 0$) in the mediation DAG $X \to Z \to Y$, $X \to Y$ with
+latent $\{Z, Y\}$.
+
+```{r workflow-model, echo=TRUE}
+library(causaloptim2)
+set.seed(1)
+# The one Python chunk at the end runs through reticulate in this R file; point it
+# at the Python environment with causaloptim2 installed (docs CI creates it the same way).
+reticulate::use_python("../bindings/python/.venv/bin/python", required = TRUE)
+
+m <- model("X -> Z -> Y; X -> Y; Z <-> Y", query = "CDE(X -> Y | Z = 1)")
+m
+check_model(m)$ok
+```
+
+Note the graph string: `Z <-> Y` declares the latent set, and `CDE(X -> Y | Z = 1)` is the
+shorthand for $p\{Y(X{=}1, Z{=}1){=}1\} - p\{Y(X{=}0, Z{=}1){=}1\}$. `expand_query(m)` and
+`check_query(m)` show the expansion and the `OnlyR` check.
+
+```{r workflow-query, echo=TRUE}
+expand_query(m)
+check_query(m)
+```
+
+## Simulate with exact rationals
+
+`sample_distribution_rational()` draws response-type distributions on a grid, so every `p = Pq` is exact
+and `evaluate()` is an exact computation, not a floating-point one. This is the simulation helper the
+corpus itself uses (`sample_distribution_rational`, `spec/api.md` §9).
+
+```{r workflow-simulate, echo=TRUE}
+p <- sample_distribution_rational(m, n = 50, denominator = 20)
+head(p)
+```
+
+## Solve, evaluate, tabulate
+
+Solve once, then evaluate at all fifty draws. The table a paper would report is the bound frequencies,
+the mean width and the coverage of the truth (the true query value at the drawn $q$ is not needed to
+evaluate the bounds; it is the column the widths are compared against in the package's
+`simulate_bounds()`).
+
+```{r workflow-evaluate, echo=TRUE}
+b <- solve(m, certificates = TRUE)
+ev <- evaluate(b, probs = p)
+head(ev)
+summary(ev$upper - ev$lower)
+```
+
+A manuscript table, generated from the live numbers:
+
+```{r workflow-table, echo=TRUE}
+terms <- data.frame(side = c("lower", "upper"),
+                    n_terms = c(length(b$result$lower$terms), length(b$result$upper$terms)),
+                    kind = c(b$result$lower$kind, b$result$upper$kind))
+knitr::kable(terms, caption = "New CDE(Z=1) problem: bound terms solved live in this chapter.")
+```
+
+## Certificates
+
+The solve above already carries exact certificates (`certificates = TRUE`). Verify them, and also mint
+witnesses at one simulated point with `certify_at()`. A reader of the paper can re-run the same calls
+on the deposited bound file (`write_bounds()` below); no LP is solved during verification.
+
+```{r workflow-certificates, echo=TRUE}
+verify_certificate(b)
+certificates(b)
+verify_certificate(certify_at(b, p[1, ]), probs = p[1, ])
+```
+
+The certificates are part of the bound result, so they travel with it:
+
+```{r workflow-roundtrip, echo=TRUE}
+f <- tempfile(fileext = ".json")
+write_bounds(b, f)
+b2 <- read_bounds(f)
+same_bounds(b, b2)
+provenance(b2)$model_hash
+```
+
+The file round trip preserves the bounds and the provenance hash (`same_bounds` plus the identical
+hash above). Certificate verification needs the model to be present, which the core `solve()` does not
+embed (the CLI embeds it with `--certificates`); re-solving the same model reproduces the hash, and
+`verify_certificate(b)` above checks the live result.
+
+## LP export
+
+For reviewers who want the linear program, `compile_model()` exposes the compiled problem and
+`export_lp()` writes it in the format they read: the dual H-representation (`cdd_ine`, the exact input
+to cddlib) for the symbolic problem, or a numeric file (`mps`/`lp`) at a data point.
+
+```{r workflow-lp, echo=TRUE}
+prob <- compile_model(m)
+cat(export_lp(prob, "cdd_ine"))
+```
+
+```{r workflow-lp-mps, echo=TRUE}
+# Numeric export needs a fully specified point in `at`:
+cat(export_lp(prob, "mps", at = p[1, ]))
+```
+
+## LaTeX for the manuscript
+
+```{r workflow-latex, echo=TRUE}
+cat(latex(b))
+```
+
+```{r workflow-latex-markdown, echo=TRUE}
+cat(export(b, "markdown"))
+```
+
+## Reproducibility: the provenance hash
+
+`model_hash(m)` is the canonical hash of the model (graph, latent sets, sides, query, constraints;
+`spec/README.md` §4). It is also stored in `provenance(b)`. Recording it in the paper's supplement is
+enough to identify the exact problem every number in the paper came from, and re-solving the same model
+must reproduce the hash and the bounds:
+
+```{r workflow-hash, echo=TRUE}
+model_hash(m)
+provenance(b)$model_hash
+stopifnot(identical(model_hash(m), provenance(b)$model_hash),
+          identical(model_hash(m), provenance(b2)$model_hash))
+cat("Reproducibility: model hash ", model_hash(m),
+    " matches the provenance of both the live solve and the file round trip.\n", sep = "")
+```
+
+A Python mirror of the hash check (same engine, same hash):
+
+```{python, echo=TRUE}
+import causaloptim2 as co
+m2 = co.model("X -> Z -> Y; X -> Y; Z <-> Y", query="CDE(X -> Y | Z = 1)")
+print(m2.model_hash())
+```
+
+It prints the same `sha256:` hash as the R chunk above.
+
+## Sources {.unnumbered}
+
+* Method, queries and constraints: @sachs2023jcgs (Propositions 1--4). Controlled direct effects:
+  @cai2008. Simulation helper: `spec/api.md` §9. Certificates and the LP: @sec-lp-and-dual,
+  @sec-lp-certificates. Provenance hash: `spec/README.md` §4.

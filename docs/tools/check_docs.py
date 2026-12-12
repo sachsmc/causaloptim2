@@ -57,8 +57,8 @@ def lean_index():
 
 def check_sources(keys):
     chapters = sorted(DOCS.glob("[0-9][0-9]-*.qmd"))
-    if len(chapters) != 11:
-        err(f"expected 11 chapters, found {len(chapters)}")
+    if len(chapters) != 17:
+        err(f"expected 17 chapters, found {len(chapters)}")
     for ch in chapters:
         text = ch.read_text()
         used = cite_keys(text)

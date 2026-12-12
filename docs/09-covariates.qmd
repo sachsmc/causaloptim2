@@ -82,7 +82,13 @@ requiring a clear statement of the assumed model".
 
 ## The covariate workflow of the software
 
-Planned for causaloptim2 (cards V1--V3, design decision D5; `spec/api.md` §10):
+Implemented in causaloptim2 (V1--V3, design decision D5; `spec/api.md` §10), with the runnable
+**R vignette "Covariates and bounds"** ([rendered article](https://sachsmc.github.io/causaloptim2/articles/covariates-and-bounds.html),
+source `bindings/r/causaloptim2/vignettes/covariates-and-bounds.Rmd`) and its
+[Python counterpart](https://github.com/sachsmc/causaloptim2/blob/master/bindings/python/examples/covariates_and_bounds.py).
+The vignette reproduces the simulation settings (a)--(f) above as cm, ca, co (or "unavailable"), the
+validity and sharpness audits, and the discrete-$S$ and continuous-$S$ averages with bootstrap
+intervals. The workflow it demonstrates is:
 
 1. The user adds $S$ with a **role**: *ancillary* (position in the DAG unspecified; this is the setting of @levis2023, with
    assumptions 1--2 only) or *placed in the DAG*.
