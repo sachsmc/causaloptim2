@@ -13,6 +13,8 @@ export type EngineFn =
   | 'compile'
   | 'solve'
   | 'evaluate'
+  | 'evaluate_with_parameters'
+  | 'evaluate_parameter_grid'
   | 'export'
   | 'explain_data'
   | 'certificates'
@@ -123,12 +125,43 @@ export interface EvaluateRow {
   upper: number | string;
   lower_term: number;
   upper_term: number;
+  lower_active?: number[];
+  upper_active?: number[];
   valid: boolean;
   violations: number[];
+  /**
+   * Standard-probability failures, distinct from testable implications
+   * (`co_bounds::eval::probability_violations`, in the engine JSON row):
+   * cells outside [0,1], strata summing to more than one, normalised groups
+   * not summing to one. Non-empty means the entered distribution is not a
+   * probability distribution and the bounds are not meaningful.
+   */
+  probability_violations?: string[];
 }
 
 export interface EvaluateResult {
   rows: EvaluateRow[];
+}
+
+/** One evaluation of a schema 1.2 parameterized result at a fixed parameter point. */
+export interface ParameterEvaluateRow extends EvaluateRow {
+  lower_active: number[];
+  upper_active: number[];
+}
+
+export interface ParameterPointError {
+  code: 'infeasible' | 'invalid';
+  message: string;
+}
+
+export interface ParameterGridPoint {
+  index: number;
+  result: ParameterEvaluateRow | null;
+  error: ParameterPointError | null;
+}
+
+export interface ParameterGridResult {
+  points: ParameterGridPoint[];
 }
 
 export interface ExportResult {
@@ -197,6 +230,22 @@ export interface Engine {
     exact?: boolean,
     opts?: CallOptions,
   ): Promise<EngineResponse<EvaluateResult>>;
+  /** Schema 1.2: one parameter point. Infeasible points fail the call (never bounds). */
+  evaluateWithParameters(
+    bounds: BoundResult,
+    probabilities: Probabilities,
+    parameters: Probabilities,
+    exact?: boolean,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<ParameterEvaluateRow>>;
+  /** Schema 1.2: an ordered grid; per-point errors, input order, never interpolated. */
+  evaluateParameterGrid(
+    bounds: BoundResult,
+    probabilities: Probabilities,
+    points: Probabilities[],
+    exact?: boolean,
+    opts?: CallOptions,
+  ): Promise<EngineResponse<ParameterGridResult>>;
   export(
     source: { bounds: BoundResult } | { model: Cobound },
     format: ExportFormat,

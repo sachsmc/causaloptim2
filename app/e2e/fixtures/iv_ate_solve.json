@@ -1,0 +1,878 @@
+{
+  "certificates": {
+    "sharpness": [
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "1/2",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "0",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:always-taker": "1/2",
+          "X:complier Y:never-taker": "1/2"
+        },
+        "term": 0
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "0",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "0"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:defier Y:complier": "1/2",
+          "X:defier Y:never-taker": "1/2"
+        },
+        "term": 1
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "1/2",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "0",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:always-taker": "1/2",
+          "X:defier Y:never-taker": "1/2"
+        },
+        "term": 2
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "1/2",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "0",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:always-taker": "1/2",
+          "X:complier Y:never-taker": "1/2"
+        },
+        "term": 3
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "1/2",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "0",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:always-taker": "1/2",
+          "X:defier Y:never-taker": "1/2"
+        },
+        "term": 4
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "0",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "0",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:complier Y:complier": "1/2",
+          "X:complier Y:never-taker": "1/2"
+        },
+        "term": 5
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "1/2",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "1/2",
+          "p_X_1_Y_0__Z_0": "0",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "0"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:complier Y:never-taker": "1/2",
+          "X:defier Y:always-taker": "1/2"
+        },
+        "term": 6
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "1/2",
+          "p_X_0_Y_1__Z_0": "1/2",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "0",
+          "p_X_1_Y_1__Z_0": "0",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "lower",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:complier Y:always-taker": "1/2",
+          "X:defier Y:never-taker": "1/2"
+        },
+        "term": 7
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "1/2",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "0"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:never-taker": "1/2",
+          "X:defier Y:always-taker": "1/2"
+        },
+        "term": 0
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "1/2",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "0"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:never-taker": "1/2",
+          "X:defier Y:always-taker": "1/2"
+        },
+        "term": 1
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "1/2",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "0",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:never-taker": "1/2",
+          "X:complier Y:always-taker": "1/2"
+        },
+        "term": 2
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "1/2",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "0",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:never-taker": "1/2",
+          "X:complier Y:always-taker": "1/2"
+        },
+        "term": 3
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "1/2",
+          "p_X_0_Y_1__Z_1": "1/2",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "0",
+          "p_X_1_Y_1__Z_1": "0"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:never-taker": "1/2",
+          "X:never-taker Y:always-taker": "1/2"
+        },
+        "term": 4
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:complier": "1/2",
+          "X:always-taker Y:never-taker": "1/2"
+        },
+        "term": 5
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "0",
+          "p_X_0_Y_1__Z_1": "0",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "1/2",
+          "p_X_1_Y_1__Z_1": "1/2"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:complier": "1/2",
+          "X:always-taker Y:never-taker": "1/2"
+        },
+        "term": 6
+      },
+      {
+        "at": {
+          "p_X_0_Y_0__Z_0": "0",
+          "p_X_0_Y_0__Z_1": "0",
+          "p_X_0_Y_1__Z_0": "1/2",
+          "p_X_0_Y_1__Z_1": "1/2",
+          "p_X_1_Y_0__Z_0": "1/2",
+          "p_X_1_Y_0__Z_1": "1/2",
+          "p_X_1_Y_1__Z_0": "0",
+          "p_X_1_Y_1__Z_1": "0"
+        },
+        "bound": "upper",
+        "method": "restricted_lp",
+        "origin": "attained",
+        "primal": {
+          "X:always-taker Y:never-taker": "1/2",
+          "X:never-taker Y:always-taker": "1/2"
+        },
+        "term": 7
+      }
+    ],
+    "validity": [
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "-2",
+          "p_X_1_Y_0__Z_0": "-2",
+          "p_X_1_Y_0__Z_1": "1"
+        },
+        "term": 0
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "term": 1
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 2
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 3
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_1": "-2",
+          "p_X_1_Y_0__Z_0": "1",
+          "p_X_1_Y_0__Z_1": "-2"
+        },
+        "term": 4
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 5
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "term": 6
+      },
+      {
+        "bound": "lower",
+        "dual": {
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 7
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "2",
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_1__Z_1": "-2",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 0
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "1",
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_0": "1",
+          "p_X_1_Y_0__Z_1": "-2"
+        },
+        "term": 1
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "2",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_0": "-2",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 2
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-2",
+          "p_X_1_Y_0__Z_1": "1"
+        },
+        "term": 3
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "term": 4
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 5
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "term": 6
+      },
+      {
+        "bound": "upper",
+        "dual": {
+          "1": "1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "term": 7
+      }
+    ]
+  },
+  "constraints": [],
+  "extensions": {
+    "x-normalized-observable-groups": [
+      [
+        "p_X_0_Y_0__Z_0",
+        "p_X_1_Y_0__Z_0",
+        "p_X_0_Y_1__Z_0",
+        "p_X_1_Y_1__Z_0"
+      ],
+      [
+        "p_X_0_Y_0__Z_1",
+        "p_X_1_Y_0__Z_1",
+        "p_X_0_Y_1__Z_1",
+        "p_X_1_Y_1__Z_1"
+      ]
+    ]
+  },
+  "lower": {
+    "kind": "max",
+    "terms": [
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "-2",
+          "p_X_1_Y_0__Z_0": "-2",
+          "p_X_1_Y_0__Z_1": "1"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_1": "-2",
+          "p_X_1_Y_0__Z_0": "1",
+          "p_X_1_Y_0__Z_1": "-2"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "constant": "0"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "0"
+      }
+    ]
+  },
+  "model": {
+    "edges": [
+      {
+        "from": "X",
+        "to": "Y"
+      },
+      {
+        "from": "Z",
+        "to": "X"
+      }
+    ],
+    "latent_sets": [
+      {
+        "members": [
+          "X",
+          "Y"
+        ],
+        "name": "Ur"
+      }
+    ],
+    "metadata": {
+      "citation": "tests/testthat/test-known-bounds.R:59; tests/testthat/test-certification.R:107; tests/testthat/test-certification.R:166; tests/testthat/test-inequalities.R:8; vignettes/certification.Rmd:201; refs/jonzon2023-rjournal.md:345",
+      "corpus": {
+        "case": "iv_ate",
+        "status": "ok"
+      },
+      "description": "Golden-corpus case 'iv_ate' extracted from causaloptim 1.1.0 by corpus/tools/extract.R. Latent sets come from the 1.x latent nodes (Ul/Ur); `sides` is the 1.x `leftside` attribute; the latent node(s) Ul have a single observed child and are dropped.",
+      "title": "Instrumental variable Z -> X -> Y (ATE): Balke-Pearl bounds"
+    },
+    "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+    "schema_version": "1.0.0",
+    "sides": {
+      "left": [
+        "Z"
+      ],
+      "right": [
+        "X",
+        "Y"
+      ]
+    },
+    "variables": [
+      {
+        "levels": 2,
+        "name": "Z"
+      },
+      {
+        "levels": 2,
+        "name": "X"
+      },
+      {
+        "levels": 2,
+        "name": "Y"
+      }
+    ]
+  },
+  "model_used": {
+    "latent_sets_added": [],
+    "latent_sets_used": [
+      [
+        "X",
+        "Y"
+      ]
+    ],
+    "n_observables": 8,
+    "n_response_types": 16,
+    "sides": {
+      "left": [
+        "Z"
+      ],
+      "right": [
+        "X",
+        "Y"
+      ]
+    }
+  },
+  "observable_constraints": [
+    {
+      "coefficients": {
+        "p_X_0_Y_0__Z_1": "1",
+        "p_X_0_Y_1__Z_1": "1",
+        "p_X_1_Y_0__Z_0": "-1",
+        "p_X_1_Y_0__Z_1": "1"
+      },
+      "constant": "0",
+      "relation": ">="
+    },
+    {
+      "coefficients": {
+        "p_X_0_Y_0__Z_0": "1",
+        "p_X_0_Y_1__Z_0": "1",
+        "p_X_1_Y_0__Z_0": "1",
+        "p_X_1_Y_0__Z_1": "-1"
+      },
+      "constant": "0",
+      "relation": ">="
+    },
+    {
+      "coefficients": {
+        "p_X_0_Y_0__Z_0": "-1",
+        "p_X_0_Y_1__Z_1": "-1"
+      },
+      "constant": "1",
+      "relation": ">="
+    },
+    {
+      "coefficients": {
+        "p_X_0_Y_0__Z_1": "-1",
+        "p_X_0_Y_1__Z_0": "-1"
+      },
+      "constant": "1",
+      "relation": ">="
+    }
+  ],
+  "observables": {
+    "p_X_0_Y_0__Z_0": {
+      "display": "p[X=0,Y=0|Z=0]",
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "Z": 0
+      }
+    },
+    "p_X_0_Y_0__Z_1": {
+      "display": "p[X=0,Y=0|Z=1]",
+      "event": {
+        "X": 0,
+        "Y": 0
+      },
+      "given": {
+        "Z": 1
+      }
+    },
+    "p_X_0_Y_1__Z_0": {
+      "display": "p[X=0,Y=1|Z=0]",
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "Z": 0
+      }
+    },
+    "p_X_0_Y_1__Z_1": {
+      "display": "p[X=0,Y=1|Z=1]",
+      "event": {
+        "X": 0,
+        "Y": 1
+      },
+      "given": {
+        "Z": 1
+      }
+    },
+    "p_X_1_Y_0__Z_0": {
+      "display": "p[X=1,Y=0|Z=0]",
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "Z": 0
+      }
+    },
+    "p_X_1_Y_0__Z_1": {
+      "display": "p[X=1,Y=0|Z=1]",
+      "event": {
+        "X": 1,
+        "Y": 0
+      },
+      "given": {
+        "Z": 1
+      }
+    },
+    "p_X_1_Y_1__Z_0": {
+      "display": "p[X=1,Y=1|Z=0]",
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "Z": 0
+      }
+    },
+    "p_X_1_Y_1__Z_1": {
+      "display": "p[X=1,Y=1|Z=1]",
+      "event": {
+        "X": 1,
+        "Y": 1
+      },
+      "given": {
+        "Z": 1
+      }
+    }
+  },
+  "provenance": {
+    "backend": "cddlib",
+    "engine": "causaloptim2",
+    "engine_version": "0.1.0",
+    "model_hash": "sha256:594cab0cda49b19c319ef1588ca32b7c52047d5f9c2ddc65b68177b4a244f193",
+    "options": {
+      "backend": "auto",
+      "hyperarc": false,
+      "merge_columns": true,
+      "prune": true,
+      "redundancy": "duplicates",
+      "relax_sides": true
+    }
+  },
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "query_expanded": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}",
+  "schema_version": "1.4.0",
+  "sharpness": {
+    "label": "sharp",
+    "reasons": [
+      {
+        "code": "conditions_hold",
+        "message": "Left side {Z}, right side {X, Y}. Conditions 1-4 hold for the drawn model: no edge from the right side to the left side, no latent set spans both sides, and the per-side merge of the latent sets adds no confounding.",
+        "theorem": "CausalOptim.Bound.proposition4_tight"
+      },
+      {
+        "code": "only_r_holds",
+        "message": "Every probability in the query depends only on the right-side response functions (Conditions 5-6 hold syntactically; checked exactly by enumeration).",
+        "theorem": "CausalOptim.Query.AtomicQuery.proposition3"
+      }
+    ]
+  },
+  "upper": {
+    "kind": "min",
+    "terms": [
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "-1",
+          "p_X_0_Y_1__Z_1": "-2",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "2"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_0": "1",
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_0": "1",
+          "p_X_1_Y_0__Z_1": "-2"
+        },
+        "constant": "1"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_1": "-1",
+          "p_X_0_Y_1__Z_0": "-2",
+          "p_X_1_Y_0__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "2"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_0__Z_1": "1",
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-2",
+          "p_X_1_Y_0__Z_1": "1"
+        },
+        "constant": "1"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "constant": "1"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_1__Z_0": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "1"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_0": "-1"
+        },
+        "constant": "1"
+      },
+      {
+        "coefficients": {
+          "p_X_0_Y_1__Z_1": "-1",
+          "p_X_1_Y_0__Z_1": "-1"
+        },
+        "constant": "1"
+      }
+    ]
+  }
+}

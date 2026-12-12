@@ -71,6 +71,10 @@ export function createJsonEngine(kind: Engine['kind'], transport: JsonTransport)
     solve: (model, options, opts) => call('solve', { model, options: options ?? {} }, opts),
     evaluate: (bounds, input, exact = false, opts) =>
       call('evaluate', { bounds, ...input, exact }, opts),
+    evaluateWithParameters: (bounds, probabilities, parameters, exact = false, opts) =>
+      call('evaluate_with_parameters', { bounds, probabilities, parameters, exact }, opts),
+    evaluateParameterGrid: (bounds, probabilities, points, exact = false, opts) =>
+      call('evaluate_parameter_grid', { bounds, probabilities, points, exact }, opts),
     export: (source, format, options, opts) =>
       call('export', { ...source, format, options: options ?? {} }, opts),
     explainData: (model, steps, limits, opts) =>

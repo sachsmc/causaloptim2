@@ -26,7 +26,7 @@ import {
   type VersionResult,
   type CallOptions,
 } from '../types';
-import { evaluateBounds } from './evaluate';
+import { evaluateBounds, evaluateParameterGrid, evaluateWithParameters } from './evaluate';
 import { EXAMPLES, findExample } from './examples';
 import { boundsLatex, boundsMarkdown, boundsText } from './format';
 
@@ -379,6 +379,34 @@ export function createMockTransport(options: MockOptions = {}): JsonTransport {
           return fail([diag('E100', 'error', e instanceof Error ? e.message : String(e))]);
         }
       }
+      case 'evaluate_with_parameters': {
+        try {
+          return ok(
+            evaluateWithParameters(
+              req.bounds as BoundResult,
+              req.probabilities as Record<string, string | number>,
+              req.parameters as Record<string, string | number>,
+              req.exact === true,
+            ),
+          );
+        } catch (e) {
+          return fail([diag('E100', 'error', e instanceof Error ? e.message : String(e))]);
+        }
+      }
+      case 'evaluate_parameter_grid': {
+        try {
+          return ok(
+            evaluateParameterGrid(
+              req.bounds as BoundResult,
+              req.probabilities as Record<string, string | number>,
+              req.points as Record<string, string | number>[],
+              req.exact === true,
+            ),
+          );
+        } catch (e) {
+          return fail([diag('E100', 'error', e instanceof Error ? e.message : String(e))]);
+        }
+      }
       case 'export': {
         const source = req as { bounds?: BoundResult; format: ExportFormat };
         if (!source.bounds) {
@@ -390,14 +418,20 @@ export function createMockTransport(options: MockOptions = {}): JsonTransport {
       }
       case 'explain_data':
         return explain(req.model as Cobound);
-      case 'certificates':
+      case 'certificates': {
+        // Genuine only as an echo: the mock has no LP, so it cannot produce
+        // certificates. A result that already carries them (e.g. embedded by
+        // the real engine) is returned unchanged.
+        const embedded = (req.bounds as BoundResult | undefined)?.certificates;
+        if (embedded) return ok(embedded, [diag('X900', 'info', MOCK_NOTE)]);
         return fail([
           diag(
             'X903',
             'error',
-            'The mock engine has no certificates (their shape is finalized by card C1).',
+            'The mock engine cannot compute certificates (no LP); solve with the real engine instead.',
           ),
         ]);
+      }
     }
   }
 
