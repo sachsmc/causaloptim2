@@ -432,6 +432,15 @@ export function createMockTransport(options: MockOptions = {}): JsonTransport {
           ),
         ]);
       }
+      case 'covariates':
+        return fail([
+          diag(
+            'X903',
+            'error',
+            'The mock engine cannot compute covariate bounds; run with the real engine instead.',
+            { path: '/covariate' },
+          ),
+        ]);
     }
   }
 

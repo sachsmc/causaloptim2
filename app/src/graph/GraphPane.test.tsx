@@ -184,6 +184,22 @@ function fakeEngine(): Engine {
           },
         ],
       }),
+    covariates: () =>
+      Promise.resolve({
+        api_version: '1' as const,
+        ok: false,
+        diagnostics: [
+          {
+            code: 'X999',
+            severity: 'error' as const,
+            message: 'unused',
+            span: null,
+            path: null,
+            fix: null,
+            theorem: null,
+          },
+        ],
+      }),
   };
 }
 

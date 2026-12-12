@@ -11,6 +11,7 @@ import { ExportMenu } from './ExportMenu';
 import { formatForm } from './formatTerm';
 import { SensitivityPlot } from './SensitivityPlot';
 import { Tex } from './Tex';
+import { CovariatePane } from '../covariates/CovariatePane';
 
 const PHASE_LABEL = {
   construct: 'Constructing the problem',
@@ -181,6 +182,7 @@ export function ResultsPane() {
           <CertificatesView result={result} dataProbabilities={dataProbabilities} />
         </div>
       )}
+      <CovariatePane />
     </Pane>
   );
 }
