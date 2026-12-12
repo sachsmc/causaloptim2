@@ -2729,7 +2729,7 @@ class CovariateBounds:
     """cm (marginal), ca (averaged) and co (optimal) side by side, with audits (§10).
 
     Attributes: `covariate`, `role`, `levels`, `cm`, `ca` (`Bounds`), `co` (`Bounds` or `None`),
-    `co_status` (`"available"`/`"unavailable"`), `co_label`, `co_diagnostics`, `co_reason`, `hint`,
+    `co_status` (`"available"`, `"unavailable"` or `"not_applicable"` for an ancillary covariate), `co_label`, `co_diagnostics`, `co_reason`, `hint`,
     `at_data`, `audit`, `verdicts`, `notes` and `raw`, the engine result. `result["audit"]`
     also works (the raw dict).
     """
@@ -2773,6 +2773,8 @@ class CovariateBounds:
         lines = [f"Covariate {self.covariate} ({self.role} role, {self.levels} levels)",
                  f"  cm (marginal): {size(self.cm)}", f"  ca (averaged): {size(self.ca)}",
                  "  co (optimal):  " + (f"{self.co_label}, {size(self.co)}" if self.co is not None
+                                        else "not applicable (ancillary role: no S-augmented model)"
+                                        if self.co_status == "not_applicable"
                                         else f"unavailable ({self.co_reason or 'see co_diagnostics'})")]
         lines += [f"  - {v}" for v in (self.verdicts or {}).values()]
         return "\n".join(lines)

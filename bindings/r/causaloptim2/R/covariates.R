@@ -538,7 +538,7 @@ bootstrap_averaged <- function(b, data, fit, n_boot = 1000, level = 0.95,
 #' @param levels Number of levels of `S` (required for the ancillary role).
 #' @param samples,seed Audit draws and their seed.
 #' @return A `co_covariate_bounds`: a list with `cm`, `ca` (`co_bounds`), `co` (a `co_bounds` or
-#'   `NULL`), `co_status` (`"available"` or `"unavailable"`), `co_diagnostics`, `hint`,
+#'   `NULL`), `co_status` (`"available"`, `"unavailable"`, or `"not_applicable"` for an ancillary covariate), `co_diagnostics`, `hint`,
 #'   `at_data`, `audit`, `verdicts`, `notes` and the raw engine result `raw`.
 #' @seealso [audit_covariate()], [average_bounds()]
 #' @export
@@ -602,6 +602,7 @@ print.co_covariate_bounds <- function(x, ...) {
   cat("  ca (averaged): ", .co_bound_size(x$ca), "\n", sep = "")
   cat("  co (optimal):  ",
     if (identical(x$co_status, "available")) paste0(x$co_label, ", ", .co_bound_size(x$co))
+    else if (identical(x$co_status, "not_applicable")) "not applicable (ancillary role: no S-augmented model)"
     else paste0("unavailable (", x$co_reason %||% "see $co_diagnostics", ")"), "\n", sep = "")
   for (v in unlist(x$verdicts)) cat("  - ", v, "\n", sep = "")
   invisible(x)

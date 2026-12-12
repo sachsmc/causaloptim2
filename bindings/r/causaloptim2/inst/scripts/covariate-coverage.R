@@ -1,18 +1,20 @@
 # Coverage sanity check for bootstrap_averaged() (card V2; vignette "Covariates and bounds").
 #
-# Design. Base model X -> Y with X <-> Y (no instrument), query ATE(X -> Y), four observables
-# p(x, y). A continuous covariate S ~ N(0, 1) affects both X and Y through logistic models:
-#   P(X = 1 | S)        = plogis(0.5 + 0.8 S)
-#   P(Y = 1 | X, S)     = plogis(-0.5 + X + 0.7 S)
+# Design. Instrumental-variable model Z -> X -> Y with X <-> Y, query ATE(X -> Y); eight
+# observables p(x, y | z). A continuous covariate S ~ N(0, 1) and a randomized instrument
+# Z ~ Bernoulli(1/2) are independent; S affects X and Y through logistic models:
+#   P(X = 1 | Z, S) = plogis(-0.3 + 1.2 Z + 0.6 S)
+#   P(Y = 1 | X, S) = plogis(-0.5 + 1.0 X + 0.7 S)
 # (an unmeasured confounder of X and Y is allowed: the bounds only use the observed
 # distribution). The estimand is the covariate-averaged bound
 #   Lbar = E_S[ L(p(. | S)) ],  Ubar = E_S[ U(p(. | S)) ],
-# computed from the true p(. | S) on a fine quantile grid of S (numerically exact). The user's
-# `fit` is two logistic regressions (correctly specified), predicting the four cell
-# probabilities at each unit's S. In each simulated data set of size n we compute the 95%
-# percentile bootstrap interval for the lower bound and for the upper bound
-# (bootstrap_averaged(), refitting in every replicate) and record whether each interval covers
-# the true Lbar and Ubar.
+# with L = max of 8 affine terms and U = min of 8 (kinked, so averaging is not a linear
+# functional of the cell probabilities), computed from the true p(. | S) on a fine quantile
+# grid of S (numerically exact). The user's `fit` is two logistic regressions (correctly
+# specified), predicting the eight cell probabilities p(x, y | z, S_i) at each unit's S. In
+# each simulated data set of size n we compute the 95% percentile bootstrap interval for the
+# lower bound and for the upper bound (bootstrap_averaged(), refitting in every replicate) and
+# record whether each interval covers the true Lbar and Ubar.
 #
 # Usage (from R):
 #   source(system.file("scripts", "covariate-coverage.R", package = "causaloptim2"))
@@ -20,36 +22,48 @@
 # From the shell: Rscript covariate-coverage.R [n n_sims n_boot seed]
 
 cov_sim_model_bound <- function() {
-  causaloptim2::solve(causaloptim2::model("X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+  causaloptim2::solve(causaloptim2::model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)"))
 }
 
-cov_sim_cells <- function(px, py1, py0) {
-  data.frame(
-    p_X_0_Y_0 = (1 - px) * (1 - py0), p_X_0_Y_1 = (1 - px) * py0,
-    p_X_1_Y_0 = px * (1 - py1), p_X_1_Y_1 = px * py1
-  )
+# Observable columns p_X_x_Y_y__Z_z from P(X = 1 | Z = z), P(Y = 1 | X = 1), P(Y = 1 | X = 0).
+cov_sim_cells <- function(px0, px1, py1, py0) {
+  out <- list()
+  for (z in 0:1) {
+    px <- if (z == 0) px0 else px1
+    for (x in 0:1) {
+      pxx <- if (x == 1) px else 1 - px
+      py <- if (x == 1) py1 else py0
+      out[[sprintf("p_X_%d_Y_0__Z_%d", x, z)]] <- pxx * (1 - py)
+      out[[sprintf("p_X_%d_Y_1__Z_%d", x, z)]] <- pxx * py
+    }
+  }
+  as.data.frame(out)
 }
 
 cov_sim_true_cells <- function(s) {
-  cov_sim_cells(stats::plogis(0.5 + 0.8 * s), stats::plogis(-0.5 + 1 + 0.7 * s),
-    stats::plogis(-0.5 + 0.7 * s))
+  cov_sim_cells(stats::plogis(-0.3 + 0.6 * s), stats::plogis(-0.3 + 1.2 + 0.6 * s),
+    stats::plogis(-0.5 + 1.0 + 0.7 * s), stats::plogis(-0.5 + 0.7 * s))
 }
 
 cov_sim_data <- function(n) {
   s <- stats::rnorm(n)
-  x <- stats::rbinom(n, 1, stats::plogis(0.5 + 0.8 * s))
-  y <- stats::rbinom(n, 1, stats::plogis(-0.5 + x + 0.7 * s))
-  data.frame(S = s, X = x, Y = y)
+  z <- stats::rbinom(n, 1, 0.5)
+  x <- stats::rbinom(n, 1, stats::plogis(-0.3 + 1.2 * z + 0.6 * s))
+  y <- stats::rbinom(n, 1, stats::plogis(-0.5 + 1.0 * x + 0.7 * s))
+  data.frame(S = s, Z = z, X = x, Y = y)
 }
 
-# The user-supplied model: p(x, y | S_i) from logistic regressions of X on S and Y on (X, S).
+# The user-supplied model: p(x, y | z, S_i) from logistic regressions of X on (Z, S) and Y on
+# (X, S).
 cov_sim_fit <- function(d) {
-  fx <- stats::glm.fit(cbind(1, d$S), d$X, family = stats::binomial())
+  fx <- stats::glm.fit(cbind(1, d$Z, d$S), d$X, family = stats::binomial())
   fy <- stats::glm.fit(cbind(1, d$X, d$S), d$Y, family = stats::binomial())
-  px <- stats::plogis(drop(cbind(1, d$S) %*% fx$coefficients))
-  py1 <- stats::plogis(drop(cbind(1, 1, d$S) %*% fy$coefficients))
-  py0 <- stats::plogis(drop(cbind(1, 0, d$S) %*% fy$coefficients))
-  cov_sim_cells(px, py1, py0)
+  bx <- fx$coefficients
+  by <- fy$coefficients
+  cov_sim_cells(
+    stats::plogis(bx[[1]] + bx[[3]] * d$S), stats::plogis(bx[[1]] + bx[[2]] + bx[[3]] * d$S),
+    stats::plogis(by[[1]] + by[[2]] + by[[3]] * d$S), stats::plogis(by[[1]] + by[[3]] * d$S)
+  )
 }
 
 # @param n Sample size of each simulated data set.
