@@ -10,8 +10,9 @@ therefore GPL-2.0-or-later (see `LICENSING.md`).
 
 | Job | Trigger | What it produces |
 | --- | ------- | ---------------- |
-| `desktop` | `v*` tags, `workflow_dispatch` | `causaloptim2` artifact per OS: Linux AppImage + `.deb`, Windows NSIS + MSI, macOS DMG (universal on demand, see below) |
-| `pages` | push to `master` | The web build at `https://<owner>.github.io/<repo>/` |
+| `wasm` | any trigger of the workflow | `wasm-pkg` artifact: the platform-independent WASM engine pkg (`app/packages/engine/pkg`), built once on Linux |
+| `desktop` | `v*` tags, `workflow_dispatch` (needs `wasm`) | `causaloptim2` artifact per OS: Linux AppImage + `.deb`, Windows NSIS + MSI, macOS DMG (universal on demand, see below) |
+| `pages` | push to `master` (needs `wasm`) | The web build at `https://<owner>.github.io/<repo>/` |
 
 The web build works under a sub-path: Vite `base` comes from `VITE_BASE`
 (default `/`, `app/vite.config.ts`); the Pages job sets it to
@@ -23,30 +24,51 @@ VITE_BASE=/causaloptim2/ pnpm -C app build
 pnpm -C app preview   # open http://127.0.0.1:4173/causaloptim2/
 ```
 
-Every job that runs `pnpm build` first installs the WASM toolchain the
-same way `scripts/build_wasm.sh` expects (see `app/packages/engine/README.md`):
-cargo with the `wasm32-unknown-unknown` target, `wasm-bindgen` 0.2.130, and
-wasi-sdk 34 under `~/.local/opt/wasi-sdk-34.0-x86_64-linux`. The GMP sources
-and the wasi-sdk are fetched on first run and cached between runs.
+The `wasm` job installs the WASM toolchain the way `scripts/build_wasm.sh`
+expects (see `app/packages/engine/README.md`): cargo with the
+`wasm32-unknown-unknown` target, `wasm-bindgen` 0.2.130 (installed with
+`--root ~/.local` so the script finds it in `~/.local/bin`), and wasi-sdk 34
+under `~/.local/opt/wasi-sdk-34.0-x86_64-linux`. The GMP sources and the
+wasi-sdk are fetched on first run and cached between runs. The `desktop` and
+`pages` jobs download the `wasm-pkg` artifact and run `pnpm build:web`
+(engine TypeScript + Vite, no `build:wasm`), so the GNU-only WASM build never
+runs on Windows or macOS. On Windows the workflow's bash steps run under
+Git Bash only via the `wasm` job's Linux runner; no bash runs on Windows.
+
+Native GMP: the shell links `co-tauri-cmds` → `co-engine` → `co-poly`
+(default `gmp` feature = system libgmp). On Linux the workflow installs
+`libgmp-dev`. On non-Linux, `app/src-tauri/Cargo.toml` enables co-poly's
+vendored `mini-gmp` feature under `cfg(not(target_os = "linux"))`, which
+takes precedence over `gmp` under feature unification — the same approach as
+`bindings/python/Cargo.toml` — so the Windows and macOS builds need no system
+GMP and ship with no dynamic dependency (D1).
+
+One-time repository setting for the Pages deploy: Settings → Pages → Source:
+**GitHub Actions**. Without it `actions/deploy-pages` has no Pages
+environment to deploy to.
 
 ## Local desktop build
 
 ```sh
 pnpm -C app install
-pnpm -C app tauri build         # release bundle, §27 of Tauri 2
+pnpm -C app tauri build         # release bundle
 pnpm -C app tauri build --debug # quick check
 ```
 
 On Linux the bundle lands in `app/src-tauri/target/release/bundle/`
 (`appimage/…AppImage`, `deb/…deb`). `pnpm tauri build` runs `pnpm build`
 first (WASM engine + web bundle), so the WASM prerequisites above apply
-locally too.
+locally too. To build without rebuilding the WASM engine (CI path), use
+`pnpm -C app tauri build --config '{"build":{"beforeBuildCommand":"pnpm build:web"}}'`.
 
 ## Signing: user-managed, no secrets in the repo
 
 Signing is **not** automated and nothing here stores keys. To sign a release
 you build, follow the platform steps on your own machine and ship the signed
-artifacts yourself:
+artifacts yourself. Step-by-step signing guides: Tauri signs Windows
+installers via
+<https://v2.tauri.app/distribute/sign/windows/> and macOS apps via
+<https://v2.tauri.app/distribute/sign/macos/>.
 
 ### macOS (Apple Developer ID + notarization)
 
@@ -55,7 +77,6 @@ artifacts yourself:
 
    ```sh
    codesign --deep --options runtime --timestamp \
-     --entitlements app/src-tauri/tauri.macos.entitlements \
      -s "Developer ID Application: <Team Name>" \
      app/src-tauri/target/release/bundle/macos/causaloptim2.app
    ```
@@ -85,7 +106,8 @@ artifacts yourself:
    signtool sign /fd SHA256 /a app/src-tauri/target/release/bundle/msi/*.msi
    ```
 
-   See <https://learn.microsoft.com/windows/msi/install/signing-a-windows-installer-package-for-install-on-a-machine-that-has-uefi-secure-boot-enabled>.
+   See Tauri's Windows signing guide:
+   <https://v2.tauri.app/distribute/sign/windows/>.
 
 ### Linux
 

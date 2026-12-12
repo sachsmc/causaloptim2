@@ -47,7 +47,7 @@ interface Curated {
 const TEXTS: Curated[] = [
   {
     id: 'iv_ate',
-    reference: 'Balke–Pearl IV, as in Jonzon & Robins (2023), R Journal §5',
+    reference: 'Balke–Pearl IV, as in Jonzon, Sachs & Gabriel (2023), R Journal §3',
     blurb: 'The classic Balke–Pearl Average Treatment Effect bounds with an instrumental variable.',
     text: rawCase('iv_ate.cobound'),
   },
@@ -79,12 +79,12 @@ const TEXTS: Curated[] = [
   {
     id: 'ods_iv',
     reference: 'Outcome-dependent sampling with an IV (corpus case ods_iv)',
-    blurb: 'An ATE identified through outcome-dependent sampling, S = 1.',
+    blurb: 'An ATE bounded under outcome-dependent sampling, S = 1.',
     text: rawCase('ods_iv.cobound'),
   },
   {
     id: 'mr_ternary_iv',
-    reference: 'Jonzon & Robins (2023), R Journal §5.2',
+    reference: 'Jonzon, Sachs & Gabriel (2023), R Journal §5.2',
     blurb: 'Mendelian randomization with a ternary instrument for binary exposure and outcome.',
     text: rawCase('mr_ternary_iv.cobound'),
   },

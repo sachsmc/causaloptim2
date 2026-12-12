@@ -70,6 +70,8 @@ export interface ProjectState {
   forgetRecent(id: string): void;
   clearRecent(): void;
   dismissOpenErrors(): void;
+  /** Show a status-bar notice without touching the project (e.g. a damaged share link). */
+  setNotice(message: string): void;
 }
 
 export const useProject = create<ProjectState>((set, get) => {
@@ -223,5 +225,6 @@ export const useProject = create<ProjectState>((set, get) => {
     forgetRecent: (id) => set({ recent: removeRecent(id) }),
     clearRecent: () => set({ recent: clearRecent() }),
     dismissOpenErrors: () => set({ openErrors: null, openErrorName: null }),
+    setNotice: (message) => set({ notice: message }),
   };
 });

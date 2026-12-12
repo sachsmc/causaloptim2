@@ -29,9 +29,14 @@ export function App() {
   const engineKind = getEngine().kind;
 
   // A share link (`#/p/…`, see gallery/share.ts) opens its project on load.
+  // Damaged or unsupported links surface as a status-bar notice.
   useEffect(() => {
-    const { openText } = useProject.getState();
-    openSharedProject((name, text) => openText(name, text));
+    const { openText, setNotice } = useProject.getState();
+    openSharedProject(
+      (name, text) => openText(name, text),
+      window.location.hash,
+      (message) => setNotice(message),
+    );
   }, []);
 
   // Live `compile` on every edit (cheap by contract, spec/api.md §12). Edits invalidate the
