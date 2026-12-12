@@ -51,18 +51,19 @@ solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALS
       prune_budget > 2^53 - 1)) {
     stop("`prune_budget` must be a non-negative whole number at most 2^53 - 1, or NULL", call. = FALSE)
   }
+  options <- list(
+    backend = backend,
+    merge_columns = TRUE,
+    prune = isTRUE(prune),
+    hyperarc = isTRUE(hyperarc),
+    certificates = isTRUE(certificates),
+    observable_constraints = TRUE
+  )
+  if (!is.null(prune_budget)) options$prune_budget <- prune_budget
   res <- .co_call("solve",
     model = m$json,
     .timeout = timeout,
-    options = list(
-      backend = backend,
-      merge_columns = TRUE,
-      prune = isTRUE(prune),
-      prune_budget = prune_budget,
-      hyperarc = isTRUE(hyperarc),
-      certificates = isTRUE(certificates),
-      observable_constraints = TRUE
-    )
+    options = options
   )
   .new_bounds(res, m)
 }
@@ -72,7 +73,7 @@ solve.co_model <- function(a, b, backend = "auto", prune = TRUE, hyperarc = FALS
   out <- structure(
     list(
       result = result,
-      json = as.character(jsonlite::toJSON(result, auto_unbox = TRUE, null = "null", digits = NA)),
+      json = .co_json_budget(result, c("provenance", "options")),
       model = model,
       problem = NULL
     ),

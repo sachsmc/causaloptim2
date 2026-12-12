@@ -17,6 +17,80 @@ Reproduce the baseline on an isolated copy of commit `ba3ec20`: copy `crates/co-
 * E6's unmerged `diff_compare` remains `prune: false` by default to preserve historical reference-comparison behavior; changing it here would touch an unmerged sibling branch and cannot be verified until E6 lands.
 * B5 merged during P4. The Python adapter was regenerated from the R dispatch; `co.solve` and `Model.solve` accept `prune_budget`. The seven budget-specific Python tests pass, including W302, both unpruned bounds, invalid inputs, NumPy integer input and the subprocess timeout path. Python's default suite passed 66 tests with 16 explicitly slow cases skipped; its Python/R corpus cross-check gave 38 identical results and two matching errors.
 
+## Measured P3/P4 pruning work across the corpus
+
+Release CLIs were built from isolated `git archive` copies of P3 `ba3ec20` and P4 `996666c`, with separate Cargo target directories. Benchmark-only instrumentation in each copy times the actual `prune_bound` calls in the solve pipeline and counts **feasibility LPs**, **dominance LPs**, and P4 candidate removals by the pairwise certificate; tracked production code was not changed. Each number below is one shared-host wall-clock observation, with P3/P4 execution order alternated between cases. Times sum lower and upper `prune_bound` calls, including substitution, witness search, LP construction/solve and instrumentation, but exclude enumeration, the budget preflight and the rest of solve. Sub-millisecond differences and aggregate differences are not reliable speedup estimates. Raw per-side nanosecond measurements, LP candidate indices, output hashes, exact models and reproduction scripts are in `spec/evidence/pruning/corpus-measurements.jsonl`, `additional-measurements.jsonl`, `measure_corpus.py`, and `measure_additional.py`.
+
+All **46** cases below actually pruned on both versions: the 40 solvable cases from `corpus/cases` and its two fixture models, plus all six separately maintained `corpus/relaxation` models. All canonical lower/upper output hashes agree between versions. In **every row**, both sides together used **0 P3 dominance LPs, 0 P4 dominance LPs and 0 P4 pairwise certificates**, so the measured pairwise pre-filter LPs avoided are **0**, not the number of terms or the budget estimate. Both versions also used **0 feasibility LPs** on every row. Witness search resolved these cases before pairwise filtering could help. Across all 46 cases the single-run summed pruning times were 77.469 ms (P3) and 76.153 ms (P4), including 56.306/55.548 ms in witness search and 19.348/19.003 ms in substitution; the remainder is other pruning work and measurement overhead. These observations do not demonstrate a pairwise speedup on this corpus.
+
+| Case | P3 pruning ms | P4 pruning ms | P3/P4 dominance LPs; pairwise avoided |
+|---|---:|---:|---:|
+| confounded_x3_1v0 | 0.030 | 0.027 | 0/0; 0 |
+| confounded_x3_2v0 | 0.030 | 0.029 | 0/0; 0 |
+| confounded_x3_2v1 | 0.030 | 0.029 | 0/0; 0 |
+| confounded_xy | 0.040 | 0.026 | 0/0; 0 |
+| hyperarc_iv | 0.093 | 0.088 | 0/0; 0 |
+| interventional_direct | 0.121 | 0.122 | 0/0; 0 |
+| iv_ate | 0.279 | 0.273 | 0/0; 0 |
+| iv_bivariate | 0.459 | 0.440 | 0/0; 0 |
+| iv_complier_defier | 0.031 | 0.030 | 0/0; 0 |
+| iv_experimental_arm | 0.131 | 0.114 | 0/0; 0 |
+| iv_med_explicit | 0.684 | 0.655 | 0/0; 0 |
+| iv_med_implicit | 0.645 | 0.661 | 0/0; 0 |
+| iv_missing_cell | 0.283 | 0.258 | 0/0; 0 |
+| iv_missing_x1_z1 | 0.121 | 0.061 | 0/0; 0 |
+| iv_monotone | 0.034 | 0.039 | 0/0; 0 |
+| iv_single_z1 | 0.278 | 0.289 | 0/0; 0 |
+| iv_y3_eff1 | 2.460 | 2.478 | 0/0; 0 |
+| iv_y3_eff2 | 2.384 | 2.489 | 0/0; 0 |
+| iv_y3_true | 2.351 | 2.427 | 0/0; 0 |
+| iv_yx_order | 0.093 | 0.088 | 0/0; 0 |
+| iv_z4 | 19.886 | 19.446 | 0/0; 0 |
+| meas_error_outcome | 0.061 | 0.036 | 0/0; 0 |
+| med_cde | 0.096 | 0.079 | 0/0; 0 |
+| med_cde_mono | 0.040 | 0.036 | 0/0; 0 |
+| med_nde | 0.126 | 0.134 | 0/0; 0 |
+| med_nde_arvid | 0.095 | 0.050 | 0/0; 0 |
+| med_nde_mono | 0.047 | 0.046 | 0/0; 0 |
+| med_total | 0.031 | 0.032 | 0/0; 0 |
+| med_total_alt | 0.034 | 0.039 | 0/0; 0 |
+| med_xleft_explicit | 0.044 | 0.031 | 0/0; 0 |
+| med_xleft_implicit | 0.032 | 0.038 | 0/0; 0 |
+| mr_ternary_iv | 3.584 | 3.153 | 0/0; 0 |
+| ods_case_control | 0.113 | 0.032 | 0/0; 0 |
+| ods_iv | 0.765 | 0.925 | 0/0; 0 |
+| rj_med_cde0 | 0.078 | 0.081 | 0/0; 0 |
+| rj_med_cde1 | 0.092 | 0.080 | 0/0; 0 |
+| rj_med_nde0 | 0.127 | 0.129 | 0/0; 0 |
+| rj_med_nde1 | 0.150 | 0.136 | 0/0; 0 |
+| two_ivs | 20.703 | 20.790 | 0/0; 0 |
+| unconfounded_xy | 0.037 | 0.046 | 0/0; 0 |
+| relaxation/bellot_iv_zx | 0.032 | 0.038 | 0/0; 0 |
+| relaxation/bellot_iv_zx_joint | 0.030 | 0.037 | 0/0; 0 |
+| relaxation/bellot_mediated_chain | 0.039 | 0.041 | 0/0; 0 |
+| relaxation/bellot_pair_chain_pns | 0.045 | 0.033 | 0/0; 0 |
+| relaxation/bellot_pair_chain_py1 | 0.032 | 0.048 | 0/0; 0 |
+| relaxation/bellot_two_ivs | 20.573 | 19.992 | 0/0; 0 |
+
+The two nonlinear corpus queries `iv_contaminated` and `iv_treated_nonlinear` failed as expected before pruning on both versions. The parameterized `corpus/sensitivity/iv_defiers` solved with pruning disabled on both versions, so has no pruning time or LP count. These three exclusions were checked and recorded in `additional-measurements.jsonl`. The E6 `diff-*` corpus is not in this checkout.
+
+To rerun without overwriting evidence or previous builds, choose a fresh directory and fresh output paths; the auxiliary and synthetic scripts use the archived, instrumented binaries built by the first command:
+
+```sh
+export PRUNING_MEASURE_WORK="$PWD/target/pruning/measure-rerun"
+python3 spec/evidence/pruning/measure_corpus.py target/pruning/rerun-corpus.jsonl
+python3 spec/evidence/pruning/measure_additional.py target/pruning/rerun-additional.jsonl spec/evidence/pruning/constrained-iv.cobound
+python3 spec/evidence/pruning/run_pairwise_control.py target/pruning/rerun-control.jsonl
+```
+
+Two supplementary, explicitly non-corpus controls show what these counters do and do not establish. The constrained-IV fixture from `reductions_acceptance.rs` ran **13/3 lower/upper dominance LPs in both P3 and P4**, with **0 pairwise removals**, and took 37.905/52.810 ms for the two sides combined in these single runs; both emitted identical bound hashes (`additional-constrained-measurements.jsonl`). On a synthetic three-term/two-column tie example adapted from the unit test, P3 executed two dominance LPs per max/min side; P4 directly pairwise-certified those same two candidate indices on each side, executing zero LPs and keeping the same last representative. Single-call max/min pruning times were 0.225/0.102 ms for P3 and 0.053/0.015 ms for P4; this control is not a corpus performance result. Its exact input, raw output, and runner are `pairwise_control.rs`, `pairwise-control.jsonl`, and `run_pairwise_control.py` in the evidence directory.
+
+### `gen-7795` timeout and fallback caveat
+
+The reviewer independently ran the P4 CLI on `gen-7795` with `--prune --prune-budget 18446744073709551615` and a 600-second timeout: it was killed at 600 seconds with exit 124. That observation is reviewer-reported, not a completed pruning time or LP count from the bounded profiler above. **The requested runtime criterion is met for this case only via the default budget fallback**, which skips both pruning calls and returns the unpruned terms with W302; it is not met by a demonstrated completed full prune, nor can the LPs avoided on that unfinished full run be quantified from these measurements. The default-path wall timings above include the entire solve, not a measured full-pruning runtime. `diff-253` likewise has only the explicitly capped P3 profile, not a completed pre/post comparison.
+
 ## P1 performance gate
 
 The full Criterion run with default pruning initially **failed** four enumeration-only checks on the busy shared host (worst ratio 1.342; worst end-to-end ratio 0.420). An automatic-calibration comparison combining that full run with targeted repetitions passed all 106 checks (105 at or below baseline, one within 10% tolerance); scale 1.146, worst end-to-end ratio 0.366. The comparison takes the minimum per-benchmark median across available runs, and only the four initially failing checks were repeated, with a second repeat of one check. This is not an independent full-corpus rerun and the passing result must be read with that selection and the original failure in mind. The enumeration benchmarks are independent of pruning; end-to-end uses default `SolveOptions` and pruning enabled. Reports, retry logs and the compact Criterion input archive are under `spec/evidence/pruning/` (`p1-full1.md`, `p1-combined-auto.md`, `p1-repeat*.log`, `criterion-runs.tar.gz`).
+
+The reviewer independently ran the full gate on the merged tree under load around 17: one enumeration-only check failed (`enum_lower/iv_yx_order`, ratio 1.623); all end-to-end checks passed, with worst ratio 0.758. That full rerun does not establish an overall P1 gate pass, despite the selected-retry aggregate above.

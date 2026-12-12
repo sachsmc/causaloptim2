@@ -186,18 +186,25 @@ fn hyperarc_limit(options: &Value) -> Option<u64> {
     (options["hyperarc"].as_bool() == Some(true)).then_some(HYPERARC_MAX_WORK)
 }
 
-fn solve_opts(options: &Value) -> SolveOptions {
-    SolveOptions {
+fn solve_opts(options: &Value) -> Result<SolveOptions, Vec<Value>> {
+    let prune_budget = match options.get("prune_budget") {
+        None => SolveOptions::default().prune_budget,
+        Some(value) => value.as_u64().ok_or_else(|| {
+            vec![err_value(
+                "X001",
+                "prune_budget must be a non-negative integer",
+            )]
+        })?,
+    };
+    Ok(SolveOptions {
         compile: compile_opts(options),
         observable_constraints: options["observable_constraints"].as_bool().unwrap_or(true),
         created: None,
         redundancy: redundancy_of(options),
         hyperarc_max_work: hyperarc_limit(options),
         prune: options["prune"].as_bool().unwrap_or(true),
-        prune_budget: options["prune_budget"]
-            .as_u64()
-            .unwrap_or_else(|| SolveOptions::default().prune_budget),
-    }
+        prune_budget,
+    })
 }
 
 fn format_q(q: &Q) -> String {
@@ -400,7 +407,7 @@ fn op_solve(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             )])
         }
     });
-    let opts = solve_opts(&req["options"]);
+    let opts = solve_opts(&req["options"])?;
     let mut solved = solve(&model, &opts, &backend).map_err(|e| diag_values(e.diagnostics))?;
     let diagnostics = diag_values(solved.diagnostics.clone());
     if req["options"]["certificates"].as_bool().unwrap_or(false) {
@@ -685,7 +692,7 @@ fn op_export(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
 
 fn op_matrices(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     let model = parse_model(&req["model"])?;
-    let opts = solve_opts(&req["options"]);
+    let opts = solve_opts(&req["options"])?;
     let solved = solve(&model, &opts, &CddBackend).map_err(|e| diag_values(e.diagnostics))?;
     let diagnostics = diag_values(solved.diagnostics.clone());
     Ok((matrices::to_json(&solved), diagnostics))
@@ -1069,7 +1076,7 @@ fn op_certificates(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         )]);
     }
     let model = parse_model(&req["model"])?;
-    let opts = solve_opts(&req["options"]);
+    let opts = solve_opts(&req["options"])?;
     let supplied = req.get("bounds").map(parse_bounds).transpose()?;
     let sides: Vec<Side> = match req.get("side") {
         Some(Value::String(s)) => vec![side_of(s)?],

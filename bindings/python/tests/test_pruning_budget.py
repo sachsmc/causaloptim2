@@ -1,5 +1,7 @@
 """Pruning budgets survive the Python facade and the Rust dispatch."""
 
+import json
+
 import numpy as np
 import pytest
 
@@ -26,3 +28,20 @@ def test_pruning_budget_is_atomic_and_warns(iv_model):
 def test_pruning_budget_rejects_invalid_values(iv_model, invalid):
     with pytest.raises(co.EngineError, match="prune_budget"):
         co.solve(iv_model, prune_budget=invalid)
+
+
+@pytest.mark.parametrize("invalid", [None, -1, 1.5, 1e15, True, "3", 2**64])
+@pytest.mark.parametrize("op", ["solve", "matrices", "certificates"])
+def test_native_dispatch_rejects_present_non_u64_budget(iv_model, invalid, op):
+    request = {"op": op, "model": iv_model.json, "options": {"prune_budget": invalid}}
+    out = json.loads(co._core.co_api(json.dumps(request)))
+    assert out["ok"] is False
+    assert "prune_budget" in out["diagnostics"][0]["message"]
+
+
+@pytest.mark.parametrize("budget", [10**15, 2**53 - 1, 2**64 - 1])
+def test_native_dispatch_preserves_valid_large_budget(iv_model, budget):
+    request = {"op": "solve", "model": iv_model.json, "options": {"prune_budget": budget}}
+    out = json.loads(co._core.co_api(json.dumps(request)))
+    assert out["ok"] is True
+    assert out["result"]["provenance"]["options"]["prune_budget"] == budget

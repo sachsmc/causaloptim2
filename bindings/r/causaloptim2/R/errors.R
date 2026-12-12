@@ -106,7 +106,7 @@ print.co_error <- function(x, ...) {
 .co_call <- function(op, ..., call = NULL, .timeout = Inf) {
   req <- list(op = op, ...)
   req <- req[!vapply(req, is.null, logical(1))]
-  txt <- jsonlite::toJSON(req, auto_unbox = TRUE, null = "null", digits = NA)
+  txt <- .co_json_budget(req, "options")
   raw <- if (is.infinite(.timeout)) {
     co_api(as.character(txt))
   } else {
@@ -126,6 +126,39 @@ print.co_error <- function(x, ...) {
     .co_warn(out$diagnostics)
   }
   out$result
+}
+
+# jsonlite emits doubles >= 1e15 in scientific notation with insufficient digits.
+# Encode the validated integer as a quoted decimal first, then unquote only its
+# budget field. This preserves all integers up to the public R limit of 2^53 - 1.
+.co_json_budget <- function(x, path, pretty = FALSE) {
+  parent <- x
+  for (key in path) parent <- parent[[key]]
+  budget <- parent$prune_budget
+  if (!is.numeric(budget) || length(budget) != 1L || !is.finite(budget) ||
+      budget < 0 || budget != floor(budget) || budget > 2^53 - 1) {
+    return(as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA,
+                                        pretty = pretty)))
+  }
+  decimal <- sprintf("%.0f", budget)
+  # Choose a sentinel absent from the entire input, including user model text.
+  original <- as.character(jsonlite::toJSON(x, auto_unbox = TRUE, null = "null", digits = NA,
+                                           pretty = pretty))
+  marker <- paste0("__co_exact_budget_", decimal, "__")
+  while (grepl(marker, original, fixed = TRUE)) marker <- paste0(marker, "_")
+  replace_budget <- function(obj, keys) {
+    if (!length(keys)) {
+      obj$prune_budget <- marker
+    } else {
+      obj[[keys[[1L]]]] <- replace_budget(obj[[keys[[1L]]]], keys[-1L])
+    }
+    obj
+  }
+  txt <- as.character(jsonlite::toJSON(replace_budget(x, path), auto_unbox = TRUE,
+                                      null = "null", digits = NA, pretty = pretty))
+  sep <- if (isTRUE(pretty)) ": " else ":"
+  sub(paste0('"prune_budget"', sep, '"', marker, '"'),
+      paste0('"prune_budget"', sep, decimal), txt, fixed = TRUE)
 }
 
 #' @keywords internal
