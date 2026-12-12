@@ -133,7 +133,17 @@ average_bounds_discrete <- function(b, covariate, data, levels = NULL, n_boot = 
   data[[covariate]] <- .co_cov_codes(data[[covariate]], covariate)
   if (is.null(levels)) levels <- max(data[[covariate]]) + 1L
   avg <- average_bounds(b, covariate, levels)
-  est <- evaluate(avg, data = data)
+  est <- tryCatch(evaluate(avg, data = data), error = function(e) {
+    msg <- conditionMessage(e)
+    miss <- regmatches(msg, regexpr("no value for observable [A-Za-z0-9_]+", msg))
+    if (length(miss)) {
+      stop(sprintf(paste0(
+        "no observations in the conditioning stratum needed for %s: every level of `%s` with ",
+        "data needs observations at each value of the base bound's conditioning variables"),
+        sub("no value for observable ", "", miss), covariate), call. = FALSE)
+    }
+    stop(e)
+  })
   boot <- if (n_boot > 0) {
     bootstrap(avg, data = data, n_boot = n_boot, level = level, method = method, seed = seed,
       strata = strata)
@@ -211,17 +221,27 @@ stratified_predictions <- function(b, data, covariate) {
     co <- cons[[j]]$coefficients
     if (length(co)) cmat[names(co), j] <- .co_rat_to_double(unlist(co, use.names = FALSE))
   }
-  given <- vapply(r$observables, function(o) {
-    g <- o$given
-    if (!length(g)) "" else paste(names(g)[order(names(g))], unlist(g)[order(names(g))], sep = "=", collapse = ",")
+  # Same strata as the engine's probability check (co_bounds::eval::probability_violations):
+  # (event variable set, conditioning set, intervention).
+  tag <- function(x) {
+    if (!length(x)) return("")
+    o <- order(names(x))
+    paste(names(x)[o], unlist(x)[o], sep = "=", collapse = ",")
+  }
+  key <- vapply(r$observables, function(o) {
+    paste(paste(sort(names(o$event)), collapse = ","), tag(o$given), tag(o[["do"]]), sep = "|")
   }, character(1))
+  # Groups recorded as normalised by the solver must sum to one; every stratum sums to at most one.
+  norm <- lapply(r$extensions[["x-normalized-observable-groups"]], function(g) {
+    match(unlist(g), ids)
+  })
   list(
     ids = ids, display = vapply(r$observables, function(o) as.character(o$display %||% ""), character(1)),
     lower = terms("lower"), upper = terms("upper"),
     lower_kind = r$lower$kind, upper_kind = r$upper$kind,
     con_const = .co_rat_to_double(vapply(cons, function(cc) as.character(cc$constant %||% "0"), character(1))),
     con_coef = cmat, con_eq = vapply(cons, function(cc) identical(cc$relation, "=="), logical(1)),
-    groups = split(seq_along(ids), given)
+    strata = unname(split(seq_along(ids), key)), normalized = norm
   )
 }
 
@@ -259,14 +279,26 @@ stratified_predictions <- function(b, data, covariate) {
     if (any(P < -tol | P > 1 + tol)) {
       stop("`predictions` must be probabilities in [0, 1]", call. = FALSE)
     }
-    for (g in prep$groups) {
+    for (g in prep$normalized) {
       s <- rowSums(P[, g, drop = FALSE])
       bad <- which(abs(s - 1) > tol)
       if (length(bad)) {
         stop(sprintf(paste0(
-          "predicted probabilities must sum to 1 within each conditioning stratum; row %d sums to ",
+          "predicted probabilities of %s must sum to 1; row %d sums to ",
           "%s (tolerance %g). Pass `check = FALSE` to skip this check."),
-          bad[[1L]], format(s[[bad[[1L]]]], digits = 8), tol), call. = FALSE)
+          paste(prep$ids[g], collapse = ", "), bad[[1L]], format(s[[bad[[1L]]]], digits = 8), tol),
+          call. = FALSE)
+      }
+    }
+    for (g in prep$strata) {
+      s <- rowSums(P[, g, drop = FALSE])
+      bad <- which(s > 1 + tol)
+      if (length(bad)) {
+        stop(sprintf(paste0(
+          "predicted probabilities of %s sum to more than 1; row %d sums to ",
+          "%s (tolerance %g). Pass `check = FALSE` to skip this check."),
+          paste(prep$ids[g], collapse = ", "), bad[[1L]], format(s[[bad[[1L]]]], digits = 8), tol),
+          call. = FALSE)
       }
     }
   }
@@ -324,9 +356,13 @@ stratified_predictions <- function(b, data, covariate) {
 #' `predictions` has one row per unit and one column per observable of `b`, named by the
 #' identifier form (`p_X_1_Y_0__Z_1`; the display form is accepted too). A column is the fitted
 #' probability of that observable event for that unit's value of `S`, conditional on `S_i`
-#' and, for observables with a conditioning set (such as `Z`), on that set. Within a unit, the
-#' probabilities of the observables that share a conditioning set must sum to one; the function
-#' checks this (`check`) because the bound formulas are only meaningful at a distribution.
+#' and, for observables with a conditioning set (such as `Z`), on that set. The function checks
+#' (`check`) that each unit's predictions are a possible observed distribution, using the
+#' engine's rules from [evaluate()]: every cell is between 0 and 1; the groups of cells that the
+#' solver recorded as normalized (for example the four `X, Y` cells given each value of `Z`)
+#' sum to one; and the cells of any one stratum (same event variables, conditioning set and
+#' `do()` intervention) sum to at most one. Cells of different marginal tables or experimental
+#' arms are therefore not forced to share a total.
 #'
 #' Evaluation is in double precision (vectorized over units). With constant predictions the
 #' result equals the base bound at that distribution, [evaluate()].
@@ -335,8 +371,9 @@ stratified_predictions <- function(b, data, covariate) {
 #' @param predictions A data frame (or numeric matrix with column names) of fitted probabilities.
 #' @param weights Optional non-negative unit weights (for example survey weights); the
 #'   average is weighted and normalized.
-#' @param check Check that the predictions are probabilities that sum to one within each
-#'   conditioning stratum (default). The tolerance is `tol`.
+#' @param check Check that the predictions are probabilities, that the solver's normalized
+#'   groups sum to one and that no stratum sums to more than one (default). The tolerance is
+#'   `tol`.
 #' @param tol Tolerance for the checks and for the per-unit testable-implication check.
 #' @return A `co_averaged`: a list with `lower`, `upper` (the averaged bounds), `n`,
 #'   `weights`, `unit` (a data frame of the per-unit `lower`, `upper` and `valid`, where `valid`

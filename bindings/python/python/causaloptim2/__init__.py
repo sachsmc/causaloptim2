@@ -2436,7 +2436,18 @@ def average_bounds_discrete(b, covariate, data, levels=None, n_boot=0, level=0.9
     if levels is None:
         levels = int(data[covariate].max()) + 1
     avg = average_bounds(b, covariate, levels)
-    est = evaluate(avg, data=data)
+    try:
+        est = evaluate(avg, data=data)
+    except EngineError as e:
+        import re
+
+        miss = re.search(r"no value for observable (\w+)", str(e))
+        if miss:
+            raise EngineError([_diag("E001", f"no observations in the conditioning stratum needed for "
+                                             f"{miss.group(1)}: every level of `{covariate}` with data "
+                                             "needs observations at each value of the base bound's "
+                                             "conditioning variables")]) from None
+        raise
     boot = None
     if n_boot > 0:
         boot = bootstrap(avg, data=data, n_boot=n_boot, level=level, method=method, seed=seed,
@@ -2503,12 +2514,18 @@ class _AvgPrep:
         cons = r.get("observable_constraints") or []
         self.con_const, self.con_coef = affine(cons)
         self.con_eq = np.array([c.get("relation") == "==" for c in cons], dtype=bool)
-        groups = {}
+        # Same strata as the engine's probability check: (event variable set, conditioning set,
+        # intervention). Groups recorded as normalized must sum to one; every stratum to at most one.
+        def tag(d):
+            return ",".join(f"{k}={d[k]}" for k in sorted(d or {}))
+
+        strata = {}
         for i, o in enumerate(obs.values()):
-            given = o.get("given") or {}
-            key = ",".join(f"{k}={given[k]}" for k in sorted(given))
-            groups.setdefault(key, []).append(i)
-        self.groups = list(groups.values())
+            key = (",".join(sorted(o.get("event") or {})), tag(o.get("given")), tag(o.get("do")))
+            strata.setdefault(key, []).append(i)
+        self.strata = list(strata.values())
+        ext = r.get("extensions") or {}
+        self.normalized = [[pos[nm] for nm in g] for g in ext.get("x-normalized-observable-groups") or []]
 
 
 def _avg_matrix(b, prep, predictions, check, tol):
@@ -2544,12 +2561,22 @@ def _avg_matrix(b, prep, predictions, check, tol):
     if check:
         if (P < -tol).any() or (P > 1 + tol).any():
             raise EngineError([_diag("X001", "`predictions` must be probabilities in [0, 1]")])
-        for g in prep.groups:
+        for g in prep.normalized:
             s = P[:, g].sum(axis=1)
             bad = np.flatnonzero(np.abs(s - 1) > tol)
             if bad.size:
-                raise EngineError([_diag("X001", "predicted probabilities must sum to 1 within each "
-                                                 f"conditioning stratum; row {int(bad[0]) + 1} sums to "
+                raise EngineError([_diag("X001", "predicted probabilities of "
+                                                 f"{', '.join(prep.ids[i] for i in g)} must sum to 1; "
+                                                 f"row {int(bad[0]) + 1} sums to {s[bad[0]]:.8g} "
+                                                 f"(tolerance {tol:g}). Pass `check=False` to skip "
+                                                 "this check.")])
+        for g in prep.strata:
+            s = P[:, g].sum(axis=1)
+            bad = np.flatnonzero(s > 1 + tol)
+            if bad.size:
+                raise EngineError([_diag("X001", "predicted probabilities of "
+                                                 f"{', '.join(prep.ids[i] for i in g)} sum to more "
+                                                 f"than 1; row {int(bad[0]) + 1} sums to "
                                                  f"{s[bad[0]]:.8g} (tolerance {tol:g}). Pass "
                                                  "`check=False` to skip this check.")])
     return P
@@ -2617,8 +2644,11 @@ def average_bounds_predicted(b, predictions, weights=None, check=True, tol=1e-6)
     `predictions` has one row per unit and one column per observable of `b`, named by the
     identifier form (`p_X_1_Y_0__Z_1`; the display form is accepted too): the fitted
     probability of that observable event at the unit's `S_i` (and, for observables with a
-    conditioning set such as Z, conditional on it). Probabilities that share a conditioning set
-    must sum to one within each unit (`check`). Returns an `AveragedBounds` holding
+    conditioning set such as Z, conditional on it). With `check`, each unit's predictions must
+    follow the engine's rules (as in `evaluate`): cells between 0 and 1; the groups recorded in the
+    bound's `x-normalized-observable-groups` sum to one; and the cells of any one stratum (same
+    event variables, conditioning set and `do()` intervention) sum to at most one, so cells of
+    different marginal tables or experimental arms need not share a total. Returns an `AveragedBounds` holding
     `n^-1 sum_i L(p_hat(. | S_i))` and its upper counterpart, in double precision. With constant
     predictions the result equals the base bound at that distribution (`evaluate`).
     `weights` are optional non-negative unit weights (the average is weighted and normalized).

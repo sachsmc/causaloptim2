@@ -20,8 +20,9 @@ average_bounds_predicted(
 \item{weights}{Optional non-negative unit weights (for example survey weights); the
 average is weighted and normalized.}
 
-\item{check}{Check that the predictions are probabilities that sum to one within each
-conditioning stratum (default). The tolerance is \code{tol}.}
+\item{check}{Check that the predictions are probabilities, that the solver's normalized
+groups sum to one and that no stratum sums to more than one (default). The tolerance is
+\code{tol}.}
 
 \item{tol}{Tolerance for the checks and for the per-unit testable-implication check.}
 }
@@ -40,9 +41,13 @@ counterpart, where \code{L} is the lower (upper) bound of \code{b} as a function
 \code{predictions} has one row per unit and one column per observable of \code{b}, named by the
 identifier form (\code{p_X_1_Y_0__Z_1}; the display form is accepted too). A column is the fitted
 probability of that observable event for that unit's value of \code{S}, conditional on \code{S_i}
-and, for observables with a conditioning set (such as \code{Z}), on that set. Within a unit, the
-probabilities of the observables that share a conditioning set must sum to one; the function
-checks this (\code{check}) because the bound formulas are only meaningful at a distribution.
+and, for observables with a conditioning set (such as \code{Z}), on that set. The function checks
+(\code{check}) that each unit's predictions are a possible observed distribution, using the
+engine's rules from \code{\link[=evaluate]{evaluate()}}: every cell is between 0 and 1; the groups of cells that the
+solver recorded as normalized (for example the four \verb{X, Y} cells given each value of \code{Z})
+sum to one; and the cells of any one stratum (same event variables, conditioning set and
+\code{do()} intervention) sum to at most one. Cells of different marginal tables or experimental
+arms are therefore not forced to share a total.
 
 Evaluation is in double precision (vectorized over units). With constant predictions the
 result equals the base bound at that distribution, \code{\link[=evaluate]{evaluate()}}.

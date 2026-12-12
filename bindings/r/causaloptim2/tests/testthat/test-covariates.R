@@ -79,6 +79,44 @@ test_that("the average is the mean of the unit bounds, with weights", {
   expect_equal(aw$lower, weighted.mean(unit$lower, w), tolerance = 1e-12)
 })
 
+test_that("constant predictions pass the default check for marginal-regime and arm bounds", {
+  # Cells of different marginal tables share a conditioning set; a joint table and a do() arm
+  # both have an empty conditioning set. Only the solver's normalized groups must sum to one.
+  iv <- model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)")
+  marg_m <- set_observation(iv, "marginal",
+    tables = list(list(variables = c("X", "Z")), list(variables = c("Y", "Z"))))
+  arm_m <- set_observation(model("X -> Y; X <-> Y", query = "ATE(X -> Y)"), "joint",
+    arms = list(list(do = list(X = 1L), observe = "Y")))
+  for (m in list(marg_m, arm_m)) {
+    b <- solve(m)
+    p <- sample_distribution(m, 1)
+    ev <- evaluate(b, probs = unlist(p))
+    avg <- average_bounds_predicted(b, p[rep(1L, 6), , drop = FALSE])
+    expect_equal(avg$lower, ev$lower, tolerance = 1e-12)
+    expect_equal(avg$upper, ev$upper, tolerance = 1e-12)
+    expect_equal(avg$n_invalid, 0L)
+  }
+  # The checks still bite: a normalized group off one, and a stratum above one.
+  b <- solve(arm_m)
+  p <- sample_distribution(arm_m, 1)[rep(1L, 3), , drop = FALSE]
+  bad_arm <- p
+  bad_arm$p_Y_0__do_X_1 <- p$p_Y_0__do_X_1 + 0.2
+  expect_error(average_bounds_predicted(b, bad_arm), "p_Y_0__do_X_1.*must sum to 1")
+  expect_no_error(average_bounds_predicted(b, bad_arm, check = FALSE))
+  bad_joint <- p
+  bad_joint$p_X_0_Y_0 <- p$p_X_0_Y_0 + 0.2
+  expect_error(average_bounds_predicted(b, bad_joint), "must sum to 1")
+  # A stratum can exceed one only if the solver recorded no normalization for it.
+  b_nogroup <- b
+  b_nogroup$result$extensions <- NULL
+  expect_error(average_bounds_predicted(b_nogroup, bad_joint), "sum to more than 1")
+  short_arm <- p
+  short_arm$p_Y_0__do_X_1 <- p$p_Y_0__do_X_1 * 0.5
+  expect_error(average_bounds_predicted(b, short_arm), "must sum to 1")
+  expect_no_error(average_bounds_predicted(b_nogroup, short_arm))  # at most one is then enough
+  expect_error(average_bounds_predicted(b_nogroup, bad_arm), "sum to more than 1")
+})
+
 test_that("predictions are validated", {
   b <- xy_bounds()
   good <- const_rows(p_xy, 4)
@@ -135,6 +173,10 @@ test_that("the discrete wrapper equals the numeric average of stratified predict
   expect_lt(bs$ci$lower[["hi"]] - bs$ci$lower[["lo"]], 0.5)
   expect_error(average_bounds_discrete(b, "S", dat[, -1]), "column named by")
   expect_error(average_bounds_discrete(b, "S", transform(dat, S = S - 1)), "zero-based")
+  # a stratum of S that lacks a level of Z gets a plain explanation
+  gap <- data.frame(S = c(0, 0, 0, 0, 1, 1, 1, 1), Z = c(0, 0, 1, 1, 0, 0, 0, 0),
+    X = c(0, 1, 0, 1, 0, 1, 0, 1), Y = c(0, 1, 1, 0, 1, 1, 0, 0))
+  expect_error(average_bounds_discrete(b, "S", gap), "no observations in the conditioning stratum")
 })
 
 source_sim <- function() {

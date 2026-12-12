@@ -93,9 +93,12 @@ average_bounds_predicted(b0, const)
 evaluate(b0, probs = p)[, c("lower", "upper")]
 ```
 
-Predictions are checked: they must be probabilities, and the cells that share a conditioning
-set (here all four; with an instrument, the four cells for each value of `Z`) must sum to one
-in every row. A model whose predictions fall outside the model's testable implications is not
+Predictions are checked against the engine's rules (the same as for `evaluate()`): they must be
+probabilities, the groups of cells the solver records as normalized (here all four; with an
+instrument, the four cells for each value of `Z`) must sum to one in every row, and the cells of
+any one stratum (same event variables, conditioning set and `do()` intervention) must sum to at
+most one. Bounds built from marginal tables or experimental arms are accepted: cells of
+different tables do not have to share a total. A model whose predictions fall outside the model's testable implications is not
 rejected, but is counted: `n_invalid` is the number of units whose predicted distribution
 violates them.
 

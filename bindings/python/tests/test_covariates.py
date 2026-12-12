@@ -91,6 +91,52 @@ def test_average_over_varying_predictions_is_mean_of_unit_bounds(xy_bounds):
     assert aw.lower == pytest.approx(np.average(lo, weights=w), abs=1e-12)
 
 
+def test_constant_predictions_pass_check_for_marginal_and_arm_bounds():
+    # Cells of different marginal tables share a conditioning set; a joint table and a do() arm
+    # both have an empty conditioning set. Only the solver's normalized groups must sum to one.
+    iv = co.model("Z -> X -> Y; X <-> Y", query="ATE(X -> Y)")
+    marg_m = iv.set_observation("marginal", tables=[{"variables": ["X", "Z"]}, {"variables": ["Y", "Z"]}])
+    arm_m = co.model("X -> Y; X <-> Y", query="ATE(X -> Y)").set_observation(
+        "joint", arms=[{"do": {"X": 1}, "observe": "Y"}])
+    for m in (marg_m, arm_m):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            b = co.solve(m)
+        p = co.sample_distribution(m, 1, seed=3)
+        ev = co.evaluate(b, probs=p.iloc[0].to_dict())
+        avg = co.average_bounds_predicted(b, pd.concat([p] * 6, ignore_index=True))
+        assert avg.lower == pytest.approx(ev.lower[0], abs=1e-12)
+        assert avg.upper == pytest.approx(ev.upper[0], abs=1e-12)
+        assert avg.n_invalid == 0
+    # The checks still bite: a normalized group off one, and a stratum above one.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        b = co.solve(arm_m)
+    p = pd.concat([co.sample_distribution(arm_m, 1, seed=3)] * 3, ignore_index=True)
+    bad_arm = p.assign(p_Y_0__do_X_1=p["p_Y_0__do_X_1"] + 0.2)
+    with pytest.raises(co.EngineError, match="p_Y_0__do_X_1.*must sum to 1"):
+        co.average_bounds_predicted(b, bad_arm)
+    co.average_bounds_predicted(b, bad_arm, check=False)
+    bad_joint = p.assign(p_X_0_Y_0=p["p_X_0_Y_0"] + 0.2)
+    with pytest.raises(co.EngineError, match="must sum to 1"):
+        co.average_bounds_predicted(b, bad_joint)
+    # A stratum can exceed one only if the solver recorded no normalization for it.
+    import copy
+    import json
+
+    result = copy.deepcopy(b.result)
+    result.pop("extensions", None)
+    b_nogroup = co.Bounds(result, json.dumps(result), b.model)
+    with pytest.raises(co.EngineError, match="sum to more than 1"):
+        co.average_bounds_predicted(b_nogroup, bad_joint)
+    short_arm = p.assign(p_Y_0__do_X_1=p["p_Y_0__do_X_1"] * 0.5)
+    with pytest.raises(co.EngineError, match="must sum to 1"):
+        co.average_bounds_predicted(b, short_arm)
+    co.average_bounds_predicted(b_nogroup, short_arm)  # at most one is all that is then required
+    with pytest.raises(co.EngineError, match="sum to more than 1"):
+        co.average_bounds_predicted(b_nogroup, bad_arm)
+
+
 def test_prediction_validation(xy_bounds):
     good = _const(P_XY, 4)
     with pytest.raises(co.EngineError, match="lacks observable"):
@@ -147,6 +193,10 @@ def test_discrete_wrapper_matches_numeric_average(iv_bounds):
         co.average_bounds_discrete(iv_bounds, "S", data.drop(columns="S"))
     with pytest.raises(co.EngineError):
         co.average_bounds_discrete(iv_bounds, "S", data.assign(S=data.S - 1))
+    gap = pd.DataFrame({"S": [0, 0, 0, 0, 1, 1, 1, 1], "Z": [0, 0, 1, 1, 0, 0, 0, 0],
+                        "X": [0, 1, 0, 1, 0, 1, 0, 1], "Y": [0, 1, 1, 0, 1, 1, 0, 0]})
+    with pytest.raises(co.EngineError, match="no observations in the conditioning stratum"):
+        co.average_bounds_discrete(iv_bounds, "S", gap)
 
 
 def test_bootstrap_averaged_contract(xy_bounds):
