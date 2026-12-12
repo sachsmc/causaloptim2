@@ -183,7 +183,15 @@ export interface ExplainData {
   alpha?: Record<string, unknown>;
   lp?: Record<string, unknown>;
   dual_vertices?: Record<string, unknown>;
-  term_map?: { vertex: number; bound: 'lower' | 'upper'; term: number }[];
+  term_map?: {
+    vertex: number;
+    bound: 'lower' | 'upper';
+    term: number | null;
+    /** Bound-term expression the vertex yields (same solve); absent when pruned. */
+    constant?: string;
+    coefficients?: Record<string, string>;
+    parameter_coefficients?: Record<string, string>;
+  }[];
   citations: { step: string; proposition: string; theorem: string }[];
 }
 
