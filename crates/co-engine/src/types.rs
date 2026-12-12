@@ -726,6 +726,16 @@ pub struct TermMapEntry {
     pub bound: BoundSide,
     #[ts(type = "number | null")]
     pub term: Option<u64>,
+    /// The bound term (constant + observable/parameter coefficients) the vertex
+    /// maps to, from the same default-options solve — so the explain drawer can
+    /// render the expression without a second solve or a store result whose
+    /// options might differ (prune). `None` when the vertex's term was pruned.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub constant: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub coefficients: Option<BTreeMap<String, String>>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub parameter_coefficients: Option<BTreeMap<String, String>>,
 }
 #[derive(Clone, Debug, Serialize, Deserialize, TS)]
 pub struct Citation {

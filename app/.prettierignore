@@ -14,5 +14,7 @@ src-tauri/icons
 pnpm-lock.yaml
 # Verbatim `causaloptim2 solve --certificates` output (byte-identical CLI fixture)
 e2e/fixtures/iv_ate_solve.json
+# Native engine cdd .ine exports, byte-compared in e2e and parsed by co-poly in Rust
+e2e/fixtures/*.ine
 test-results
 playwright-report

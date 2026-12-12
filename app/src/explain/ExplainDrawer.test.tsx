@@ -22,9 +22,72 @@ const BP = {
   query: 'ATE(X -> Y)',
 };
 
-/** A fake engine returning well-formed explain_data for all five steps. */
-function fakeEngine(): Engine {
+/** A fake engine returning well-formed explain_data for the requested steps. */
+function fakeEngine(opts: { noQuery?: boolean } = {}): Engine {
   const ok = <T,>(result: T) => ({ api_version: '1' as const, ok: true, result, diagnostics: [] });
+  const full = {
+    response_types: {
+      columns: ['q', 'X: (X(Z=0), X(Z=1))'],
+      rows: [
+        [0, '(0, 0)'],
+        [1, '(0, 1)'],
+      ],
+      labels: ['X: never-taker', 'X: complier'],
+    },
+    p_matrix: {
+      row_names: ['p_X_0_Y_0__Z_0', 'p_X_1_Y_0__Z_0'],
+      col_names: ['q0', 'q1'],
+      entries: [
+        [0, 0, '1'],
+        [1, 1, '1'],
+      ] as [number, number, string][],
+    },
+    alpha: { column_names: ['q0', 'q1'], constant: '0', alpha: ['-1', '1'] },
+    lp: {
+      A_eq: [['1', '1']],
+      b_eq: ['1'],
+      A_ineq: [],
+      b_ineq: [],
+      objective: { column_names: ['q0', 'q1'], constant: '0', alpha: ['-1', '1'] },
+      sense: ['min', 'max'],
+      variable_names: ['q0', 'q1'],
+      row_names: { eq: ['normalization'], ineq: [] },
+    },
+    dual_vertices: {
+      lower: {
+        coordinates: ['1', 'p_X_0_Y_0__Z_0'],
+        vertices: [
+          ['0', '1'],
+          ['0', '-1'],
+        ],
+      },
+      upper: { coordinates: ['1', 'p_X_0_Y_0__Z_0'], vertices: [['1', '-1']] },
+    },
+    term_map: [
+      {
+        vertex: 0,
+        bound: 'lower' as const,
+        term: 5,
+        constant: '0',
+        coefficients: { p_X_0_Y_0__Z_0: '1' },
+      },
+      {
+        vertex: 1,
+        bound: 'lower' as const,
+        term: 3,
+        constant: '0',
+        coefficients: { p_X_0_Y_0__Z_0: '-1' },
+      },
+      {
+        vertex: 0,
+        bound: 'upper' as const,
+        term: 0,
+        constant: '1',
+        coefficients: { p_X_0_Y_0__Z_0: '-1' },
+      },
+    ],
+    citations: [],
+  };
   const base = {
     kind: 'mock' as const,
     version: () =>
@@ -83,48 +146,30 @@ function fakeEngine(): Engine {
   } satisfies Partial<Engine>;
   return {
     ...base,
-    explainData: () =>
-      Promise.resolve(
-        ok({
-          response_types: {
-            columns: ['q', 'X: (X(Z=0), X(Z=1))'],
-            rows: [
-              [0, '(0, 0)'],
-              [1, '(0, 1)'],
-            ],
-            labels: ['X: never-taker', 'X: complier'],
-          },
-          p_matrix: {
-            row_names: ['p_X_0_Y_0__Z_0', 'p_X_1_Y_0__Z_0'],
-            col_names: ['q0', 'q1'],
-            entries: [
-              [0, 0, '1'],
-              [1, 1, '1'],
-            ] as [number, number, string][],
-          },
-          alpha: { column_names: ['q0', 'q1'], constant: '0', alpha: ['-1', '1'] },
-          lp: {
-            A_eq: [['1', '1']],
-            b_eq: ['1'],
-            A_ineq: [],
-            b_ineq: [],
-            objective: { column_names: ['q0', 'q1'], constant: '0', alpha: ['-1', '1'] },
-            sense: ['min', 'max'],
-            variable_names: ['q0', 'q1'],
-            row_names: { eq: ['normalization'], ineq: [] },
-          },
-          dual_vertices: {
-            lower: { coordinates: ['y0'], vertices: [['1'], ['2']] },
-            upper: { coordinates: ['y0'], vertices: [['3']] },
-          },
-          term_map: [
-            { vertex: 0, bound: 'lower' as const, term: 5 },
-            { vertex: 1, bound: 'lower' as const, term: 3 },
-            { vertex: 0, bound: 'upper' as const, term: 0 },
+    explainData: (_model: unknown, steps: string[]) => {
+      if (opts.noQuery && steps.some((s) => s === 'alpha' || s === 'lp')) {
+        return Promise.resolve({
+          api_version: '1' as const,
+          ok: false as const,
+          diagnostics: [
+            {
+              code: 'B303',
+              severity: 'error' as const,
+              message: 'the model has no query',
+              span: null,
+              path: '/query',
+              fix: null,
+              theorem: null,
+            },
           ],
-          citations: [],
-        }),
-      ),
+        });
+      }
+      const picked: Record<string, unknown> = { citations: [] };
+      for (const s of steps) {
+        if (s in full) picked[s] = (full as Record<string, unknown>)[s];
+      }
+      return Promise.resolve(ok(picked));
+    },
   } as Engine;
 }
 
@@ -170,29 +215,64 @@ describe('ExplainDrawer', () => {
 
     // Step-specific data:
     await user.click(screen.getByTestId('explain-step-1'));
-    expect(screen.getByTestId('response-types')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('response-types')).toBeInTheDocument());
     expect(screen.getAllByTestId('response-type-label')[1]).toHaveTextContent('complier');
 
     await user.click(screen.getByTestId('explain-step-2'));
-    expect(screen.getByTestId('p-heatmap')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('p-heatmap')).toBeInTheDocument());
     expect(screen.getAllByTestId('heatmap-one')).toHaveLength(2);
 
     await user.click(screen.getByTestId('explain-step-3'));
-    expect(screen.getByTestId('alpha-table')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('alpha-table')).toBeInTheDocument());
 
     await user.click(screen.getByTestId('explain-step-4'));
-    expect(screen.getByTestId('lp')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('lp')).toBeInTheDocument());
 
     await user.click(screen.getByTestId('explain-step-5'));
-    expect(screen.getByTestId('term-map')).toBeInTheDocument();
-    expect(screen.getAllByTestId('term-map-term').map((el) => el.textContent)).toEqual([
-      '5',
-      '3',
-      '0',
-    ]);
+    await waitFor(() => expect(screen.getByTestId('dual-vertices-lower')).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('dual-vertices-upper')).toBeInTheDocument());
+    // Every row pairs the dual vertex vector (against its coordinates) with
+    // the bound-term expression it yields.
+    const rows = screen.getAllByTestId('dual-vertex-row');
+    expect(rows).toHaveLength(3);
+    const rowTexts = rows.map((r) => r.textContent ?? '');
+    expect(rowTexts[0]).toContain('(0, 1)');
+    expect(rowTexts[0]).toContain('p_X_0_Y_0__Z_0');
+    expect(rowTexts[1]).toContain('(0, -1)');
+    expect(rowTexts[1]).toContain('-p_X_0_Y_0__Z_0');
+    expect(rowTexts[2]).toContain('(1, -1)');
+    expect(rowTexts[2]).toContain('1 - p_X_0_Y_0__Z_0');
+    // The coordinate names label the vector components.
+    expect(screen.getByTestId('dual-vertices-lower').textContent).toContain('p_X_0_Y_0__Z_0');
 
     // The fragment prose differs per step (no placeholder repetition).
     expect(new Set(seen).size).toBe(5);
+  });
+
+  it('a no-query model still shows steps 1-2 and the B303 reason on step 3', async () => {
+    setEngine(fakeEngine({ noQuery: true }));
+    const user = userEvent.setup();
+    render(<ExplainDrawer />);
+
+    await user.click(screen.getByTestId('explain-step-1'));
+    await waitFor(() => expect(screen.getByTestId('response-types')).toBeInTheDocument());
+
+    await user.click(screen.getByTestId('explain-step-2'));
+    await waitFor(() => expect(screen.getByTestId('p-heatmap')).toBeInTheDocument());
+
+    await user.click(screen.getByTestId('explain-step-3'));
+    await waitFor(() =>
+      expect(screen.getByTestId('explain-missing').textContent).toContain('B303'),
+    );
+    const missing = screen.getByTestId('explain-missing');
+    expect(missing.textContent).toContain('the model has no query');
+    expect(screen.queryByTestId('alpha-table')).not.toBeInTheDocument();
+
+    // Steps 1-2 data survives the step-3 failure.
+    await user.click(screen.getByTestId('explain-step-1'));
+    await waitFor(() => expect(screen.getByTestId('response-types')).toBeInTheDocument());
+    await user.click(screen.getByTestId('explain-step-2'));
+    await waitFor(() => expect(screen.getByTestId('p-heatmap')).toBeInTheDocument());
   });
 
   it('step 1 fragment names the IV familiar types and leanUrl resolves fragment theorems', () => {

@@ -67,8 +67,26 @@ test.describe('explain mode and methodologist panel (A5)', () => {
     await expect(page.getByTestId('lp')).toBeVisible();
 
     await page.getByTestId('explain-step-5').click();
-    await expect(page.getByTestId('term-map')).toBeVisible();
+    await expect(page.getByTestId('dual-vertices-lower')).toBeVisible();
     await expect(page.getByTestId('dual-lower')).toContainText('8 dual vertices');
+    await expect(page.getByTestId('dual-upper')).toContainText('8 dual vertices');
+
+    // Concrete vertex -> term pairs (checked against `causaloptim2 matrices
+    // corpus/cases/iv_ate.cobound --format json`: lower vertex 0 is
+    // (0, 1, 0, 0, 0, -1, -1, -1, 0) over the coordinates
+    // [1, p_X_0_Y_0__Z_0, ..., p_X_1_Y_1__Z_1] and yields term 5).
+    const lowerRow = page
+      .getByTestId('dual-vertices-lower')
+      .locator('tr', { hasText: '(0, 1, 0, 0, 0, -1, -1, -1, 0)' });
+    await expect(lowerRow).toContainText(
+      'p_X_0_Y_0__Z_0 - p_X_0_Y_0__Z_1 - p_X_0_Y_1__Z_1 - p_X_1_Y_0__Z_1',
+    );
+    // Upper vertex 0 is (1, 0, 0, -1, 0, 0, -1, 0, 0) and yields term 5:
+    // 1 - p_X_0_Y_1__Z_0 - p_X_1_Y_0__Z_1.
+    const upperRow = page
+      .getByTestId('dual-vertices-upper')
+      .locator('tr', { hasText: '(1, 0, 0, -1, 0, 0, -1, 0, 0)' });
+    await expect(upperRow).toContainText('1 - p_X_0_Y_1__Z_0 - p_X_1_Y_0__Z_1');
 
     // Next/Back walk as well.
     await page.getByTestId('explain-back').click();
@@ -103,11 +121,17 @@ test.describe('explain mode and methodologist panel (A5)', () => {
     await page.getByTestId('methodologist-lp-json').click();
     await expect.poll(async () => output.inputValue()).toContain('A_eq');
 
-    // The exported .ine is the dual H-representation (parsed back by co-poly
-    // in the Rust round-trip test).
+    // The exported .ine is byte-identical to the committed native engine
+    // export fixtures (both sides); lp_export_roundtrip.rs parses those same
+    // fixture files back with co-poly.
+    const lowerIne = readFileSync(new URL('./fixtures/iv_ate_lower.ine', import.meta.url), 'utf8');
+    const upperIne = readFileSync(new URL('./fixtures/iv_ate_upper.ine', import.meta.url), 'utf8');
     await page.getByTestId('methodologist-lp-ine').click();
-    await expect.poll(async () => output.inputValue()).toContain('H-representation');
-    await expect.poll(async () => output.inputValue()).toContain('rational');
+    await expect.poll(async () => output.inputValue()).toBe(lowerIne);
+    await page.getByTestId('methodologist-side').selectOption('upper');
+    await page.getByTestId('methodologist-lp-ine').click();
+    await expect.poll(async () => output.inputValue()).toBe(upperIne);
+    await page.getByTestId('methodologist-side').selectOption('lower');
 
     // MPS needs probabilities at the data: refused before evaluation…
     await page.getByTestId('methodologist-lp-mps').click();

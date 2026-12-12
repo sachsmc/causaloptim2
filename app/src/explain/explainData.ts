@@ -1,4 +1,6 @@
 import type { ExplainData } from '../engine';
+import type { BoundResult, Term } from '../model/types';
+import { formatForm } from '../results/formatTerm';
 
 /**
  * Typed, defensive views over the engine's `explain_data` payloads
@@ -150,10 +152,37 @@ export function dualVertices(d: ExplainData): DualVerticesData | null {
   return Object.keys(out).length ? out : null;
 }
 
-export function termMap(
-  d: ExplainData,
-): { vertex: number; bound: 'lower' | 'upper'; term: number }[] {
+export interface TermMapEntry {
+  vertex: number;
+  bound: 'lower' | 'upper';
+  term: number | null;
+  constant?: string;
+  coefficients?: Record<string, string>;
+  parameter_coefficients?: Record<string, string>;
+}
+
+export function termMap(d: ExplainData): TermMapEntry[] {
   return Array.isArray(d.term_map) ? d.term_map : [];
+}
+
+/** Stub whose observables are unknown, so `formatForm` prints symbols verbatim. */
+const NO_OBSERVABLES = { observables: {} } as BoundResult;
+
+/**
+ * The bound-term expression a dual vertex yields, in the same text form the
+ * results pane uses (`formatTerm`). The engine ships the expression with the
+ * `term_map` entry (same default-options solve), so no store result — whose
+ * prune option could differ — is ever consulted. Null when the engine did not
+ * ship the expression (e.g. the mock) or the vertex's term was pruned.
+ */
+export function termText(m: TermMapEntry): string | null {
+  if (m.constant === undefined || !m.coefficients) return null;
+  const term: Term = {
+    constant: m.constant,
+    coefficients: m.coefficients,
+    ...(m.parameter_coefficients ? { parameter_coefficients: m.parameter_coefficients } : {}),
+  };
+  return formatForm(NO_OBSERVABLES, term, 'text');
 }
 
 /** Render an LP right-hand-side entry (`"1"`, `{observable}`, or `{constant, parameters}`). */

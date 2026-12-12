@@ -142,7 +142,14 @@ export type PMatrix = { row_names: Array<string>, col_names: Array<string>, entr
 
 export type BoundSide = "lower" | "upper";
 
-export type TermMapEntry = { vertex: number, bound: BoundSide, term: number | null, };
+export type TermMapEntry = { vertex: number, bound: BoundSide, term: number | null, 
+/**
+ * The bound term (constant + observable/parameter coefficients) the vertex
+ * maps to, from the same default-options solve — so the explain drawer can
+ * render the expression without a second solve or a store result whose
+ * options might differ (prune). `None` when the vertex's term was pruned.
+ */
+constant?: string | null, coefficients?: { [key in string]?: string } | null, parameter_coefficients?: { [key in string]?: string } | null, };
 
 export type Citation = { step: string, proposition: string, theorem: string, };
 

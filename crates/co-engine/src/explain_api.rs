@@ -303,9 +303,29 @@ pub(crate) fn explain_data(req: &Value) -> ApiResult {
         if requested.contains("term_map") {
             let mut map = Vec::new();
             for (side, dual) in [("lower", &solved.lower), ("upper", &solved.upper)] {
+                let bound = if side == "lower" {
+                    &solved.result.lower
+                } else {
+                    &solved.result.upper
+                };
                 for vertex in 0..dual.term_of_vertex.len() {
                     let term = dual.result_term_of_vertex(vertex);
-                    map.push(json!({"vertex":vertex, "bound":side, "term":term}));
+                    let mut entry = json!({"vertex":vertex, "bound":side, "term":term});
+                    if let Some(t) = term.and_then(|t| bound.terms.get(t)) {
+                        // The expression this vertex yields, from the same solve.
+                        entry["constant"] = json!(t.constant.to_string());
+                        entry["coefficients"] = json!(t
+                            .coefficients
+                            .iter()
+                            .map(|(s, q)| (s.clone(), q.to_string()))
+                            .collect::<std::collections::BTreeMap<_, _>>());
+                        entry["parameter_coefficients"] = json!(t
+                            .parameter_coefficients
+                            .iter()
+                            .map(|(s, q)| (s.clone(), q.to_string()))
+                            .collect::<std::collections::BTreeMap<_, _>>());
+                    }
+                    map.push(entry);
                 }
             }
             limits.check("term_map", map.len(), 3)?;
@@ -616,7 +636,29 @@ mod tests {
         for (side, dual) in [("lower", &solved.lower), ("upper", &solved.upper)] {
             for vertex in 0..dual.term_of_vertex.len() {
                 let term = dual.result_term_of_vertex(vertex);
-                assert!(map.contains(&json!({"vertex":vertex,"bound":side,"term":term})));
+                let found = map.iter().find(|e| {
+                    e["vertex"] == json!(vertex)
+                        && e["bound"] == json!(side)
+                        && e["term"] == json!(term)
+                });
+                assert!(
+                    found.is_some(),
+                    "missing term_map entry {side} vertex {vertex}"
+                );
+                if let Some(t) = term.and_then(|t| {
+                    if side == "lower" {
+                        solved.result.lower.terms.get(t)
+                    } else {
+                        solved.result.upper.terms.get(t)
+                    }
+                }) {
+                    let e = found.unwrap();
+                    assert_eq!(e["constant"], json!(t.constant.to_string()));
+                    assert_eq!(
+                        e["coefficients"].as_object().unwrap().len(),
+                        t.coefficients.len()
+                    );
+                }
             }
         }
         assert_eq!(

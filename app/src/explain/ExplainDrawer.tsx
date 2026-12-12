@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { getEngine, type Diagnostic, type ExplainData } from '../engine';
+import { useEffect, useRef, useState } from 'react';
+import { getEngine, type Diagnostic, type ExplainData, type ExplainStep } from '../engine';
 import { DiagnosticList } from '../layout/DiagnosticList';
 import { Pane } from '../layout/Pane';
 import { useProject } from '../project/store';
@@ -11,6 +11,7 @@ import {
   responseTypes,
   rhsText,
   termMap,
+  termText,
   type LpData,
 } from './explainData';
 import { EXPLAIN_STEPS, type ExplainStepDef } from './fragments';
@@ -19,9 +20,32 @@ import { leanUrl } from './lean';
 import { useExplain } from './store';
 import { VirtualHeatMap } from './VirtualHeatMap';
 
-const ALL_API_STEPS = [...new Set(EXPLAIN_STEPS.flatMap((s) => s.apiSteps))] as (
-  'response_types' | 'p_matrix' | 'alpha' | 'lp' | 'dual_vertices' | 'term_map'
-)[];
+/**
+ * Fetch groups: construction-only steps are cheap, α/LP need the query, and
+ * dual_vertices/term_map run a full dual-vertex solve. Fetching per group —
+ * and the dual group lazily, only when step 5 is shown — keeps one failing
+ * step (e.g. B303, no query) from blanking the others and avoids queueing a
+ * dual solve on every edit.
+ */
+const FETCH_GROUPS: ExplainStep[][] = [
+  ['response_types', 'p_matrix'],
+  ['alpha', 'lp'],
+  ['dual_vertices', 'term_map'],
+];
+
+function groupOfStep(step: number): number {
+  return step <= 2 ? 0 : step <= 4 ? 1 : 2;
+}
+
+interface GroupState {
+  data: ExplainData | null;
+  diagnostics: Diagnostic[];
+  /** The doc this data was fetched for; anything else is stale (loading). */
+  docRef: unknown;
+  status: 'idle' | 'loading' | 'done';
+}
+
+const IDLE: GroupState = { data: null, diagnostics: [], docRef: null, status: 'idle' };
 
 function Citations({ def }: { def: ExplainStepDef }) {
   return (
@@ -62,19 +86,47 @@ function Citations({ def }: { def: ExplainStepDef }) {
   );
 }
 
-function Missing({ what }: { what: string }) {
+function Missing({ what, group }: { what: string; group: GroupState }) {
+  const errors = group.diagnostics.filter((d) => d.severity === 'error');
   return (
-    <p className="placeholder" data-testid="explain-missing">
-      The engine did not return {what} for this project (the mock engine only ships the
-      response-type table). The explanation and citations above still apply; solve with the real
-      engine to see the numbers.
-    </p>
+    <div data-testid="explain-missing">
+      {errors.length > 0 ? (
+        <>
+          <p className="placeholder">The engine could not produce {what} for this project:</p>
+          <ul>
+            {errors.map((d, i) => (
+              <li key={i} data-testid="explain-missing-diagnostic">
+                <code>{d.code}</code> {d.message}
+              </li>
+            ))}
+          </ul>
+        </>
+      ) : (
+        <p className="placeholder">
+          {group.status === 'loading' ? (
+            <>Loading {what}…</>
+          ) : getEngine().kind === 'mock' ? (
+            <>
+              The engine did not return {what} for this project (the mock engine only ships the
+              response-type table). The explanation and citations above still apply; solve with the
+              real engine to see the numbers.
+            </>
+          ) : (
+            <>
+              The engine did not return {what} for this project. The explanation and citations above
+              still apply.
+            </>
+          )}
+        </p>
+      )}
+    </div>
   );
 }
 
-function Step1({ data }: { data: ExplainData | null }) {
+function Step1({ group }: { group: GroupState }) {
+  const data = group.data;
   const rt = data ? responseTypes(data) : null;
-  if (!rt) return <Missing what="the response-type table" />;
+  if (!rt) return <Missing what="the response-type table" group={group} />;
   return (
     <table className="data" data-testid="response-types">
       <thead>
@@ -101,15 +153,17 @@ function Step1({ data }: { data: ExplainData | null }) {
   );
 }
 
-function Step2({ data }: { data: ExplainData | null }) {
+function Step2({ group }: { group: GroupState }) {
+  const data = group.data;
   const p = data ? pMatrix(data) : null;
-  if (!p) return <Missing what="the P matrix" />;
+  if (!p) return <Missing what="the P matrix" group={group} />;
   return <VirtualHeatMap data={p} testId="p-heatmap" />;
 }
 
-function Step3({ data }: { data: ExplainData | null }) {
+function Step3({ group }: { group: GroupState }) {
+  const data = group.data;
   const a = data ? alpha(data) : null;
-  if (!a) return <Missing what="α" />;
+  if (!a) return <Missing what="α" group={group} />;
   return (
     <div data-testid="alpha">
       <p>
@@ -147,9 +201,10 @@ function Step3({ data }: { data: ExplainData | null }) {
   );
 }
 
-function Step4({ data }: { data: ExplainData | null }) {
+function Step4({ group }: { group: GroupState }) {
+  const data = group.data;
   const l = data ? lp(data) : null;
-  if (!l) return <Missing what="the LP" />;
+  if (!l) return <Missing what="the LP" group={group} />;
   const table = (label: string, A: string[][], b: LpData['b_eq'], names: string[] | undefined) => (
     <div data-testid={`lp-${label}`}>
       <h4 style={{ margin: '8px 0 4px', fontSize: 12 }}>
@@ -202,46 +257,80 @@ function Step4({ data }: { data: ExplainData | null }) {
   );
 }
 
-function Step5({ data }: { data: ExplainData | null }) {
+function Step5({ group }: { group: GroupState }) {
+  const data = group.data;
   const dv = data ? dualVertices(data) : null;
   const map = data ? termMap(data) : [];
-  if (!dv && map.length === 0) return <Missing what="the dual vertices and term map" />;
+  if (!dv && map.length === 0)
+    return <Missing what="the dual vertices and term map" group={group} />;
   return (
     <div data-testid="dual-vertices">
-      {(['lower', 'upper'] as const).map((side) =>
-        dv?.[side] ? (
+      {(['lower', 'upper'] as const).map((side) => {
+        const sideData = dv?.[side];
+        const entries = map.filter((m) => m.bound === side);
+        if (!sideData && entries.length === 0) return null;
+        const coordinates = sideData?.coordinates ?? [];
+        return (
           <div key={side} data-testid={`dual-${side}`}>
             <h4 style={{ margin: '8px 0 4px', fontSize: 12 }}>
-              {side} bound: {dv[side]?.vertices?.length ?? 0} dual vertices
-              {(dv[side]?.rays?.length ?? 0) > 0 && `, ${dv[side]?.rays?.length} rays`}
-              {(dv[side]?.lines?.length ?? 0) > 0 && `, ${dv[side]?.lines?.length} lines`}
+              {side} bound: {sideData?.vertices?.length ?? 0} dual vertices
+              {(sideData?.rays?.length ?? 0) > 0 && `, ${sideData?.rays?.length} rays`}
+              {(sideData?.lines?.length ?? 0) > 0 && `, ${sideData?.lines?.length} lines`}
             </h4>
-            {dv[side]?.coordinates && (
-              <p className="placeholder">Coordinates: {dv[side]?.coordinates?.join(', ')}</p>
+            {coordinates.length > 0 && (
+              <table className="data" data-testid={`dual-vertices-${side}`}>
+                <thead>
+                  <tr>
+                    <th scope="col">dual vertex (coordinates: {coordinates.join(', ')})</th>
+                    <th scope="col">term it yields</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((m) => {
+                    const vertex = sideData?.vertices?.[m.vertex];
+                    const text = termText(m);
+                    return (
+                      <tr key={m.vertex} data-testid="dual-vertex-row">
+                        <td data-testid="dual-vertex-vector">
+                          {vertex ? `(${vertex.join(', ')})` : `vertex ${m.vertex}`}
+                        </td>
+                        <td data-testid="dual-term-text">
+                          {text ??
+                            (m.term === null
+                              ? 'pruned (dominated)'
+                              : `term ${m.term} (expression not shipped)`)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
+            {coordinates.length === 0 && (
+              <table className="data" data-testid="term-map">
+                <thead>
+                  <tr>
+                    <th scope="col">dual vertex</th>
+                    <th scope="col">bound</th>
+                    <th scope="col">term</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {entries.map((m) => (
+                    <tr key={m.vertex}>
+                      <td>{m.vertex}</td>
+                      <td>{m.bound}</td>
+                      <td data-testid="term-map-term">
+                        {termText(m) ?? (m.term === null ? 'pruned' : String(m.term))}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
           </div>
-        ) : null,
-      )}
-      {map.length > 0 && (
-        <table className="data" data-testid="term-map">
-          <thead>
-            <tr>
-              <th scope="col">dual vertex</th>
-              <th scope="col">bound</th>
-              <th scope="col">term</th>
-            </tr>
-          </thead>
-          <tbody>
-            {map.map((m, i) => (
-              <tr key={i}>
-                <td>{m.vertex}</td>
-                <td>{m.bound}</td>
-                <td data-testid="term-map-term">{m.term}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
+        );
+      })}
     </div>
   );
 }
@@ -249,31 +338,53 @@ function Step5({ data }: { data: ExplainData | null }) {
 /**
  * Explain mode: a step-through drawer (proposal §3.5). Each step shows the
  * shared doc fragment, the paper proposition and the Lean theorem (linked to
- * the Verso site), and the engine's `explain_data` for that step.
+ * the Verso site), and the engine's `explain_data` for that step. Data is
+ * fetched per group (see FETCH_GROUPS), debounced on edits, and only the group
+ * containing the current step is requested — step 5's dual solve runs only
+ * when step 5 is shown.
  */
 export function ExplainDrawer() {
   const setOpen = useExplain((s) => s.setOpen);
   const doc = useProject((s) => s.doc);
-  const [data, setData] = useState<ExplainData | null>(null);
-  const [diagnostics, setDiagnostics] = useState<Diagnostic[]>([]);
+  const [groups, setGroups] = useState<GroupState[]>([IDLE, IDLE, IDLE]);
   const [step, setStep] = useState(1);
+  const seq = useRef(0);
+
+  const group = groupOfStep(step);
 
   useEffect(() => {
     if (!doc) return;
-    let live = true;
-    void getEngine()
-      .explainData(doc, ALL_API_STEPS)
-      .then((res) => {
-        if (!live) return;
-        setData(res.ok ? (res.result ?? null) : null);
-        setDiagnostics(res.diagnostics);
-      });
-    return () => {
-      live = false;
-    };
-  }, [doc]);
+    const mySeq = ++seq.current;
+    // Debounced: typing should not queue an explain_data call per keystroke.
+    const timer = setTimeout(() => {
+      void getEngine()
+        .explainData(doc, FETCH_GROUPS[group] ?? [])
+        .then((res) => {
+          if (seq.current !== mySeq) return; // superseded by a newer edit/step
+          setGroups((gs) =>
+            gs.map((g, i) =>
+              i === group
+                ? {
+                    data: res.ok ? (res.result ?? null) : null,
+                    diagnostics: res.diagnostics,
+                    docRef: doc,
+                    status: 'done' as const,
+                  }
+                : g,
+            ),
+          );
+        });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [doc, group]);
 
   const def = EXPLAIN_STEPS.find((s) => s.step === step) ?? EXPLAIN_STEPS[0];
+  const fetched = groups[group] ?? IDLE;
+  // Data fetched for an older doc is stale: show the loading state, not old numbers.
+  const current: GroupState =
+    fetched.docRef === doc
+      ? fetched
+      : { data: null, diagnostics: [], docRef: doc, status: 'loading' };
 
   return (
     <Pane
@@ -314,11 +425,11 @@ export function ExplainDrawer() {
           <section aria-label={def.label} data-testid={`explain-panel-${def.step}`}>
             <FragmentText text={def.fragment} />
             <Citations def={def} />
-            {def.step === 1 && <Step1 data={data} />}
-            {def.step === 2 && <Step2 data={data} />}
-            {def.step === 3 && <Step3 data={data} />}
-            {def.step === 4 && <Step4 data={data} />}
-            {def.step === 5 && <Step5 data={data} />}
+            {def.step === 1 && <Step1 group={current} />}
+            {def.step === 2 && <Step2 group={current} />}
+            {def.step === 3 && <Step3 group={current} />}
+            {def.step === 4 && <Step4 group={current} />}
+            {def.step === 5 && <Step5 group={current} />}
           </section>
           <div>
             <button
@@ -340,7 +451,7 @@ export function ExplainDrawer() {
               Next
             </button>
           </div>
-          <DiagnosticList diagnostics={diagnostics} label="Explain diagnostics" />
+          <DiagnosticList diagnostics={current.diagnostics} label="Explain diagnostics" />
         </>
       )}
     </Pane>

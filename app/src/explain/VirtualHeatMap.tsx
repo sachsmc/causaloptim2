@@ -34,6 +34,20 @@ export function VirtualHeatMap({ data, testId }: { data: HeatMapData; testId: st
         (virtualised).
       </p>
       <div
+        style={{ display: 'flex', marginLeft: 170, fontSize: 10, color: 'var(--muted, #666)' }}
+        aria-hidden="true"
+      >
+        {data.col_names.map((colName, j) => (
+          <span
+            key={j}
+            title={colName}
+            style={{ width: 14, margin: 1, flex: 'none', textAlign: 'center', overflow: 'hidden' }}
+          >
+            {j}
+          </span>
+        ))}
+      </div>
+      <div
         ref={ref}
         // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- keyboard-scrollable region (WCAG 2.1.1, as in layout/Pane)
         tabIndex={0}
