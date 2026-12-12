@@ -143,6 +143,22 @@ function fakeEngine(opts: { noQuery?: boolean } = {}): Engine {
         ok({ text: 'H-representation\n', mime: 'text/plain', filename: 'problem.ine' }),
       ),
     certificates: () => Promise.resolve(ok({})),
+    covariates: () =>
+      Promise.resolve({
+        api_version: '1' as const,
+        ok: false,
+        diagnostics: [
+          {
+            code: 'X999',
+            severity: 'error' as const,
+            message: 'unused',
+            span: null,
+            path: null,
+            fix: null,
+            theorem: null,
+          },
+        ],
+      }),
   } satisfies Partial<Engine>;
   return {
     ...base,
