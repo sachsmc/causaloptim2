@@ -206,7 +206,69 @@ fn decimal_strings_for_observables_and_parameters_are_exact() {
 }
 
 #[test]
-fn decimal_string_errors_and_canonical_rational_compatibility() {
+fn lenient_rational_strings_match_canonical_values() {
+    let (bounds, mut probabilities) = example();
+    for (name, value) in probabilities.as_object_mut().unwrap() {
+        *value = if name.contains("_Y_0__") {
+            json!("1/2")
+        } else {
+            json!("0")
+        };
+    }
+    let point = json!({"delta":"1/2","unused":"1/4"});
+    let reference = call(
+        api::evaluate_with_parameters,
+        &json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"parameters":point,"exact":true}),
+    );
+    assert_eq!(reference["ok"], true, "{reference}");
+
+    for equivalent in ["2/4", " 1/2 ", "+1/2", "05/10", "0.5/1"] {
+        let mut alternate = probabilities.clone();
+        for (name, value) in alternate.as_object_mut().unwrap() {
+            if name.contains("_Y_0__") {
+                *value = json!(equivalent);
+            }
+        }
+        let alternate_point = json!({"delta":equivalent,"unused":"1/4"});
+        // Vary each map independently and together, for single and grid calls.
+        for (p, t) in [
+            (&probabilities, &alternate_point),
+            (&alternate, &point),
+            (&alternate, &alternate_point),
+        ] {
+            let single = call(
+                api::evaluate_with_parameters,
+                &json!({"api_version":"1","bounds":bounds,"probabilities":p,"parameters":t,"exact":true}),
+            );
+            assert_eq!(single, reference, "{equivalent}: {single}");
+            let grid = call(
+                api::evaluate_parameter_grid,
+                &json!({"api_version":"1","bounds":bounds,"probabilities":p,"points":[t],"exact":true}),
+            );
+            assert_eq!(grid["ok"], true, "{equivalent}: {grid}");
+            assert_eq!(grid["result"]["points"][0]["error"], Value::Null);
+            assert_eq!(grid["result"]["points"][0]["result"], reference["result"]);
+        }
+    }
+
+    // Noncanonical integers are parsed too, even when the resulting point is infeasible.
+    let symbol = "p_X_0_Y_1__Z_0";
+    for (equivalent, canonical, status) in [("-0", "0", true), ("01", "1", false)] {
+        let mut p = probabilities.clone();
+        p[symbol] = json!(canonical);
+        let req = |p: &Value| json!({"api_version":"1","bounds":bounds,"probabilities":p,"parameters":point,"exact":true});
+        let expected = call(api::evaluate_with_parameters, &req(&p));
+        assert_eq!(expected["ok"], status, "{expected}");
+        if !status {
+            assert_eq!(expected["diagnostics"][0]["code"], "infeasible");
+        }
+        p[symbol] = json!(equivalent);
+        assert_eq!(call(api::evaluate_with_parameters, &req(&p)), expected);
+    }
+}
+
+#[test]
+fn malformed_rational_strings_are_rejected() {
     let (bounds, mut probabilities) = example();
     let symbol = probabilities
         .as_object()
@@ -215,7 +277,7 @@ fn decimal_string_errors_and_canonical_rational_compatibility() {
         .next()
         .unwrap()
         .clone();
-    for bad in ["wat", "1/0", "0.5/1", "2/4", "-0", "01", "1e4097", "NaN"] {
+    for bad in ["wat", "1/0", "1e4097", "NaN"] {
         probabilities[&symbol] = json!(bad);
         for (api, is_single) in [
             (api::evaluate_with_parameters as fn(&str) -> String, true),
@@ -236,21 +298,24 @@ fn decimal_string_errors_and_canonical_rational_compatibility() {
         }
     }
     probabilities[&symbol] = json!("0.25");
-    let points = json!([{"delta":" .5 ","unused":"+2.5E-1"},{"delta":"2/4","unused":"1/4"},{"delta":"1/0","unused":"1/4"},{"delta":"1/2","unused":"0.25"}]);
+    let points = json!([{"delta":" .5 ","unused":"+2.5E-1"},{"delta":"2/4","unused":"1/4"},{"delta":"wat","unused":"1/4"},{"delta":"1/0","unused":"1/4"},{"delta":"1e4097","unused":"1/4"},{"delta":"NaN","unused":"1/4"},{"delta":"1/2","unused":"0.25"}]);
     let out = call(
         api::evaluate_parameter_grid,
         &json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"points":points,"exact":true}),
     );
     assert_eq!(out["ok"], true, "{out}");
     assert_eq!(out["result"]["points"][0]["error"], Value::Null);
-    assert_eq!(out["result"]["points"][1]["error"]["code"], "invalid");
-    assert_eq!(out["result"]["points"][2]["error"]["code"], "invalid");
-    assert_eq!(out["result"]["points"][3]["error"], Value::Null);
-    let single = call(
-        api::evaluate_with_parameters,
-        &json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"parameters":points[1]}),
-    );
-    assert_eq!(single["diagnostics"][0]["code"], "invalid");
+    assert_eq!(out["result"]["points"][1]["error"], Value::Null);
+    for i in 2..6 {
+        assert_eq!(out["result"]["points"][i]["index"], i);
+        assert_eq!(out["result"]["points"][i]["error"]["code"], "invalid");
+        let single = call(
+            api::evaluate_with_parameters,
+            &json!({"api_version":"1","bounds":bounds,"probabilities":probabilities,"parameters":points[i]}),
+        );
+        assert_eq!(single["diagnostics"][0]["code"], "invalid");
+    }
+    assert_eq!(out["result"]["points"][6]["error"], Value::Null);
 }
 
 #[test]

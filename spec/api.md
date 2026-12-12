@@ -349,14 +349,14 @@ the JSON form mirrors. Python's per-point `error` is a `co.EngineError` carrying
 (`infeasible` vs `invalid`), whereas R's is the message string.
 
 **Parameter maps.** A parameter map is a JSON object keyed by parameter name: `{"delta": "1/2", "unused": "1/4"}`.
-Values are canonical integer or rational strings (`"0"`, `"1/2"`), finite decimal strings (including exponent notation,
-such as `"0.25"` or `"2.5e-1"`), or JSON numbers. Decimal input is read exactly without binary floating-point
-conversion (`"0.1"` or `0.1` → `1/10`); string fractions remain canonical and reduced (`"2/4"` is invalid).
-Decimal strings use the user-data parser, including its optional sign, surrounding whitespace, and exponent magnitude
-limit of 4096. They are exact inputs, not eligible for probability snapping; `exact` selects the *output* encoding
-only. A map must contain every parameter declared by the
-bound result and no others — missing or unknown names are point errors (code `invalid`), and parameter defaults are
-never substituted. `probabilities` obeys the same encoding rules and must contain exactly the result's observables.
+String values use the same exact, lenient user-data syntax as `evaluate`: integers (`"0"`), fractions (`"2/4"`, not
+necessarily reduced), or finite decimals with optional exponent notation (`"0.25"`, `"2.5e-1"`); an optional leading
+sign and surrounding whitespace are accepted. The magnitude of each exponent is limited to 4096. JSON numbers are
+also accepted. Decimal input is read exactly without binary floating-point conversion (`"0.1"` or `0.1` → `1/10`).
+These are exact inputs, not eligible for probability snapping; `exact` selects the *output* encoding only. A map must
+contain every parameter declared by the bound result and no others — missing or unknown names are point errors
+(code `invalid`), and parameter defaults are never substituted. `probabilities` obeys the same encoding rules and must
+contain exactly the result's observables.
 
 **Per-point errors.** `evaluate_parameter_grid` never aborts on a bad point and never answers an infeasible point with
 bounds. Code `infeasible` (`message` `"infeasible joint point"`) means the point lies outside a declared range or
