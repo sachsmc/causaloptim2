@@ -112,7 +112,9 @@ names.co_named_bigq <- function(x) attr(x, "co_names", exact = TRUE)
     if (is.numeric(v) && v == trunc(v) && abs(v) < 1e15) {
       return(format(v, scientific = FALSE, trim = TRUE))
     }
-    format(v, digits = 17, scientific = FALSE, trim = TRUE)
+    short <- format(v, digits = 15, scientific = FALSE, trim = TRUE)
+    if (identical(as.numeric(short), as.numeric(v))) short else
+      format(v, digits = 17, scientific = FALSE, trim = TRUE)
   }, character(1), USE.NAMES = FALSE)
 }
 

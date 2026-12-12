@@ -4,7 +4,7 @@
 \alias{solve_at}
 \title{Exact bounds at a distribution, without vertex enumeration}
 \usage{
-solve_at(m, probs, exact = FALSE)
+solve_at(m, probs, exact = FALSE, prob_tol = 1e-9)
 }
 \arguments{
 \item{m}{A \code{co_model}.}
@@ -13,6 +13,9 @@ solve_at(m, probs, exact = FALSE)
 1.x names for a \code{from_causaloptim()} model).}
 
 \item{exact}{Return \code{gmp::bigq} values instead of doubles.}
+
+\item{prob_tol}{Nonnegative tolerance for snapping double probabilities to the simplex;
+default \code{1e-9}, or zero for strict exact checks. Exact inputs are never snapped.}
 }
 \value{
 A list with \code{lower}, \code{upper} (the values) and \code{q} (the attaining distributions).
@@ -24,12 +27,8 @@ for applying bounds to data.
 }
 \section{Exactness}{
 
-The engine is exact, and a double \code{p} is read as its shortest decimal rational, so a \code{p} that
-is only \emph{approximately} a distribution of the model (every \code{p} computed in floating point,
-including \code{sample_distribution()}) is generally a hair outside it and the LP is infeasible.
-Pass exact rationals for such \code{p}: values from
-\code{observable_probs(b, counts = d, exact = TRUE)} or a row of
-\code{\link[=sample_distribution_rational]{sample_distribution_rational()}}. \code{\link[=evaluate]{evaluate()}} has no such requirement, because it only
-evaluates the bound terms at \code{p}.
+The LP uses exact rational arithmetic. Double probabilities within \code{prob_tol} are snapped
+exactly to the simplex, with warning W402 when changed. Values beyond the tolerance or
+incompatible with the model are rejected. Rational strings and \code{bigq} are checked exactly.
 }
 

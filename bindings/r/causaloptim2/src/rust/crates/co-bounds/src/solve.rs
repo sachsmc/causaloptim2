@@ -550,6 +550,59 @@ fn joint_terms(
     )
 }
 
+/// Observable dictionary as stored in a bound result.
+pub fn observable_dict(problem: &co_lp::LinearProblem) -> ObservableDict {
+    ObservableDict(
+        problem
+            .p
+            .rows
+            .iter()
+            .map(|o| {
+                (
+                    o.symbol.clone(),
+                    Observable {
+                        event: o.event.clone(),
+                        given: o.given.clone(),
+                        intervention: o.intervention.clone(),
+                        display: Some(o.display.clone()),
+                    },
+                )
+            })
+            .collect(),
+    )
+}
+
+/// Stratum sums proved equal to one on the compiled observable domain.
+pub fn normalized_observable_groups(problem: &co_lp::LinearProblem) -> Vec<Vec<String>> {
+    let symbols = problem.p.rows.iter().map(|o| o.symbol.clone()).collect();
+    let domain = Domain::from_columns(symbols, &problem.p.columns);
+    normalized_groups_on_domain(problem, &domain)
+}
+
+fn normalized_groups_on_domain(
+    problem: &co_lp::LinearProblem,
+    domain: &Domain,
+) -> Vec<Vec<String>> {
+    let givens: Vec<String> = problem.p.rows.iter().map(|o| o.stratum_key()).collect();
+    let strata = crate::observable::strata(&givens);
+    let mut groups = Vec::new();
+    for s in 0..strata.iter().copied().max().map_or(0, |x| x + 1) {
+        let mut identity = vec![crate::num::zero(); strata.len() + 1];
+        identity[0] = -crate::num::one();
+        let mut group = Vec::new();
+        for (i, row) in problem.p.rows.iter().enumerate() {
+            if strata[i] == s {
+                identity[i + 1] = crate::num::one();
+                group.push(row.symbol.clone());
+            }
+        }
+        if domain.is_identity(&identity) {
+            groups.push(group);
+        }
+    }
+    groups
+}
+
 /// `{q ≥ 0, 1ᵀq = 1, B q (≤|=) d}` in cdd convention.
 fn constrained_simplex(lp: &co_lp::LinearProblem) -> HMatrix {
     let n = lp.n_cols();
@@ -614,22 +667,7 @@ pub fn solve(
     let givens: Vec<String> = problem.p.rows.iter().map(|o| o.stratum_key()).collect();
     // Preserve each actual stratum sum, rather than its RREF (which mixes strata).
     // Test the identity on P itself, including missing cells and experimental arms.
-    let strata = crate::observable::strata(&givens);
-    let mut normalized_groups = Vec::<Vec<String>>::new();
-    for s in 0..strata.iter().copied().max().map_or(0, |x| x + 1) {
-        let mut identity = vec![crate::num::zero(); strata.len() + 1];
-        identity[0] = -crate::num::one();
-        let mut group = Vec::new();
-        for (i, row) in problem.p.rows.iter().enumerate() {
-            if strata[i] == s {
-                identity[i + 1] = crate::num::one();
-                group.push(row.symbol.clone());
-            }
-        }
-        if domain0.is_identity(&identity) {
-            normalized_groups.push(group);
-        }
-    }
+    let normalized_groups = normalized_groups_on_domain(problem, &domain0);
     let has_rows = !problem.constraint_rows.is_empty();
     let backend_err = |what: &str, e: crate::backend::BackendError| {
         SolveError::one(
@@ -760,24 +798,7 @@ pub fn solve(
         }
     }
 
-    let observables = ObservableDict(
-        problem
-            .p
-            .rows
-            .iter()
-            .map(|o| {
-                (
-                    o.symbol.clone(),
-                    Observable {
-                        event: o.event.clone(),
-                        given: o.given.clone(),
-                        intervention: o.intervention.clone(),
-                        display: Some(o.display.clone()),
-                    },
-                )
-            })
-            .collect(),
-    );
+    let observables = observable_dict(problem);
     let model_used: ModelUsed = serde_json::to_value(&compiled.model_used)
         .ok()
         .and_then(|v| serde_json::from_value(v).ok())

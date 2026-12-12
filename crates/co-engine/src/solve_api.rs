@@ -255,6 +255,7 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
             "counts",
             "rows",
             "exact",
+            "prob_tol",
         ],
     )?;
     let value = req
@@ -279,6 +280,15 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
             .ok_or_else(|| error(INPUT, "exact must be a boolean"))?,
     };
     let key = kinds[0];
+    let tol = match req.get("prob_tol") {
+        None => co_bounds::num::zero(),
+        Some(Value::String(s)) => co_bounds::num::parse_lenient(s)
+            .map_err(|e| error(INPUT, format!("invalid prob_tol: {e}")))?,
+        _ => return Err(error(INPUT, "prob_tol must be a rational string")),
+    };
+    if tol < co_bounds::num::zero() {
+        return Err(error(INPUT, "prob_tol must be nonnegative"));
+    }
     if key == "probabilities" {
         let valid_shape = match &req[key] {
             Value::Object(_) => true,
@@ -329,7 +339,12 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
         eval::distributions_from_json(&b, &Value::Object(input)).map_err(|e| error(INPUT, e))?;
     let mut rows = Vec::with_capacity(distributions.len());
     let affine = b.clone().into_affine().ok();
-    for p in distributions {
+    let mut max_change = co_bounds::num::zero();
+    for mut p in distributions {
+        if key == "probabilities" {
+            max_change = max_change
+                .max(eval::snap_probabilities(&b, &mut p, &tol).map_err(|e| error(INPUT, e))?);
+        }
         let above_one = p.values().any(|v| v > &num_traits::One::one());
         if let Some(affine) = &affine {
             let mut row = eval::evaluate(affine, &p).map_err(|e| error(INPUT, e))?;
@@ -410,7 +425,19 @@ pub(crate) fn evaluate(req: &Value) -> ApiResult {
             rows.push(row.to_json(exact));
         }
     }
-    Ok((json!({"rows": rows}), vec![]))
+    let diagnostics = if max_change.is_zero() {
+        vec![]
+    } else {
+        vec![Diagnostic::new(
+            "W402",
+            co_lp::diag::Severity::Warning,
+            format!(
+                "probabilities rescaled to the simplex (max change {})",
+                co_bounds::num::to_string(&max_change)
+            ),
+        )]
+    };
+    Ok((json!({"rows": rows}), diagnostics))
 }
 
 fn lp_export(req: &Value, format: &str, o: &Map<String, Value>) -> ApiResult {
@@ -1084,6 +1111,38 @@ mod tests {
             .unwrap()
             .0;
         assert!(float["rows"][0]["lower"].is_number());
+    }
+
+    #[test]
+    fn evaluate_probability_tolerance_is_opt_in_and_warns_on_change() {
+        let mut b = iv_bounds();
+        let mut p = iv_probabilities();
+        let groups: Vec<Vec<String>> = ["__Z_0", "__Z_1"]
+            .iter()
+            .map(|suffix| {
+                p.as_object()
+                    .unwrap()
+                    .keys()
+                    .filter(|s| s.ends_with(suffix))
+                    .cloned()
+                    .collect()
+            })
+            .collect();
+        b["extensions"]["x-normalized-observable-groups"] = json!(groups);
+        for v in p.as_object_mut().unwrap().values_mut() {
+            *v = json!("0.24999999999999999");
+        }
+        let strict = evaluate(&json!({"bounds":b,"probabilities":p,"exact":true})).unwrap();
+        assert_eq!(strict.0["rows"][0]["valid"], false);
+        assert!(strict.1.is_empty());
+        let snapped =
+            evaluate(&json!({"bounds":b,"probabilities":p,"exact":true,"prob_tol":"1e-9"}))
+                .unwrap();
+        assert_eq!(snapped.0["rows"][0]["valid"], true);
+        assert_eq!(snapped.1[0].code, "W402");
+        assert!(snapped.1[0].message.contains("max change"));
+        assert!(evaluate(&json!({"bounds":b,"probabilities":p,"prob_tol":"-1"})).is_err());
+        assert!(evaluate(&json!({"bounds":b,"probabilities":p,"prob_tol":0.0001})).is_err());
     }
 
     #[test]

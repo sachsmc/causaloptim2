@@ -115,11 +115,11 @@ observables(solve(meas), display = TRUE)
 
 ### Exactness
 
-The engine is exact. A `p` given as doubles is read as its shortest decimal rational, so a
-distribution computed in floating point (including `sample_distribution()`) is generally a hair
-outside the model and `solve_at()` / `certify_at()` report it as infeasible. `evaluate()` has no
-such requirement — it only evaluates the bound terms at `p`. For the LP paths, pass exact
-rationals:
+The engine is exact. `evaluate()` and `solve_at()` snap double probabilities within
+`prob_tol = 1e-9` to the simplex and warn when they change; set `prob_tol = 0` for strict
+checks. Exact rational inputs remain exact. Snapping does not repair incompatibility with
+model-specific constraints, and `certify_at()` still expects an exact feasible point. For
+strict LP paths, pass exact rationals:
 
 ```{r}
 p <- sample_distribution_rational(m, n = 1, denominator = 1000L)

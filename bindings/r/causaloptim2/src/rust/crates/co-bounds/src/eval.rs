@@ -11,6 +11,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use num_traits::Signed;
 use serde_json::{json, Value};
 
 use crate::ast::{AnyBoundResult, BoundNode, BoundResult, ExprValue, ObservableDict};
@@ -53,6 +54,94 @@ pub fn normalized_groups<B>(b: &BoundResult<B>) -> Result<Vec<Vec<String>>, Stri
         }
     }
     Ok(groups)
+}
+
+/// Snap a floating-origin point using the same proved groups as the probability checks.
+/// Returns the greatest absolute change from the original point, in exact arithmetic.
+pub fn snap_probabilities<B>(
+    b: &BoundResult<B>,
+    p: &mut BTreeMap<String, Q>,
+    tol: &Q,
+) -> Result<Q, String> {
+    snap_point(&b.observables, &normalized_groups(b)?, p, tol)
+}
+
+/// Snap at a compiled LP, deriving exactly the groups recorded by the solve pipeline.
+pub fn snap_compiled_probabilities(
+    lp: &co_lp::LinearProblem,
+    p: &mut BTreeMap<String, Q>,
+    tol: &Q,
+) -> Result<Q, String> {
+    if tol == &num::zero() {
+        return Ok(num::zero());
+    }
+    let observables = crate::solve::observable_dict(lp);
+    let groups = crate::solve::normalized_observable_groups(lp);
+    snap_point(&observables, &groups, p, tol)
+}
+
+fn snap_point(
+    observables: &ObservableDict,
+    groups: &[Vec<String>],
+    p: &mut BTreeMap<String, Q>,
+    tol: &Q,
+) -> Result<Q, String> {
+    if tol < &num::zero() {
+        return Err("prob_tol must be nonnegative".into());
+    }
+    if tol == &num::zero() {
+        return Ok(num::zero());
+    }
+    let before = p.clone();
+    for value in p.values_mut() {
+        if *value < num::zero() && *value >= -tol.clone() {
+            *value = num::zero();
+        }
+    }
+    // Never hide a cell outside the permitted envelope by normalization.
+    let upper = num::one() + tol;
+    let eligible = |v: &Q| v >= &num::zero() && v <= &upper;
+    for group in groups {
+        if group.iter().all(|s| p.get(s).is_some_and(eligible)) {
+            let sum: Q = group.iter().map(|s| p[s].clone()).sum();
+            if sum != num::zero() && (&sum - num::one()).abs() <= *tol {
+                for s in group {
+                    *p.get_mut(s).expect("group is present") /= &sum;
+                }
+            }
+        }
+    }
+    type Key = (Vec<String>, BTreeMap<String, u32>, BTreeMap<String, u32>);
+    let mut strata: BTreeMap<Key, Vec<&str>> = BTreeMap::new();
+    for (s, o) in &observables.0 {
+        strata
+            .entry((
+                o.event.keys().cloned().collect(),
+                o.given.clone(),
+                o.intervention.clone(),
+            ))
+            .or_default()
+            .push(s);
+    }
+    for symbols in strata.values() {
+        let present: Vec<&str> = symbols
+            .iter()
+            .copied()
+            .filter(|s| p.contains_key(*s))
+            .collect();
+        if present.iter().all(|s| eligible(&p[*s])) {
+            let sum: Q = present.iter().map(|s| p[*s].clone()).sum();
+            if sum > num::one() && sum <= upper {
+                for s in present {
+                    *p.get_mut(s).expect("cell is present") /= &sum;
+                }
+            }
+        }
+    }
+    Ok(p.iter()
+        .map(|(s, q)| (q - &before[s]).abs())
+        .max()
+        .unwrap_or_else(num::zero))
 }
 
 /// Exact standard-probability checks, separate from model-specific implications.

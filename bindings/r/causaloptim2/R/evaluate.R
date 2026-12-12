@@ -24,14 +24,15 @@
 #' @param b A `co_bounds`.
 #' @param probs,counts,data The data (see Details).
 #' @param exact Return `gmp::bigq` values instead of doubles.
+#' @param prob_tol Nonnegative tolerance for snapping double probabilities to the simplex;
+#'   default `1e-9`, or zero for strict exact checks. Exact inputs are never snapped.
 #' @return A `co_evaluation` data frame with one row per scenario: `lower`, `upper`, `lower_term`,
 #'   `upper_term` (index of the first active term), `valid` (standard probability checks and
 #'   all listed observable constraints hold), and `violations` (a list column of violated
 #'   model-specific constraint indices). Standard probability errors are separately attached
 #'   as the `probability_violations` attribute; `p` contains the probability vector used.
-#'   Normalization is checked exactly, including for double inputs converted to decimals;
-#'   near-one totals are not automatically rounded or normalized. Supply exact rational
-#'   strings or counts if floating-point rounding makes a stratum sum differ from one.
+#'   Double inputs within `prob_tol` are snapped exactly to the simplex with warning W402
+#'   when changed. Rational strings, `bigq`, counts and data are checked exactly.
 #'   Older saved bounds lacking normalization metadata cannot detect all sub-unit totals;
 #'   re-solve the model to include the metadata.
 #' @seealso [check_observable_constraints()], [as_function()], [bootstrap()]
@@ -41,18 +42,32 @@
 #' p <- stats::setNames(rep(1 / 4, 8), observables(b))
 #' evaluate(b, probs = p)
 #' @export
-evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE) {
+evaluate <- function(b, probs = NULL, counts = NULL, data = NULL, exact = FALSE, prob_tol = 1e-9) {
   .co_check_bounds(b)
   n_given <- sum(!is.null(probs), !is.null(counts), !is.null(data))
   if (n_given != 1L) {
     stop("give exactly one of `probs`, `counts` and `data`", call. = FALSE)
   }
   req <- .co_data_json(b, probs = probs, counts = counts, data = data)
-  .co_evaluate_request(b, req, exact)
+  tol <- if (!is.null(req$probabilities) && .co_has_double(probs)) .co_prob_tol(prob_tol) else NULL
+  .co_evaluate_request(b, req, exact, tol)
 }
 
-.co_evaluate_request <- function(b, req, exact) {
-  res <- .co_call("evaluate", bounds = b$json, data = req, exact = isTRUE(exact))
+.co_has_double <- function(x) {
+  if (inherits(x, "bigq")) return(FALSE)
+  if (is.data.frame(x) || is.list(x)) return(any(vapply(x, .co_has_double, logical(1))))
+  is.double(x)
+}
+
+.co_prob_tol <- function(x) {
+  if (length(x) != 1L || !is.numeric(x) || is.na(x) || !is.finite(x) || x < 0) {
+    stop("`prob_tol` must be a finite nonnegative number", call. = FALSE)
+  }
+  .co_rat(x)
+}
+
+.co_evaluate_request <- function(b, req, exact, prob_tol = NULL) {
+  res <- .co_call("evaluate", bounds = b$json, data = req, exact = isTRUE(exact), prob_tol = prob_tol)
   rows <- res$rows %||% list()
   if (!length(rows)) {
     return(.empty_evaluation(exact))

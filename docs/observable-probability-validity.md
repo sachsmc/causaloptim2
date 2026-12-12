@@ -20,11 +20,13 @@ Parameterized evaluations still require exact membership in their joint LP domai
 standalone generated `_check` functions check listed model implications, not these standard
 probability checks; use shared `evaluate` when validation is required.
 
-All these comparisons are exact rational comparisons, including decimal or double inputs
-converted to decimal text. There is no implicit tolerance or automatic normalization:
-even a near-one total is invalid if its exact represented sum differs from one. Use exact
-rational strings or counts (which are normalized exactly) when floating-point sums have
-rounding error. This preserves coherence with exact certified LP feasibility.
+All comparisons use exact rational arithmetic. Exact input (rational strings, bigq, Fraction,
+counts and data) is never adjusted. For binary-float probabilities, `evaluate` and `solve_at`
+use `prob_tol` (default 1e-9): near-zero negatives are clamped, proven complete groups within
+tolerance of one are divided by their exact sum, and other strata are rescaled only if their
+sum exceeds one within tolerance. W402 reports the largest adjustment; all subsequent bounds
+and LP witnesses use the snapped point. Set `prob_tol=0` for strict checking. This does not
+repair model-specific testable implications or other incompatibilities.
 
 Old bound-result files without the extension lack enough information to distinguish
 complete from partial tables, so the evaluator checks individual values and the

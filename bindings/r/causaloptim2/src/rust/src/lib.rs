@@ -88,6 +88,35 @@ fn cert_diag(e: co_cert::CertError) -> Value {
     err_value(CERT_FAILED, e.to_string())
 }
 
+fn probability_tolerance(req: &Value) -> Result<Q, Vec<Value>> {
+    let raw = match req.get("prob_tol") {
+        None | Some(Value::Null) => "0",
+        Some(Value::String(s)) => s,
+        _ => {
+            return Err(vec![err_value(
+                "X001",
+                "prob_tol must be a nonnegative rational string",
+            )])
+        }
+    };
+    let tol = num::parse_lenient(raw).map_err(|e| vec![err_value("X001", e)])?;
+    if tol < num::zero() {
+        return Err(vec![err_value("X001", "prob_tol must be nonnegative")]);
+    }
+    Ok(tol)
+}
+
+fn snap_warning(max_change: &Q) -> Vec<Value> {
+    if max_change == &num::zero() {
+        return vec![];
+    }
+    vec![
+        json!({"code":"W402", "severity":"warning", "message":format!(
+        "probabilities rescaled to the simplex (max change {})", format_q(max_change)
+    ), "span":null, "path":null, "fix":null}),
+    ]
+}
+
 fn ok(result: Value, diagnostics: Vec<Value>) -> String {
     json!({"ok": true, "result": result, "diagnostics": diagnostics}).to_string()
 }
@@ -417,6 +446,24 @@ fn op_solve_at(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         .iter()
         .map(|o| p_at(&pm, &o.symbol, &o.display))
         .collect::<Result<_, _>>()?;
+    let tol = probability_tolerance(req)?;
+    let mut point: BTreeMap<String, Q> = c
+        .problem()
+        .p
+        .rows
+        .iter()
+        .zip(p)
+        .map(|(o, q)| (o.symbol.clone(), q))
+        .collect();
+    let change = co_bounds::eval::snap_compiled_probabilities(c.problem(), &mut point, &tol)
+        .map_err(|e| vec![err_value("X001", e)])?;
+    let p: Vec<Q> = c
+        .problem()
+        .p
+        .rows
+        .iter()
+        .map(|o| point[&o.symbol].clone())
+        .collect();
     let mut out = json!({});
     for side in [Side::Lower, Side::Upper] {
         let m = co_cert::mint_at(&lp, side, &p, &CddBackend).map_err(|e| vec![cert_diag(e)])?;
@@ -425,12 +472,14 @@ fn op_solve_at(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             "q": m.q.iter().zip(&lp.column_names).map(|(v, n)| (n.clone(), json!(format_q(v)))).collect::<serde_json::Map<String, Value>>(),
         });
     }
-    let diagnostics = diag_values(c.diagnostics);
+    let mut diagnostics = diag_values(c.diagnostics);
+    diagnostics.extend(snap_warning(&change));
     Ok((out, diagnostics))
 }
 
 fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
     let exact = req["exact"].as_bool().unwrap_or(false);
+    let tol = probability_tolerance(req)?;
     // Covariate-averaged results (schema 1.1) evaluate per stratum.
     if parse_bounds(&req["bounds"]).is_err() {
         let text = match &req["bounds"] {
@@ -438,10 +487,15 @@ fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
             other => other.to_string(),
         };
         if let Ok(any) = BoundResult::from_json_any(&text) {
-            let dists = distributions_from_json(&any, &req["data"])
+            let mut dists = distributions_from_json(&any, &req["data"])
                 .map_err(|e| vec![err_value("E001", e)])?;
             let mut rows = Vec::with_capacity(dists.len());
-            for p in &dists {
+            let mut change = num::zero();
+            for p in &mut dists {
+                change = change.max(
+                    co_bounds::eval::snap_probabilities(&any, p, &tol)
+                        .map_err(|e| vec![err_value("E001", e)])?,
+                );
                 let row = evaluate_any(&any, p).map_err(|e| vec![err_value("E002", e)])?;
                 let mut v = row.to_json(exact);
                 if let Some(o) = v.as_object_mut() {
@@ -464,14 +518,19 @@ fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
                 }
                 rows.push(v);
             }
-            return Ok((json!({"rows": rows}), vec![]));
+            return Ok((json!({"rows": rows}), snap_warning(&change)));
         }
     }
     let b = parse_bounds(&req["bounds"])?;
-    let dists =
+    let mut dists =
         distributions_from_json(&b, &req["data"]).map_err(|e| vec![err_value("E001", e)])?;
     let mut rows = Vec::with_capacity(dists.len());
-    for p in &dists {
+    let mut change = num::zero();
+    for p in &mut dists {
+        change = change.max(
+            co_bounds::eval::snap_probabilities(&b, p, &tol)
+                .map_err(|e| vec![err_value("E001", e)])?,
+        );
         let row = evaluate(&b, p).map_err(|e| vec![err_value("E002", e)])?;
         let mut v = row.to_json(exact);
         // The probability vector actually used (after counts/rows were normalised).
@@ -495,7 +554,7 @@ fn op_evaluate(req: &Value) -> Result<(Value, Vec<Value>), Vec<Value>> {
         }
         rows.push(v);
     }
-    Ok((json!({"rows": rows}), vec![]))
+    Ok((json!({"rows": rows}), snap_warning(&change)))
 }
 
 fn op_evaluate_bounds(req: &Value) -> Reply {
