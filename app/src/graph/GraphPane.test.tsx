@@ -132,6 +132,10 @@ function fakeEngine(): Engine {
           },
         ],
       }),
+    evaluateWithParameters: () =>
+      Promise.resolve({ api_version: '1' as const, ok: false, diagnostics: [] }),
+    evaluateParameterGrid: () =>
+      Promise.resolve({ api_version: '1' as const, ok: false, diagnostics: [] }),
     export: () =>
       Promise.resolve({
         api_version: '1' as const,

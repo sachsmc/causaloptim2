@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import { useAnalysis } from '../analysis/store';
-import { getEngine } from '../engine';
 import { DiagnosticList } from '../layout/DiagnosticList';
 import { Pane } from '../layout/Pane';
 import { useProject } from '../project/store';
+import { CertificatesView } from './CertificatesView';
+import { DataPane } from './DataPane';
+import { ExportMenu } from './ExportMenu';
 import { formatForm } from './formatTerm';
+import { SensitivityPlot } from './SensitivityPlot';
 import { Tex } from './Tex';
 
 const PHASE_LABEL = {
@@ -20,21 +23,13 @@ export function ResultsPane() {
   const solve = useAnalysis((s) => s.solve);
   const startSolve = useAnalysis((s) => s.startSolve);
   const cancelSolve = useAnalysis((s) => s.cancelSolve);
-  const [copied, setCopied] = useState<string | null>(null);
+  const [prune, setPrune] = useState(true);
+  const [certificates, setCertificates] = useState(true);
+  const [dataAt, setDataAt] = useState<Record<string, string> | null>(null);
   const result = solve.result;
-
-  async function copyLatex() {
-    if (!result) return;
-    const res = await getEngine().export({ bounds: result }, 'latex');
-    if (res.ok && res.result) {
-      try {
-        await navigator.clipboard.writeText(res.result.text);
-        setCopied('LaTeX copied to the clipboard.');
-      } catch {
-        setCopied('The clipboard is not available in this context.');
-      }
-    }
-  }
+  // co-cert rejects parameterized results (C401), so never ask for certificates there.
+  const hasParameters = (doc?.parameters?.length ?? 0) > 0;
+  const effectiveCertificates = certificates && !hasParameters;
 
   const running = solve.status === 'running';
   return (
@@ -52,7 +47,7 @@ export function ResultsPane() {
             type="button"
             className="btn btn-primary"
             disabled={!doc}
-            onClick={() => void startSolve()}
+            onClick={() => void startSolve({ prune, certificates: effectiveCertificates })}
             data-testid="solve"
           >
             Solve
@@ -60,6 +55,30 @@ export function ResultsPane() {
         )
       }
     >
+      <p>
+        <label>
+          <input
+            type="checkbox"
+            checked={prune}
+            onChange={(e) => setPrune(e.target.checked)}
+            data-testid="prune-toggle"
+          />{' '}
+          Prune redundant terms
+        </label>{' '}
+        <label>
+          <input
+            type="checkbox"
+            checked={effectiveCertificates}
+            onChange={(e) => setCertificates(e.target.checked)}
+            disabled={hasParameters}
+            title={
+              hasParameters ? 'Certificates are not available for parameterized results' : undefined
+            }
+            data-testid="certificates-toggle"
+          />{' '}
+          Certificates
+        </label>
+      </p>
       {!doc && (
         <p className="placeholder">Bounds, sharpness and observable constraints appear here.</p>
       )}
@@ -93,8 +112,30 @@ export function ResultsPane() {
               {result.sharpness.label}
             </span>
           </p>
+          {result.relaxation?.summary && (
+            <p data-testid="relaxation">{String(result.relaxation.summary)}</p>
+          )}
+          {result.sharpness.reasons.length > 0 && (
+            <details>
+              <summary>Why this label</summary>
+              <ul>
+                {result.sharpness.reasons.map((r, i) => (
+                  <li key={i}>
+                    <code>{r.code}</code> — {r.message}
+                    {r.theorem ? (
+                      <>
+                        {' '}
+                        (<code>{r.theorem}</code>)
+                      </>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>
             Lower bound: maximum of {result.lower.terms.length} terms
+            <span data-testid="lower-count"> ({result.lower.terms.length} shown)</span>
           </h3>
           <ul className="bound-list" aria-label="Lower bound terms" data-testid="lower-terms">
             {result.lower.terms.map((t, i) => (
@@ -105,6 +146,7 @@ export function ResultsPane() {
           </ul>
           <h3 style={{ margin: '8px 0 0', fontSize: 13 }}>
             Upper bound: minimum of {result.upper.terms.length} terms
+            <span data-testid="upper-count"> ({result.upper.terms.length} shown)</span>
           </h3>
           <ul className="bound-list" aria-label="Upper bound terms" data-testid="upper-terms">
             {result.upper.terms.map((t, i) => (
@@ -113,13 +155,11 @@ export function ResultsPane() {
               </li>
             ))}
           </ul>
-          <p>
-            {result.observable_constraints?.length ?? 0} testable observable constraints.{' '}
-            <button type="button" className="btn" onClick={() => void copyLatex()}>
-              Copy LaTeX
-            </button>
-          </p>
-          {copied && <p role="status">{copied}</p>}
+          <p>{result.observable_constraints?.length ?? 0} testable observable constraints.</p>
+          <ExportMenu result={result} />
+          <DataPane result={result} onData={setDataAt} />
+          {Object.keys(result.parameters ?? {}).length > 0 && <SensitivityPlot result={result} />}
+          <CertificatesView result={result} dataProbabilities={dataAt} />
         </div>
       )}
     </Pane>

@@ -16,7 +16,7 @@ export interface AnalysisState {
     diagnostics: Diagnostic[];
   };
   refreshCompile(): Promise<void>;
-  startSolve(): Promise<void>;
+  startSolve(options?: { prune?: boolean; certificates?: boolean }): Promise<void>;
   cancelSolve(): void;
   resetSolve(): void;
 }
@@ -55,7 +55,7 @@ export const useAnalysis = create<AnalysisState>((set) => ({
     });
   },
 
-  async startSolve() {
+  async startSolve(solveOptions?: { prune?: boolean; certificates?: boolean }) {
     const doc = useProject.getState().doc;
     if (!doc) return;
     solveController?.abort();
@@ -64,7 +64,10 @@ export const useAnalysis = create<AnalysisState>((set) => ({
     set({ solve: { ...idleSolve, status: 'running' } });
     const res = await getEngine().solve(
       doc,
-      {},
+      {
+        prune: solveOptions?.prune ?? true,
+        certificates: solveOptions?.certificates ?? false,
+      },
       {
         signal: controller.signal,
         onProgress: (p) => {

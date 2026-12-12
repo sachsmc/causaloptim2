@@ -1,5 +1,12 @@
-import type { BoundResult, LinearForm, ObservableInfo } from '../../model/types';
-import type { EvaluateInput, EvaluateResult, EvaluateRow, Probabilities } from '../types';
+import type { BoundResult, LinearForm, ObservableInfo, Term } from '../../model/types';
+import type {
+  EvaluateInput,
+  EvaluateResult,
+  EvaluateRow,
+  ParameterEvaluateRow,
+  ParameterGridResult,
+  Probabilities,
+} from '../types';
 import { add, cmp, formatQ, mul, parseQ, q, toNumber, type Q } from '../../model/rational';
 
 // This lightweight mock does not implement the shared engine's probability checks.
@@ -35,6 +42,131 @@ function evalForm(form: LinearForm, p: Map<string, Q>): Q {
     v = add(v, mul(parseQ(c), x));
   }
   return v;
+}
+
+/** Term value including the parameter contribution (schema 1.2 terms). */
+function evalTerm(term: Term, p: Map<string, Q>, params: Map<string, Q>): Q {
+  let v = evalForm(term, p);
+  for (const [name, c] of Object.entries(term.parameter_coefficients ?? {})) {
+    const x = params.get(name);
+    if (x === undefined) throw new Error(`no parameter value given for ${name}`);
+    v = add(v, mul(parseQ(c), x));
+  }
+  return v;
+}
+
+function probsMap(bounds: BoundResult, probs: Probabilities): Map<string, Q> {
+  const m = new Map<string, Q>();
+  for (const [k, v] of Object.entries(probs)) {
+    const sym = resolveSymbol(bounds, k);
+    if (!sym) throw new Error(`unknown observable ${k}`);
+    m.set(sym, parseQ(v));
+  }
+  return m;
+}
+
+/**
+ * One parameterized evaluation (spec/api.md §12, X2): every declared parameter
+ * must be supplied, defaults are never substituted, and a point outside the
+ * ranges or the joint domain is an error, never a bound.
+ */
+export function evaluateWithParameters(
+  bounds: BoundResult,
+  probabilities: Probabilities,
+  parameters: Probabilities,
+  exact: boolean,
+): ParameterEvaluateRow {
+  const declared = bounds.parameters ?? {};
+  const names = Object.keys(declared);
+  const given = Object.keys(parameters);
+  if (given.length !== names.length || !names.every((n) => n in parameters)) {
+    throw new Error('missing or unknown parameter');
+  }
+  const params = new Map<string, Q>();
+  for (const name of names) {
+    const v = parseQ(parameters[name] as string);
+    const range = declared[name] as { lower: string; upper: string };
+    if (cmp(v, parseQ(range.lower)) < 0 || cmp(v, parseQ(range.upper)) > 0) {
+      throw new Error('infeasible joint point');
+    }
+    params.set(name, v);
+  }
+  const p = probsMap(bounds, probabilities);
+  // Joint observable–parameter feasibility domain.
+  for (const row of bounds.joint_domain ?? []) {
+    let v = parseQ(row.constant);
+    for (const [sym, c] of Object.entries(row.coefficients)) {
+      const x = p.get(sym);
+      if (x === undefined) throw new Error(`no probability given for ${sym}`);
+      v = add(v, mul(parseQ(c), x));
+    }
+    for (const [name, c] of Object.entries(row.parameter_coefficients)) {
+      v = add(v, mul(parseQ(c), params.get(name) as Q));
+    }
+    const order = cmp(v, q(0n));
+    const holds = row.relation === '>=' ? order >= 0 : order === 0;
+    if (!holds) throw new Error('infeasible joint point');
+  }
+  const show = (x: Q): number | string => (exact ? formatQ(x) : toNumber(x));
+  const argExtremum = (kind: 'max' | 'min', terms: Term[]) => {
+    let best = evalTerm(terms[0] as Term, p, params);
+    let idx = 0;
+    terms.forEach((t, i) => {
+      const v = evalTerm(t, p, params);
+      if (kind === 'max' ? cmp(v, best) > 0 : cmp(v, best) < 0) {
+        best = v;
+        idx = i;
+      }
+    });
+    const active = terms
+      .map((t, i) => (cmp(evalTerm(t, p, params), best) === 0 ? i : -1))
+      .filter((i) => i >= 0);
+    return { value: best, idx, active };
+  };
+  const lo = argExtremum(bounds.lower.kind, bounds.lower.terms);
+  const hi = argExtremum(bounds.upper.kind, bounds.upper.terms);
+  return {
+    lower: show(lo.value),
+    upper: show(hi.value),
+    lower_term: lo.idx,
+    upper_term: hi.idx,
+    lower_active: lo.active,
+    upper_active: hi.active,
+    valid: true,
+    violations: [],
+  };
+}
+
+export function evaluateParameterGrid(
+  bounds: BoundResult,
+  probabilities: Probabilities,
+  points: Probabilities[],
+  exact: boolean,
+): ParameterGridResult {
+  // Malformed probabilities fail the whole request, not each point (§12).
+  probsMap(bounds, probabilities);
+  return {
+    points: points.map((point, index) => {
+      try {
+        return {
+          index,
+          result: evaluateWithParameters(bounds, probabilities, point, exact),
+          error: null,
+        };
+      } catch (e) {
+        const message = e instanceof Error ? e.message : String(e);
+        return {
+          index,
+          result: null,
+          error: {
+            code:
+              message === 'infeasible joint point' ? ('infeasible' as const) : ('invalid' as const),
+            message,
+          },
+        };
+      }
+    }),
+  };
 }
 
 /** Observable probabilities from cell counts: n(event and given) / n(given). */
