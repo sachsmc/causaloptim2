@@ -1,0 +1,311 @@
+---
+title: "Covariates and bounds"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Covariates and bounds}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>")
+library(causaloptim2)
+set.seed(1)
+```
+
+A measured covariate `S` can narrow bounds, but only some ways of using it are valid. This
+vignette follows Jonzon, Gabriel, Sjölander and Sachs (2025, arXiv:2502.03156), *Adding
+covariates to bounds: What is the question?*, and shows how `causaloptim2` computes
+
+* **cm**, the *marginal* bound: ignore `S` and bound the effect in the base model;
+* **ca**, the *covariate-averaged* bound: bound the effect within each stratum of `S` and
+  average, `L̄ = Σ_s p(S = s) L_s(p(· | S = s))`;
+* **co**, the *covariate-optimal* bound: the sharp bound of the model that contains `S`.
+
+cm and ca come from the base model's bound (no new enumeration). co needs the `S`-augmented
+model to be solved; in 2.0 that is possible when the augmented model is admissible without a
+data-weighted objective, and otherwise co is reported as *unavailable*, never approximated.
+The package does not estimate anything about `S` itself: for a continuous or high-dimensional
+`S` you supply fitted conditional probabilities from any model and the package averages the
+bound over them (decision D5; no influence-function estimators).
+
+## Discrete S: the symbolic average
+
+Take the instrumental-variable model with a binary covariate. The base bound is solved once;
+`average_bounds()` turns it into a symbolic average over the strata of `S`.
+
+```{r discrete-symbolic}
+b <- solve(model("Z -> X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+avg <- average_bounds(b, "S", levels = 2)
+cat(head(strsplit(format(avg), "\n")[[1]], 14), "...", sep = "\n")
+```
+
+(The printed bound has one maximum or minimum of eight terms per stratum on each side; it is
+truncated here.) It carries the augmented observables `p[X,Y|S,Z]`, and the weights `p[S]`.
+
+The averaged bound is a bound like any other: it is evaluated at data that contain `S`,
+bootstrapped over rows, exported to code or LaTeX. `average_bounds_discrete()` wraps the
+steps: build the symbolic average, evaluate it at individual-level data and optionally
+bootstrap it.
+
+```{r discrete-data}
+n <- 2000
+s <- rbinom(n, 1, 0.5)
+z <- rbinom(n, 1, 0.3 + 0.4 * s)
+x <- rbinom(n, 1, 0.2 + 0.5 * z)
+y <- rbinom(n, 1, 0.2 + 0.4 * x)
+dat <- data.frame(S = s, Z = z, X = x, Y = y)
+
+res <- average_bounds_discrete(b, "S", dat, n_boot = 200, seed = 1)
+res$estimate[, c("lower", "upper")]
+res$bootstrap
+```
+
+The estimate is the same number as the numeric average over per-unit predictions, with the
+probabilities estimated inside each unit's own stratum:
+
+```{r discrete-equals-numeric}
+pred <- stratified_predictions(b, dat, "S")
+num <- average_bounds_predicted(b, pred)
+c(symbolic = res$estimate$lower, numeric = num$lower)
+c(symbolic = res$estimate$upper, numeric = num$upper)
+```
+
+## Continuous S: averaging fitted probabilities
+
+For a continuous `S`, fit the conditional distribution of the observables with whatever model
+you like, and pass the fitted probabilities, one row per unit, to `average_bounds_predicted()`
+(or `average_bounds(b, predictions)`). The columns are the observables of the base bound, named
+by their code-safe identifiers:
+
+```{r observables}
+b0 <- solve(model("X -> Y; X <-> Y", query = "ATE(X -> Y)"))
+observables(b0)
+```
+
+The result is `n⁻¹ Σ_i L(p̂(· | S_i))`. With the same prediction in every row it is exactly the
+base bound at that distribution:
+
+```{r constant}
+p <- c(p_X_0_Y_0 = 0.3, p_X_0_Y_1 = 0.2, p_X_1_Y_0 = 0.1, p_X_1_Y_1 = 0.4)
+const <- as.data.frame(t(p))[rep(1, 50), ]
+average_bounds_predicted(b0, const)
+evaluate(b0, probs = p)[, c("lower", "upper")]
+```
+
+Predictions are checked against the engine's rules (the same as for `evaluate()`): they must be
+probabilities, the groups of cells the solver records as normalized (here all four; with an
+instrument, the four cells for each value of `Z`) must sum to one in every row, and the cells of
+any one stratum (same event variables, conditioning set and `do()` intervention) must sum to at
+most one. Bounds built from marginal tables or experimental arms are accepted: cells of
+different tables do not have to share a total. A model whose predictions fall outside the model's testable implications is not
+rejected, but is counted: `n_invalid` is the number of units whose predicted distribution
+violates them.
+
+### An example with a fitted model
+
+Simulate a continuous `S` that affects both `X` and `Y`, and fit two logistic regressions.
+The `fit` function maps a data set to the predictions for its rows.
+
+```{r continuous-fit}
+sim <- function(n) {
+  s <- rnorm(n)
+  x <- rbinom(n, 1, plogis(0.5 + 0.8 * s))
+  y <- rbinom(n, 1, plogis(-0.5 + x + 0.7 * s))
+  data.frame(S = s, X = x, Y = y)
+}
+fit <- function(d) {
+  fx <- glm(X ~ S, family = binomial, data = d)
+  fy <- glm(Y ~ X + S, family = binomial, data = d)
+  px <- predict(fx, type = "response")
+  py1 <- predict(fy, newdata = transform(d, X = 1), type = "response")
+  py0 <- predict(fy, newdata = transform(d, X = 0), type = "response")
+  data.frame(
+    p_X_0_Y_0 = (1 - px) * (1 - py0), p_X_0_Y_1 = (1 - px) * py0,
+    p_X_1_Y_0 = px * (1 - py1), p_X_1_Y_1 = px * py1
+  )
+}
+d <- sim(500)
+average_bounds_predicted(b0, fit(d))
+```
+
+### Bootstrap
+
+`bootstrap_averaged(b, data, fit, ...)` resamples the **rows** of the data with replacement,
+calls your `fit` on each resample, averages the bound over the resample's predictions, and
+reports percentile intervals for the lower bound and for the upper bound. The model is refit
+in every replicate, so the interval carries the uncertainty of the fit as well as of the
+distribution of `S`. (It does not carry the error of a misspecified model.)
+
+```{r continuous-bootstrap}
+bs <- bootstrap_averaged(b0, d, fit, n_boot = 200, seed = 1)
+bs
+bs$ci
+```
+
+Options: `strata` resamples within strata (for example arms), `weights` carries unit weights
+through the resampling, `on_error = "skip"` drops replicates in which `fit` fails (counted in
+`n_failed`), and `method = "basic"` gives basic instead of percentile intervals.
+
+### A small simulation of the coverage
+
+The script `inst/scripts/covariate-coverage.R` checks the percentile intervals in a design
+where the truth is known. The base model is the instrumental-variable model
+`Z -> X -> Y; X <-> Y` with a randomized binary instrument. A continuous `S ~ N(0, 1)` affects
+`X` and `Y` (logistic models, with an unmeasured confounder of `X` and `Y` allowed since the
+bounds only depend on the observed distribution). The estimand is the covariate-averaged
+bound computed from the *true* `p(· | S)`, `L̄ = E_S L(p(· | S))` and likewise `Ū`; with an
+instrument the bound is a max (min) of eight affine terms, so averaging is not a linear
+functional of the cell probabilities. The user's `fit` is two correctly specified logistic
+regressions. In each simulated data set the 95% bootstrap interval for the lower bound and the
+one for the upper bound are checked for covering `L̄` and `Ū`.
+
+The chunk below runs a short version (it is deliberately small, with a wide Monte Carlo error)
+and the table reports its coverage with the Monte Carlo standard error.
+
+```{r coverage}
+source(system.file("scripts", "covariate-coverage.R", package = "causaloptim2"))
+cov_res <- covariate_coverage_sim(n = 400, n_sims = 60, n_boot = 100, seed = 1)
+knitr::kable(cov_res$summary, digits = 3)
+```
+
+A longer run, `Rscript covariate-coverage.R 500 300 200 1` (n = 500, 300 data sets, 200
+bootstrap replicates, seed 1), gave
+
+| bound | truth | mean estimate | coverage | MC s.e. | mean CI length |
+|---|---|---|---|---|---|
+| lower | -0.188 | -0.189 | 0.950 | 0.013 | 0.139 |
+| upper | 0.546 | 0.546 | 0.933 | 0.014 | 0.121 |
+
+and the Python version of the same design (`bindings/python/examples/covariate_coverage.py`)
+gave 0.940 and 0.937. Both are consistent with the nominal 95% within Monte Carlo error. A
+smaller run is part of the package tests (`tests/testthat/test-covariates.R`, and
+`tests/test_covariates.py` in the Python package). This is a sanity check of one design
+(correctly specified fit, randomized instrument), not a coverage guarantee: the interval is
+for the *bound* as an estimand, not for the causal effect, and it says nothing about a
+misspecified `fit`.
+
+## The settings of the paper: cm, ca and co
+
+The paper's simulation settings a–f (its Figure 5) are variations on one base model,
+`Z -> X -> Y` with `X <-> Y` (an instrument `Z`, a confounded treatment), with a binary
+covariate `S` attached in different places. The package ships the `S`-augmented models
+(`inst/extdata/jonzon`); `covariate_bounds()` computes cm, ca and co side by side and audits
+them by exact sampling from the augmented model:
+
+* the **validity audit** asks whether every stratum bound `L_s ≤ θ_s ≤ U_s` and whether cm,
+  ca and co contain the true effect `θ` at each sampled distribution (a counterexample is
+  returned as an exact distribution);
+* the **sharpness audit** (Proposition 2 of the paper) asks whether ca equals co. A positive
+  gap means ca is valid but wider than necessary; a negative gap (ca narrower than co, which
+  is sharp) would show ca invalid.
+
+The graphical hint (conditions on how `S` attaches to the graph) is shown as well; it is
+labelled a hint, not a guarantee.
+
+```{r settings}
+dir <- system.file("extdata", "jonzon", package = "causaloptim2")
+base <- read_cobound(file.path(dir, "jonzon_base.cobound"))
+settings <- c(
+  a = "S confounded parent of Z",
+  b = "S confounded child of Z",
+  c = "S confounded parent of Z, parent of X",
+  d = "S confounded child of Z, parent of X",
+  e = "S independent of Z, confounded parent of X and Y",
+  f = "Z -> S -> X (no Z -> X), S and Z confounded",
+  fig4 = "S -> Y, S and X confounded (Figure 4)"
+)
+results <- lapply(names(settings), function(k) {
+  m <- read_cobound(file.path(dir, sprintf("jonzon_%s.cobound", k)))
+  covariate_bounds(m, "S", base = base, samples = 100, seed = 1)
+})
+names(results) <- names(settings)
+
+describe_co <- function(r) {
+  if (identical(r$co_status, "available")) {
+    sprintf("%d terms (%s)", length(r$co$result$lower$terms), r$co_label)
+  } else {
+    "unavailable in 2.0"
+  }
+}
+describe_validity <- function(r) {
+  v <- r$audit$validity
+  if (is.null(v$counterexample)) {
+    sprintf("no counterexample (%d strata)", v$strata_checked)
+  } else {
+    "COUNTEREXAMPLE"
+  }
+}
+describe_sharp <- function(r) {
+  s <- r$audit$sharpness
+  if (is.null(s)) return("not auditable")
+  if (s$gap_draws == 0L && s$ca_narrower == 0L) {
+    sprintf("ca = co at all %d draws", r$audit$used)
+  } else if (s$ca_narrower > 0L) {
+    sprintf("ca narrower than co at %d of %d draws", s$ca_narrower, r$audit$used)
+  } else {
+    sprintf("ca wider than co at %d of %d draws", s$gap_draws, r$audit$used)
+  }
+}
+ratio <- function(r, which) {
+  v <- r$audit$containment$mean_width_ratio[[which]]
+  if (is.null(v)) NA_real_ else v
+}
+tab <- data.frame(
+  setting = names(settings),
+  S = unname(settings),
+  cm = vapply(results, function(r) sprintf("%d terms", length(r$cm$result$lower$terms)), ""),
+  ca = vapply(results, function(r) sprintf("%d strata", length(r$ca$result$lower$strata)), ""),
+  co = vapply(results, describe_co, ""),
+  `w(co)/w(cm)` = vapply(results, ratio, 0, which = "co_cm"),
+  `w(ca)/w(cm)` = vapply(results, ratio, 0, which = "ca_cm"),
+  `validity audit` = vapply(results, describe_validity, ""),
+  `ca sharp?` = vapply(results, describe_sharp, ""),
+  check.names = FALSE, row.names = NULL
+)
+knitr::kable(tab, digits = 2)
+```
+
+`w(·)/w(cm)` is the mean width of a bound relative to the marginal bound over the sampled
+distributions (`NA` where co is unavailable). Of the 100 requested draws, those with an empty
+conditioning stratum are skipped, so about two thirds are used. What the table shows:
+
+* **a, b**: all three bounds coincide; `S` adds nothing, as in the paper.
+* **c, d**: `S` also affects `X`, so within a stratum the instrument is weaker. co is strictly
+  narrower than ca at every draw; ca is valid but not sharp.
+* **e**: `S` is independent of `Z`, and ca equals co (a sharp average, Proposition 4 of the
+  paper) while cm is strictly wider at most draws.
+* **f**: the instrument acts only through `S`; ca is valid but, as the paper reports, wider
+  than cm on average (`w(ca)/w(cm)` above 1), and co is strictly inside both.
+* **Figure 4**: `S` is a parent of `Y` and shares a confounder with `X`. The effect is
+  identified by adjusting for `S`, but the query depends on the left-side `S`, so co would
+  need a data-weighted objective. In 2.0 co is reported as *unavailable* and the sharpness
+  audit cannot run. cm and ca, and the validity audit, are still computed.
+
+The audit is exact (rational arithmetic) and uses random draws of the observed distribution
+from the augmented model; the paper's tables average over its own simulation design
+(Table 1), so the width ratios are not expected to match, only the qualitative pattern. One
+documented difference: in setting c the paper's Table 1 reports ca ⊆ cm in every simulation,
+whereas exact counterexamples exist; see `spec/reports/covariates.md` in the repository for
+the full comparison, including the hand-built distribution.
+
+### One setting in detail
+
+```{r detail}
+results$c
+```
+
+The `co` bound is a bound object like any other (`results$c$co`), and the full audit,
+including the exact counterexample distribution for the sharpness gap, is in
+`results$c$audit`.
+
+## Where the pieces are
+
+| Task | Function |
+|---|---|
+| conditional bound at one level of `S` | `condition_bounds()` |
+| symbolic average, discrete `S` | `average_bounds(b, "S", levels)` |
+| discrete `S` in one call, with bootstrap | `average_bounds_discrete()` |
+| average of fitted probabilities | `average_bounds_predicted()` |
+| bootstrap, refitting your model | `bootstrap_averaged()` |
+| cm, ca, co and the audits | `covariate_bounds()`, `audit_covariate()` |

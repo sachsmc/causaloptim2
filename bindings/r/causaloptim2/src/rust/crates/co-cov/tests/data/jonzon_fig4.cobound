@@ -1,0 +1,50 @@
+{
+  "schema_version": "1.0.0",
+  "metadata": {
+    "title": "Jonzon et al. (2025) Figure 4: IV setting with S a parent of Y confounded with X",
+    "description": "Z -> X -> Y, S -> Y, Ur -> S and Ur -> X (Y unconfounded). theta is identified by back-door adjustment for S, but the query depends on the left-side S, so OnlyR fails for the admissible partition: co is unavailable in 2.0.",
+    "citation": "Jonzon, Gabriel, Sjolander & Sachs (2025), arXiv:2502.03156v2, Figure 4, Section 5.3.2"
+  },
+  "variables": [
+    {
+      "name": "S",
+      "levels": 2
+    },
+    {
+      "name": "Z",
+      "levels": 2
+    },
+    {
+      "name": "X",
+      "levels": 2
+    },
+    {
+      "name": "Y",
+      "levels": 2
+    }
+  ],
+  "edges": [
+    {
+      "from": "Z",
+      "to": "X"
+    },
+    {
+      "from": "X",
+      "to": "Y"
+    },
+    {
+      "from": "S",
+      "to": "Y"
+    }
+  ],
+  "latent_sets": [
+    {
+      "members": [
+        "S",
+        "X"
+      ],
+      "name": "Ur"
+    }
+  ],
+  "query": "p{Y(X = 1) = 1} - p{Y(X = 0) = 1}"
+}

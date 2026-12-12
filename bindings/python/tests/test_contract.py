@@ -68,10 +68,6 @@ def test_covariate_hooks(iv_bounds):
                         "S": [0] * 8 + [1] * 8, "count": [5] * 16})
     ev = co.evaluate(avg, counts=cnt)
     assert len(ev) == 1 and ev.valid == [True]
-    with pytest.raises(NotImplementedError):
-        co.average_bounds_predicted(b, None)
-    with pytest.raises(NotImplementedError):
-        co.bootstrap_averaged(b, None, None)
 
 
 @pytest.mark.parametrize("w0,w1,valid", [

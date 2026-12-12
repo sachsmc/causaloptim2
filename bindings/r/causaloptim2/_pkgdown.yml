@@ -70,6 +70,18 @@ reference:
   - check_observable_constraints
   - as_function
   - bootstrap
+- title: Covariates
+  desc: Bounds that use a covariate S, discrete or continuous.
+  contents:
+  - covariates
+  - condition_bounds
+  - average_bounds
+  - average_bounds_discrete
+  - stratified_predictions
+  - average_bounds_predicted
+  - bootstrap_averaged
+  - covariate_bounds
+  - audit_covariate
 - title: Intermediates
   desc: The compiled problem, for methodologists.
   contents:
@@ -118,3 +130,4 @@ articles:
   navbar: ~
   contents:
   - migrating-from-causaloptim
+  - covariates-and-bounds
