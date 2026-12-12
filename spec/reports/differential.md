@@ -54,7 +54,7 @@ On that merged tree, `cargo fmt --all --check`, `cargo clippy --workspace --all-
 | Command | Cases | Wall time (release, this machine) |
 |---|---|---|
 | `cargo test --release -p co-bounds --test corpus` (default) | 294 | **70 s** single process (44 s per shard with `CO_CORPUS_SHARDS=2`) |
-| `CO_SLOW_CORPUS=1 CO_CORPUS_SHARDS=2 CO_CORPUS_SHARD=0|1 cargo test --release -p co-bounds --test corpus` | 2 | 776 s and 562 s (one case per shard) |
+| `CO_SLOW_CORPUS=1 CO_CORPUS_SHARDS=2 CO_CORPUS_SHARD=<0 or 1> cargo test --release -p co-bounds --test corpus` | 2 | 776 s and 562 s (one case per shard) |
 | `CO_SLOW_CORPUS=all cargo test --release -p co-bounds --test corpus` | 296 | 980 s single process (before this change the only mode: ~980 s) |
 
 The harness asserts 296 cases in the directory, 2 slow cases, and 294 / 2 / 296 selected cases in the three modes, so a shrinking corpus fails in every mode; sharding applies to the selected set. The slow cases keep `prune: false` and `observable_constraints: false` (exact primal-LP check). `reductions_acceptance` now skips only these two cases (`CO_REDUCTIONS_SLOW=1` includes them) instead of all 254 `diff-*` cases, so ~252 differential cases get the three-way check by default: 345 s in release, 535 s in debug (`reductions-narrowed-*.log`). Logs: `spec/evidence/differential/verification/corpus-*.log`.
