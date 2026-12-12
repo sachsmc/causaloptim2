@@ -643,6 +643,7 @@ dependencies = [
  "co-cov",
  "co-lp",
  "co-model",
+ "co-poly",
  "co-query",
  "num-rational",
  "num-traits",

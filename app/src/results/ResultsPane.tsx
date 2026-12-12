@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useAnalysis } from '../analysis/store';
+import { MethodologistPanel } from '../explain/MethodologistPanel';
 import type { BoundResult } from '../model/types';
 import { DiagnosticList } from '../layout/DiagnosticList';
 import { Pane } from '../layout/Pane';
@@ -170,6 +171,9 @@ export function ResultsPane() {
           </ul>
           <p>{result.observable_constraints?.length ?? 0} testable observable constraints.</p>
           <ExportMenu result={result} />
+          {doc && (
+            <MethodologistPanel doc={doc} result={result} dataProbabilities={dataProbabilities} />
+          )}
           <DataPane result={result} onData={(probs) => setDataAt({ for: result, probs })} />
           {Object.keys(result.parameters ?? {}).length > 0 && (
             <SensitivityPlot result={result} dataProbabilities={dataProbabilities} />
