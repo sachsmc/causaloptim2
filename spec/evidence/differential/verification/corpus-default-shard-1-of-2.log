@@ -1,0 +1,9 @@
+    Finished `release` profile [optimized] target(s) in 0.12s
+     Running tests/corpus.rs (target/release/deps/corpus-7ef4b259980ed507)
+
+running 1 test
+corpus parity: 147/147 runnable cases of 294
+test corpus_parity ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 26.94s
+

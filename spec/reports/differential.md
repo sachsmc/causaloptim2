@@ -47,6 +47,18 @@ The E5 harness passed **296/296 cases**, including all 254 `diff-*` cases, in ei
 
 On that merged tree, `cargo fmt --all --check`, `cargo clippy --workspace --all-targets -- -D warnings` and `cargo test --workspace --no-fail-fast` (E5 shard 1 selected; 73 test binaries, 0 failed) passed, and the release properties run was repeated: 2,000 solved problems per side mode, 8,000 exact points (`properties.log`). The original 42-case C1 certificate suite is unchanged (`cert-corpus.log`). Two tests added by other cards iterate over all of `corpus/cases`; they were scoped so that the 254 generated cases do not run through them: `reductions_acceptance` skips `diff-*` unless `CO_REDUCTIONS_DIFF=1` (three-way solves of `diff-253` are impractical), and `sharpness_labels` does not require guarantee labels for `diff-*` models. The E3 and C1 fixed-baseline suites likewise stay scoped to their original 42 cases; the new differential fixtures are exercised by E5 instead. Logs are in `spec/evidence/differential/verification/` (`shard-0..7.log`, `shards.log`, `workspace.log`, `properties.log`, `fmt.log`, `clippy.log`, `status.log`).
 
+## Slow suite (opt-in) and default-run times
+
+`diff-253` and `diff-254` (`differential.reference = stock_error_primal`, ~46k-term bounds) are out of the default E5 run. `crates/co-bounds/tests/corpus.rs` selects cases with `CO_SLOW_CORPUS`:
+
+| Command | Cases | Wall time (release, this machine) |
+|---|---|---|
+| `cargo test --release -p co-bounds --test corpus` (default) | 294 | **70 s** single process (44 s per shard with `CO_CORPUS_SHARDS=2`) |
+| `CO_SLOW_CORPUS=1 CO_CORPUS_SHARDS=2 CO_CORPUS_SHARD=0|1 cargo test --release -p co-bounds --test corpus` | 2 | 776 s and 562 s (one case per shard) |
+| `CO_SLOW_CORPUS=all cargo test --release -p co-bounds --test corpus` | 296 | 980 s single process (before this change the only mode: ~980 s) |
+
+The harness asserts 296 cases in the directory, 2 slow cases, and 294 / 2 / 296 selected cases in the three modes, so a shrinking corpus fails in every mode; sharding applies to the selected set. The slow cases keep `prune: false` and `observable_constraints: false` (exact primal-LP check). `reductions_acceptance` now skips only these two cases (`CO_REDUCTIONS_SLOW=1` includes them) instead of all 254 `diff-*` cases, so ~252 differential cases get the three-way check by default: 345 s in release, 535 s in debug (`reductions-narrowed-*.log`). Logs: `spec/evidence/differential/verification/corpus-*.log`.
+
 ## R-driver smoke run
 
 `cargo test` does not exercise the R and Python tooling, so a fresh differential run is part of the verification. `python3 corpus/tools/diff_run.py --out target/smoke --seed 7777 --count 40 --gen-args "--max-p 96" --jobs 6` on the merged tree (the driver's `main()` guard now accepts X3's changed last line of `extract.R`, as does `extract_fixtures.R`) gave 40 problems and 0 driver errors: 22 agree exactly (terms, 20 points, observable constraints); 5 are rejected by both; 7 are solved only by 2.0 (all 1.x graph-check rejections: "invalid argument type" or "children on the leftside"); 1 has equal values with the D-OC1 observable-constraint difference; 5 are 1.x timeouts (`spec/evidence/differential/verification/driver-smoke-summary.json`). `diff_compare` solves with `prune: false` by default, as the recorded runs did, because P3's LP pruning took over 15 minutes on one of these problems (`gen-7795`; 3 s without it); `--prune` enables it.

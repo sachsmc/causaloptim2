@@ -172,6 +172,11 @@ fn ms(d: Duration) -> f64 {
     d.as_secs_f64() * 1000.0
 }
 
+/// The slow differential cases: stock 1.x errors, checked against exact primal LPs only.
+fn is_slow(c: &Case) -> bool {
+    c.expected["differential"]["reference"].as_str() == Some("stock_error_primal")
+}
+
 #[test]
 fn corpus_parity() {
     let update = std::env::var("CO_BOUNDS_UPDATE_REPORT").is_ok_and(|v| v == "1");
@@ -194,9 +199,41 @@ fn corpus_parity() {
         !update || shards == 1,
         "cannot update the report from a shard"
     );
+    // CO_SLOW_CORPUS selects which part of the corpus runs: unset (or 0) = the default
+    // suite (every case except the slow ones), `1` = only the slow suite, `all` = both.
+    // The slow cases are the two `stock_error_primal` differential cases (diff-253/254,
+    // ~46k-term bounds; about 7-10 minutes each in a release build).
+    let slow_mode = std::env::var("CO_SLOW_CORPUS").unwrap_or_default();
+    assert!(
+        matches!(slow_mode.as_str(), "" | "0" | "1" | "all"),
+        "CO_SLOW_CORPUS must be unset, 0, 1 or all"
+    );
+    assert!(
+        !update || slow_mode == "all",
+        "updating the report needs the whole corpus: set CO_SLOW_CORPUS=all"
+    );
     let reps = if update { 5 } else { 1 };
-    let cases = load_cases();
-    assert_eq!(cases.len(), 296, "corpus case count");
+    let all_cases = load_cases();
+    assert_eq!(all_cases.len(), 296, "corpus case count");
+    assert_eq!(
+        all_cases.iter().filter(|c| is_slow(c)).count(),
+        2,
+        "slow corpus case count"
+    );
+    let cases: Vec<Case> = all_cases
+        .into_iter()
+        .filter(|c| match slow_mode.as_str() {
+            "1" => is_slow(c),
+            "all" => true,
+            _ => !is_slow(c),
+        })
+        .collect();
+    let expected_len = match slow_mode.as_str() {
+        "1" => 2,
+        "all" => 296,
+        _ => 294,
+    };
+    assert_eq!(cases.len(), expected_len, "selected corpus case count");
     let by_id: BTreeMap<&str, &Case> = cases.iter().map(|c| (c.id.as_str(), c)).collect();
     let base = baseline();
     let default_opts = SolveOptions::default();
@@ -228,8 +265,7 @@ fn corpus_parity() {
             continue;
         };
         n_applicable += 1;
-        let primal_only =
-            c.expected["differential"]["reference"].as_str() == Some("stock_error_primal");
+        let primal_only = is_slow(c);
         let opts = SolveOptions {
             // The two large stock-error problems have no usable 1.x bound reference;
             // verify the computed bounds against the exact primal LP instead. This
