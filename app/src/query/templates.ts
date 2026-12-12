@@ -84,8 +84,19 @@ function inferPair(doc: Cobound): { x: string | null; y: string | null } {
   // first-declared parent M.
   let outcome = y ?? null;
   if (!outcome) {
-    const sinks = names.filter((n) => !doc.edges.some((e) => e.from === n));
-    const candidates = sinks.length > 0 ? sinks : names;
+    // Outcome-dependent sampling (ods_iv, ods_case_control): the variable
+    // conditioned on in a `selection` observation is the sampling
+    // indicator S, which sits downstream of the outcome (X -> Y -> S), so
+    // it is not a candidate outcome and its incoming edges must not stop
+    // Y from counting as a sink — otherwise the gallery offers
+    // ATE(Y -> S) instead of ATE(X -> Y). If excluding S leaves no sink,
+    // fall back to the non-selection variables as candidates.
+    const selection = new Set(
+      doc.observation?.regime === 'selection' ? Object.keys(doc.observation.condition ?? {}) : [],
+    );
+    const pool = names.filter((n) => !selection.has(n));
+    const sinks = pool.filter((n) => !doc.edges.some((e) => e.from === n && !selection.has(e.to)));
+    const candidates = sinks.length > 0 ? sinks : pool.length > 0 ? pool : names;
     outcome =
       candidates
         .map((n) => ({

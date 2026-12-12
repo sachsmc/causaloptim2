@@ -181,6 +181,47 @@ describe('template gallery', () => {
     expect(template('nie').text(MEDIATOR_FIRST)).toBe('NIE(X -> Y via M)');
   });
 
+  it('does not pick the selection indicator as the outcome (ods_iv)', () => {
+    // corpus/cases/ods_iv.cobound: Z -> X -> Y -> S with
+    // observation {regime: "selection", condition: {S: 1}}. The sink is
+    // the sampling indicator S, so the plain DAG fallback gave
+    // ATE(Y -> S) / PNS(Y -> S) and the complier templates used X as the
+    // instrument; S is downstream of the outcome, so the gallery must
+    // give ATE(X -> Y) with Z as the instrument.
+    const ODS_IV: Cobound = {
+      schema_version: '1.0.0',
+      variables: [
+        { name: 'Z', levels: 2 },
+        { name: 'X', levels: 2 },
+        { name: 'Y', levels: 2 },
+        { name: 'S', levels: 2 },
+      ],
+      edges: [
+        { from: 'X', to: 'Y' },
+        { from: 'Y', to: 'S' },
+        { from: 'Z', to: 'X' },
+      ],
+      latent_sets: [{ members: ['S', 'X', 'Y'], name: 'Ur' }],
+      observation: { regime: 'selection', condition: { S: 1 } },
+      query: 'p{Y(X = 1) = 1} - p{Y(X = 0) = 1}',
+    };
+    expect(template('ate').text(ODS_IV)).toBe('ATE(X -> Y)');
+    expect(template('pns').text(ODS_IV)).toBe('PNS(X -> Y)');
+    for (const id of ['complier', 'complier-defier']) {
+      const admissible = template(id).admissible(ODS_IV);
+      expect(admissible.ok, id).toBe(true);
+    }
+    expect(template('complier').text(ODS_IV)).toBe('p{X(Z = 1) = 1; X(Z = 0) = 0}');
+    expect(template('complier-defier').text(ODS_IV)).toBe(
+      'p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}',
+    );
+    // The same DAG without the selection regime keeps the old answer: S is
+    // an ordinary sink and would be taken as the outcome.
+    const noObservation: Cobound = { ...ODS_IV };
+    delete noObservation.observation;
+    expect(template('ate').text(noObservation)).toBe('ATE(Y -> S)');
+  });
+
   it('disables inadmissible templates with a reason', () => {
     // No mediator in the Balke-Pearl model.
     for (const id of ['cde', 'nde', 'nie']) {
