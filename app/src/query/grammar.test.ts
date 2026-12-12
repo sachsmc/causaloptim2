@@ -95,4 +95,22 @@ describe('Lezer grammar parses spec/syntax-inventory.md', () => {
       expect(parsed.errors.length, bad).toBeGreaterThan(0);
     }
   });
+
+  it('does not reserve the shorthand option names as identifiers', () => {
+    // treat / control / level / level0 / ref are contextual in the EBNF
+    // (option position only); the engine accepts them as variable names.
+    for (const name of ['treat', 'control', 'level', 'level0', 'ref']) {
+      const q = `ATE(${name} -> Y)`;
+      expect(isQuery(q), q).toBe(true);
+      expect(isQuery(`p{Y(${name} = 1) = 1}`), name).toBe(true);
+      expect(isConstraint(`${name}(Z = 1) >= ${name}(Z = 0)`), name).toBe(true);
+      expect(isQuery(`ATE(X -> Y; ${name} = 0)`), name).toBe(true);
+    }
+    expect(isQuery('ATE(treat -> Y; treat = 1, control = 0)')).toBe(true);
+    expect(isQuery('ATE(X -> Y; level = 0)')).toBe(true);
+    // The genuinely reserved words still cannot be variable names.
+    for (const name of ['p', 'via', 'ATE', 'CDE', 'NDE', 'NIE', 'PNS']) {
+      expect(isQuery(`ATE(${name} -> Y)`), name).toBe(false);
+    }
+  });
 });

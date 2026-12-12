@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Cobound } from '../model/types';
-import { summarizeConstraint } from './summarize';
+import { ONLY_R_EXPLANATION, summarizeConstraint } from './summarize';
 
 const DOC: Cobound = {
   schema_version: '1.0.0',
@@ -37,5 +37,13 @@ describe('summarizeConstraint', () => {
   it('explains empty and unparseable constraints', () => {
     expect(summarizeConstraint('', DOC)).toBe('Empty constraint.');
     expect(summarizeConstraint('X(Z = 1) != X(Z = 0)', DOC)).toContain('Does not parse yet');
+  });
+
+  it('states OnlyR correctly: linear in q, sharp only under Proposition 4', () => {
+    expect(ONLY_R_EXPLANATION).toContain('linear functional of q');
+    expect(ONLY_R_EXPLANATION).toContain('not of the observable distribution');
+    expect(ONLY_R_EXPLANATION).toContain('Proposition 4');
+    expect(ONLY_R_EXPLANATION).toContain('not guaranteed');
+    expect(ONLY_R_EXPLANATION).not.toContain('linear functional of the observable');
   });
 });

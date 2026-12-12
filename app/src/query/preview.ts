@@ -76,7 +76,7 @@ function eventTex(node: SyntaxNode, text: string): string {
 function shorthandParts(
   node: SyntaxNode,
   text: string,
-): { name: string; spec: string; extra: string } {
+): { name: string; spec: string; extra: string; options: string } {
   const name = node.name; // Ate | Cde | Nde | Nie | Pns
   const specNode = childNamed(node, 'EffectSpec');
   const spec = specNode
@@ -91,7 +91,18 @@ function shorthandParts(
   const viaIdentifiers = childrenNamed(node, 'Identifier');
   if (viaIdentifiers.length > 0)
     extra.push(`via ${viaIdentifiers.map((i) => textOf(i, text)).join(', ')}`);
-  return { name, spec, extra: extra.join(', ') };
+  // Shorthand options (`; treat = 1, control = 0`) change the estimand
+  // (spec/query-language.md §4.3), so they must appear in both readings.
+  const options: string[] = [];
+  const shOptions = childNamed(node, 'ShOptions');
+  if (shOptions) {
+    for (const opt of childrenNamed(shOptions, 'ShOption')) {
+      const optName = childNamed(opt, 'OptionName');
+      const optLevel = childNamed(opt, 'Level');
+      if (optName && optLevel) options.push(`${textOf(optName, text)} = ${textOf(optLevel, text)}`);
+    }
+  }
+  return { name, spec, extra: extra.join(', '), options: options.join(', ') };
 }
 
 function factorTex(node: SyntaxNode, text: string): string {
@@ -104,7 +115,7 @@ function factorTex(node: SyntaxNode, text: string): string {
   if (shorthand) {
     const kind = shorthand.firstChild;
     if (kind) {
-      const { name, spec, extra } = shorthandParts(kind, text);
+      const { name, spec, extra, options } = shorthandParts(kind, text);
       const label =
         name === 'Ate'
           ? 'ATE'
@@ -116,7 +127,8 @@ function factorTex(node: SyntaxNode, text: string): string {
                 ? 'NIE'
                 : 'PNS';
       const tail = extra ? (name === 'Cde' ? ` \\mid ${extra}` : `, ${extra}`) : '';
-      return `\\mathrm{${label}}(${spec}${tail})`;
+      const optTail = options ? `; ${options}` : '';
+      return `\\mathrm{${label}}(${spec}${tail}${optTail})`;
     }
   }
   const group = childNamed(node, 'Group');
@@ -168,9 +180,7 @@ function cfTermEnglish(node: SyntaxNode, text: string): string {
       return `${varName} is set to ${level}`;
     }
     const nested = childNamed(arg, 'NestedArg');
-    return nested
-      ? `${textOf(childNamed(childNamed(nested, 'CfTerm')!, 'Identifier')!, text)} is ${cfTermEnglish(childNamed(nested, 'CfTerm')!, text)}`
-      : '?';
+    return nested ? cfTermEnglish(childNamed(nested, 'CfTerm')!, text) : '?';
   });
   return `${name} when ${rendered.join(' and ')}`;
 }
@@ -204,7 +214,7 @@ function factorEnglish(node: SyntaxNode, text: string): string {
       const specNode = childNamed(kind, 'EffectSpec');
       const ids = specNode ? childrenNamed(specNode, 'Identifier').map((i) => textOf(i, text)) : [];
       const label = SHORTHAND_ENGLISH[kind.name] ?? kind.name;
-      let out = `the ${label} of ${ids[1] ?? '?'} under ${ids[0] ?? '?'}`;
+      let out = `the ${label} of ${ids[0] ?? '?'} on ${ids[1] ?? '?'}`;
       const via = childrenNamed(kind, 'Identifier').map((i) => textOf(i, text));
       if (via.length > 0) out += ` through ${via.join(', ')}`;
       const sets = childrenNamed(kind, 'SetArg').map(
@@ -212,6 +222,17 @@ function factorEnglish(node: SyntaxNode, text: string): string {
           `${textOf(childNamed(a, 'Identifier')!, text)} set to ${textOf(childNamed(a, 'Level')!, text)}`,
       );
       if (sets.length > 0) out += ` with ${sets.join(' and ')}`;
+      const shOptions = childNamed(kind, 'ShOptions');
+      if (shOptions) {
+        const opts = childrenNamed(shOptions, 'ShOption').map((opt) => {
+          const optName = childNamed(opt, 'OptionName');
+          const optLevel = childNamed(opt, 'Level');
+          return optName && optLevel
+            ? `${textOf(optName, text)} set to ${textOf(optLevel, text)}`
+            : '?';
+        });
+        if (opts.length > 0) out += ` with ${opts.join(' and ')}`;
+      }
       return out;
     }
   }

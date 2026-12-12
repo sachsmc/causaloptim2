@@ -54,6 +54,14 @@ export function QueryPane() {
   const tex = useMemo(() => queryToTex(query), [query]);
   const english = useMemo(() => queryToEnglish(query), [query]);
   const onlyR = compile.result?.only_r ?? null;
+  // `compile` fails as a whole with Q120 when OnlyR fails for the drawn
+  // partition, so `only_r` is then empty and the verdict lives in the
+  // compile diagnostics (the message names the offending probability).
+  const q120 = compile.diagnostics.filter((d) => d.code === 'Q120');
+  const onlyROffenders =
+    onlyR !== null && onlyR.length > 0
+      ? onlyR.filter((t) => !t.holds).map((t) => t.term)
+      : q120.map((d) => d.message.split(' is not determined')[0] ?? d.message);
 
   return (
     <Pane area="query" title="Query" shortcut="Alt+2">
@@ -69,7 +77,13 @@ export function QueryPane() {
           />
           <DiagnosticList diagnostics={diagnostics} label="Query diagnostics" />
           {tex && english && (
-            <div className="query-preview" data-testid="query-preview">
+            <div
+              className="query-preview"
+              data-testid="query-preview"
+              // Positive engine-parse signal: the exact query text the
+              // engine's `parse` last returned for ('' until it does).
+              data-parsed-text={parsed.query === query ? parsed.query : ''}
+            >
               <h3 style={{ margin: '8px 0 4px', fontSize: 13 }}>Preview</h3>
               <Tex tex={tex} display />
               <p data-testid="query-english">{english}</p>
@@ -97,6 +111,23 @@ export function QueryPane() {
                     {onlyR.map((t) => (
                       <li key={t.term}>
                         <code>{t.term}</code>: {t.holds ? 'holds' : 'fails'}
+                      </li>
+                    ))}
+                  </ul>
+                </details>
+              </>
+            ) : q120.length > 0 ? (
+              <>
+                <span className="chip" data-testid="only-r-badge" title={ONLY_R_EXPLANATION}>
+                  OnlyR fails
+                </span>
+                <details>
+                  <summary>What is OnlyR?</summary>
+                  <p>{ONLY_R_EXPLANATION}</p>
+                  <ul>
+                    {onlyROffenders.map((term, i) => (
+                      <li key={i}>
+                        <code>{term}</code>: fails (Q120)
                       </li>
                     ))}
                   </ul>

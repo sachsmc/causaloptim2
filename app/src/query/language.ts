@@ -22,11 +22,7 @@ export const queryLanguage = LRLanguage.define({
     props: [
       styleTags({
         ...Object.fromEntries(keywordNodes.map((k) => [k, tags.keyword])),
-        treat: tags.propertyName,
-        control: tags.propertyName,
-        level0: tags.propertyName,
-        level: tags.propertyName,
-        ref: tags.propertyName,
+        OptionName: tags.propertyName,
         Identifier: tags.variableName,
         Level: tags.number,
         Number: tags.number,

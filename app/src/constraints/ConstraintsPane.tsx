@@ -58,6 +58,7 @@ function ConstraintRow({
         testId={`constraint-editor-${index}`}
         doc={doc}
         diagnostics={diagnostics}
+        kind="constraint"
       />
       <p data-testid={`constraint-summary-${index}`}>{summarizeConstraint(text, doc)}</p>
       <DiagnosticList diagnostics={diagnostics} label={`Constraint ${index + 1} diagnostics`} />

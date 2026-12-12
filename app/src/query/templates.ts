@@ -1,8 +1,9 @@
 // Template gallery for the query editor (card A3, required change 5):
-// ATE, CDE, NDE, NIE, PNS and the complier proportion, filled in from the
+// ATE, CDE, NDE, NIE, PNS and the complier effects, filled in from the
 // variables of the current model. A template is only offered when it is
 // admissible for the model; the reason is shown on the disabled button.
 import type { Cobound } from '../model/types';
+import { childNamed, childrenNamed, parseInput, textOf } from './parse';
 
 export interface Template {
   id: string;
@@ -12,34 +13,132 @@ export interface Template {
   text(doc: Cobound): string;
 }
 
-function exposure(doc: Cobound): string | null {
-  return doc.variables.find((v) => v.role === 'exposure')?.name ?? doc.variables[0]?.name ?? null;
+/** Exposure/outcome read off the current query, when it names them.
+ *
+ * A shorthand gives both (`ATE(X -> Y)`); a `p{...}` query gives the
+ * outcome as the counterfactual head and the exposure as the first
+ * intervened variable (`p{Y(X = 1) = 1}` -> X, Y). Returns null when the
+ * query is absent, does not parse, or names variables outside the model.
+ */
+function fromQuery(doc: Cobound): { x: string; y: string } | null {
+  const query = doc.query?.trim();
+  if (!query) return null;
+  const parsed = parseInput(query);
+  if (parsed.kind !== 'query' || !parsed.ok) return null;
+  const names = new Set(doc.variables.map((v) => v.name));
+  const top = parsed.tree.topNode;
+  // Shorthand first: EffectSpec names both roles.
+  const stack = [top];
+  while (stack.length > 0) {
+    const node = stack.pop()!;
+    if (node.name === 'EffectSpec') {
+      const ids = childrenNamed(node, 'Identifier');
+      if (ids.length === 2) {
+        const x = textOf(ids[0]!, query);
+        const y = textOf(ids[1]!, query);
+        if (names.has(x) && names.has(y) && x !== y) return { x, y };
+      }
+      return null;
+    }
+    for (let c = node.firstChild; c; c = c.nextSibling) stack.push(c);
+  }
+  // Explicit query: first counterfactual term V(args) = level.
+  const firstCf = (() => {
+    const visit = (
+      node: import('@lezer/common').SyntaxNode,
+    ): import('@lezer/common').SyntaxNode | null => {
+      if (node.name === 'CfTerm') return node;
+      for (let c = node.firstChild; c; c = c.nextSibling) {
+        const found = visit(c);
+        if (found) return found;
+      }
+      return null;
+    };
+    return visit(top);
+  })();
+  if (!firstCf) return null;
+  const y = textOf(childNamed(firstCf, 'Identifier')!, query);
+  let x: string | null = null;
+  for (const arg of childrenNamed(firstCf, 'CfArg')) {
+    const set = childNamed(arg, 'SetArg');
+    if (set) {
+      x = textOf(childNamed(set, 'Identifier')!, query);
+      break;
+    }
+    // A nested argument's head is a mediator, not the exposure.
+  }
+  if (x && names.has(x) && names.has(y) && x !== y) return { x, y };
+  return null;
 }
 
-function outcome(doc: Cobound): string | null {
-  return (
-    doc.variables.find((v) => v.role === 'outcome')?.name ??
-    doc.variables[doc.variables.length - 1]?.name ??
-    null
-  );
-}
-
-/** A mediator: a variable other than X/Y on a directed path from X to Y. */
-function mediator(doc: Cobound, x: string, y: string): string | null {
-  const reachable = new Set<string>([x]);
+/** Variables reachable from `from` following directed edges. */
+function reachableFrom(doc: Cobound, from: string): Set<string> {
+  const seen = new Set<string>([from]);
   let grew = true;
   while (grew) {
     grew = false;
     for (const e of doc.edges) {
-      if (reachable.has(e.from) && !reachable.has(e.to)) {
-        reachable.add(e.to);
+      if (seen.has(e.from) && !seen.has(e.to)) {
+        seen.add(e.to);
         grew = true;
       }
     }
   }
+  return seen;
+}
+
+function inferPair(doc: Cobound): { x: string | null; y: string | null } {
+  const names = doc.variables.map((v) => v.name);
+  const roleX = doc.variables.find((v) => v.role === 'exposure')?.name;
+  const roleY = doc.variables.find((v) => v.role === 'outcome')?.name;
+  const fromQ = fromQuery(doc);
+  const x = roleX ?? fromQ?.x ?? null;
+  const y = roleY ?? fromQ?.y ?? null;
+  if (x && y && x !== y) return { x, y };
+
+  // DAG fallback (no roles, no usable query): the outcome is a sink —
+  // the one with the most ancestors, ties broken by declaration order —
+  // and the exposure is the first-declared parent of the outcome (an
+  // ancestor that is not an instrument), else the first-declared
+  // ancestor. On rj_med_nde0 (X, Y, M declared; X->M->Y, X->Y) this
+  // gives X -> Y, not X -> M.
+  let outcome = y ?? null;
+  if (!outcome) {
+    const sinks = names.filter((n) => !doc.edges.some((e) => e.from === n));
+    const candidates = sinks.length > 0 ? sinks : names;
+    outcome =
+      candidates
+        .map((n) => ({
+          n,
+          ancestors: names.filter((a) => a !== n && reachableFrom(doc, a).has(n)).length,
+          index: names.indexOf(n),
+        }))
+        .sort((a, b) => b.ancestors - a.ancestors || b.index - a.index)[0]?.n ?? null;
+  }
+  let exposure = x ?? null;
+  if (!exposure && outcome) {
+    const parents = names.filter((n) => doc.edges.some((e) => e.from === n && e.to === outcome));
+    const ancestors = names.filter((n) => n !== outcome && reachableFrom(doc, n).has(outcome));
+    exposure = parents[0] ?? ancestors[0] ?? names.find((n) => n !== outcome) ?? null;
+  }
+  if (exposure === outcome) exposure = names.find((n) => n !== outcome) ?? null;
+  return { x: exposure, y: outcome };
+}
+
+function exposure(doc: Cobound): string | null {
+  return inferPair(doc).x;
+}
+
+function outcome(doc: Cobound): string | null {
+  return inferPair(doc).y;
+}
+
+/** A mediator: a variable other than X/Y on a directed path from X to Y. */
+function mediator(doc: Cobound, x: string, y: string): string | null {
+  const reachable = reachableFrom(doc, x);
   // Nodes that can reach Y, found by walking edges backwards from Y.
   const canReach = new Set<string>([y]);
-  grew = true;
+  let grew = true;
   while (grew) {
     grew = false;
     for (const e of doc.edges) {
@@ -62,8 +161,7 @@ function instrument(doc: Cobound, x: string): string | null {
 }
 
 function needTwo(doc: Cobound): { ok: true } | { ok: false; reason: string } {
-  const x = exposure(doc);
-  const y = outcome(doc);
+  const { x, y } = inferPair(doc);
   if (!x || !y || x === y) {
     return { ok: false, reason: 'Needs an exposure and a different outcome variable.' };
   }
@@ -83,6 +181,20 @@ function needMediator(doc: Cobound): { ok: true; m: string } | { ok: false; reas
     };
   }
   return { ok: true, m };
+}
+
+function needInstrument(doc: Cobound): { ok: true; z: string } | { ok: false; reason: string } {
+  const two = needTwo(doc);
+  if (!two.ok) return two;
+  const x = exposure(doc)!;
+  const z = instrument(doc, x)!;
+  if (!z) {
+    return {
+      ok: false,
+      reason: `Needs an instrument: a variable with an edge into ${x}.`,
+    };
+  }
+  return { ok: true, z };
 }
 
 export const TEMPLATES: Template[] = [
@@ -137,21 +249,22 @@ export const TEMPLATES: Template[] = [
   },
   {
     id: 'complier',
-    label: 'Complier proportion',
+    label: 'Compliers',
     description:
-      'Compliers minus defiers: the proportion whose exposure follows the instrument (needs an instrument, a parent of the exposure).',
-    admissible: (doc) => {
-      const two = needTwo(doc);
-      if (!two.ok) return two;
-      const z = instrument(doc, exposure(doc)!);
-      if (!z) {
-        return {
-          ok: false,
-          reason: `Needs an instrument: a variable with an edge into ${exposure(doc)}.`,
-        };
-      }
-      return { ok: true };
+      'Compliers: the proportion whose exposure follows the instrument (needs an instrument, a parent of the exposure).',
+    admissible: (doc) => needInstrument(doc),
+    text: (doc) => {
+      const x = exposure(doc)!;
+      const z = instrument(doc, x)!;
+      return `p{${x}(${z} = 1) = 1; ${x}(${z} = 0) = 0}`;
     },
+  },
+  {
+    id: 'complier-defier',
+    label: 'Compliers − defiers',
+    description:
+      'Compliers minus defiers: the complier proportion minus the defier proportion (needs an instrument, a parent of the exposure).',
+    admissible: (doc) => needInstrument(doc),
     text: (doc) => {
       const x = exposure(doc)!;
       const z = instrument(doc, x)!;

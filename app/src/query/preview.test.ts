@@ -18,6 +18,17 @@ describe('queryToTex', () => {
     expect(queryToTex('-p{Y(X = 0) = 1}')).toBe('-\\Pr\\{ Y(X = 0) = 1 \\}');
   });
 
+  it('renders shorthand options, which change the estimand', () => {
+    expect(queryToTex('ATE(X -> Y; treat = 1, control = 0)')).toContain(
+      '\\mathrm{ATE}(X \\to Y; treat = 1, control = 0)',
+    );
+    expect(queryToTex('ATE(X -> Y; level = 0)')).toContain('; level = 0');
+    expect(queryToTex('NDE(X -> Y via M; ref = 1)')).toContain('; ref = 1');
+    expect(queryToTex('CDE(X -> Y | M = 0; level = 0)')).toContain(
+      '\\mathrm{CDE}(X \\to Y \\mid M = 0; level = 0)',
+    );
+  });
+
   it('returns null for non-queries', () => {
     expect(queryToTex('X(Z = 1) >= X(Z = 0)')).toBeNull();
     expect(queryToTex('p{Y(X = ) = 1}')).toBeNull();
@@ -37,6 +48,14 @@ describe('queryToEnglish', () => {
     expect(queryToEnglish('NDE(X -> Y via M)')).toContain('natural direct effect');
     expect(queryToEnglish('PNS(X -> Y)')).toContain('probability of necessity and sufficiency');
     expect(queryToEnglish('p{X(Z = 1) = 1; X(Z = 0) = 0}')).toContain('and');
+  });
+
+  it('reads shorthand options and names the exposure first', () => {
+    expect(queryToEnglish('ATE(X -> Y; level = 0)')).toContain('level set to 0');
+    expect(queryToEnglish('ATE(X -> Y; treat = 1, control = 0)')).toContain(
+      'treat set to 1 and control set to 0',
+    );
+    expect(queryToEnglish('ATE(X -> Y)')).toContain('of X on Y');
   });
 
   it('returns null for non-queries', () => {

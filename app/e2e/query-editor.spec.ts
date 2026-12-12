@@ -1,21 +1,31 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
-// Card A3 acceptance: 10 corpus queries typed into the editor show no
+// Card A3 acceptance: 10+ corpus queries typed into the editor show no
 // diagnostics and render a KaTeX preview; a malformed input shows a
 // diagnostic at the correct span. Runs against the production build with
 // the real WASM engine (spec/api.md §12 `parse`, UTF-16 spans).
+//
+// The corpus test opens real `corpus/cases/*.cobound` files through the
+// open-project file chooser (as project-files.spec.ts does), retypes each
+// file's query, and asserts the editor text equals it. "No diagnostics"
+// is asserted only after the positive parse signal: the preview's
+// `data-parsed-text` attribute equals the query, which QueryPane sets
+// only when the engine's `parse` has returned for that exact text — so
+// the check cannot pass vacuously before the engine answers.
 
-const CORPUS_QUERIES = [
-  'p{Y(X = 1) = 1} - p{Y(X = 0) = 1}',
-  'ATE(X -> Y)',
-  'p{Y(X = 1) = 1}',
-  'p{X(Z = 1) = 1; X(Z = 0) = 0}',
-  'p{X(Z = 1) = 1; X(Z = 0) = 0} - p{X(Z = 1) = 0; X(Z = 0) = 1}',
-  '2*p{Y(X = 1) = 1} - p{Y(X = 0) = 1}',
-  '1/2*p{Y(X = 1) = 1} + 1/2*p{Y(X = 0) = 1}',
-  'PNS(X -> Y)',
-  '(p{Y(X = 1) = 1} - p{Y(X = 0) = 1})',
-  'p{Y(X(Z = 1)) = 1} - p{Y(X(Z = 0)) = 1}',
+const CORPUS_CASES = [
+  'hyperarc_iv',
+  'iv_complier_defier',
+  'rj_med_cde0',
+  'med_xleft_explicit',
+  'rj_med_nde0',
+  'iv_med_explicit',
+  'confounded_x3_2v1',
+  'iv_y3_true',
+  'med_cde',
+  'med_nde_arvid',
+  'med_total',
 ];
 
 async function openBalkePearl(page: Page) {
@@ -25,28 +35,56 @@ async function openBalkePearl(page: Page) {
   await expect(page.getByTestId('query-editor')).toBeVisible();
 }
 
+async function openCorpusCase(page: Page, id: string) {
+  const buffer = readFileSync(new URL(`../../corpus/cases/${id}.cobound`, import.meta.url));
+  const chooser = page.waitForEvent('filechooser');
+  await page.getByTestId('open-project').click();
+  await (await chooser).setFiles({ name: `${id}.cobound`, mimeType: 'application/json', buffer });
+  await expect(page.getByTestId('query-editor')).toBeVisible();
+  await expect(page.getByTestId('status-file')).toContainText(`${id}.cobound`);
+  return JSON.parse(buffer.toString('utf8')) as { query: string };
+}
+
+async function editorText(page: Page): Promise<string> {
+  return page.getByTestId('query-editor').evaluate((el) => {
+    const v = el.closest('.cm-editor');
+    return [...v!.querySelectorAll('.cm-line')].map((l) => l.textContent).join('\n');
+  });
+}
+
 async function setQueryText(page: Page, text: string) {
   await page.getByTestId('query-editor').click();
   await page.keyboard.press('Control+a');
   await page.keyboard.press('Backspace');
   await page.keyboard.type(text);
+  await page.keyboard.press('Escape'); // close any completion popup
 }
 
 test.describe('query editor (A3)', () => {
-  test('10 corpus queries show no diagnostics and render a preview', async ({ page }) => {
-    await openBalkePearl(page);
+  test('11 corpus queries show no diagnostics and render a preview', async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.goto('/');
+    await page.addInitScript(() => {
+      (window as unknown as Record<string, unknown>).showSaveFilePicker = undefined;
+    });
 
-    for (const query of CORPUS_QUERIES) {
+    for (const id of CORPUS_CASES) {
+      const doc = await openCorpusCase(page, id);
+      const query = doc.query;
+      // Loading the file puts its query in the editor; retype it exactly.
+      await expect.poll(() => editorText(page)).toBe(query);
       await setQueryText(page, query);
-      // The preview is built from the Lezer tree and updates immediately.
-      await expect(page.getByTestId('query-preview')).toBeVisible();
-      await expect(page.locator('.katex').first()).toBeVisible();
-      await expect(page.getByTestId('query-english')).not.toBeEmpty();
-      // Engine diagnostics are debounced (250 ms) — give the parse time to
-      // land, then assert there are no error diagnostics for this text.
-      await page.waitForTimeout(700);
+      await expect.poll(() => editorText(page)).toBe(query);
+
+      // Positive signal: the engine parse for this exact text has returned.
+      const preview = page.getByTestId('query-preview');
+      await expect(preview).toBeVisible();
+      await expect(preview).toHaveAttribute('data-parsed-text', query);
+      // Now — and only now — assert no error diagnostics for this text.
       await expect(page.locator('[data-testid="diagnostic"].sev-error')).toHaveCount(0);
-      await expect(page.getByTestId('query-editor')).toContainText(query.slice(0, 10));
+      await expect(preview.locator('.katex').first()).toBeVisible();
+      await expect(page.getByTestId('query-english')).not.toBeEmpty();
+      await expect.poll(() => editorText(page)).toBe(query);
     }
   });
 

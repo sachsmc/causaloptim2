@@ -92,4 +92,4 @@ export function summarizeConstraint(text: string, doc: Cobound | null): string {
 }
 
 export const ONLY_R_EXPLANATION =
-  'OnlyR: every event in the query depends only on response functions on the right side of the partition, so the query is a linear functional of the observable distribution (Sachs et al. 2023, Proposition 3) and these bounds are sharp. When OnlyR fails, the engine either enlarges the right side — a valid relaxation that is not guaranteed sharp — or reports Q120.';
+  'OnlyR: every event in the query depends only on response functions on the right side of the partition. Then the query is a linear functional of q, the distribution over the right-side response types (Sachs et al. 2023, Proposition 3) — not of the observable distribution; linearity in the observables would mean point identification. The resulting bounds are sharp only when the conditions of Proposition 4 hold. When OnlyR fails for the drawn partition, the engine either enlarges the right side — a valid relaxation whose sharpness is not guaranteed (Corollary 2) — or reports Q120 and gives no bounds.';

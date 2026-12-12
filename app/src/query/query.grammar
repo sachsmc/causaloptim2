@@ -3,10 +3,16 @@
 //
 // Lezer form of the EBNF: UPPER_CASE lexical productions become Lezer
 // tokens (in the `@tokens` block), everything else becomes a rule.
-// Whitespace is skipped between tokens. Keywords (p, via, ATE, ...) are
+// Whitespace is skipped between tokens. The genuinely reserved keywords
+// (p, via, ATE, CDE, NDE, NIE, PNS — the engine's RESERVED list) are
 // `@specialize`d Identifier tokens (the Lezer `kw` template from the
 // JavaScript example), so a keyword is never matched inside a longer
-// identifier and a variable name can never be mistaken for a keyword.
+// identifier and a variable name can never be mistaken for one. The
+// shorthand option names (treat, control, level, level0, ref) are NOT
+// reserved: the EBNF matches them contextually only in option position,
+// so `OptionName` here is an `Identifier` (checked by the engine against
+// the five names), and `treat`, `level`, ... remain usable as variable
+// names everywhere else.
 
 @top QueryInput { Query | Constraint }
 
@@ -55,7 +61,7 @@ ForallArg { Identifier "=" Identifier }
 ProbConstraint { LinExpr Rel LinExpr }
 
 Rel { ">=" | "<=" | "==" | "=" | ">" | "<" | "≥" | "≤" }
-OptionName { kw<"treat"> | kw<"control"> | kw<"level0"> | kw<"level"> | kw<"ref"> }
+OptionName { Identifier }
 
 kw<term> { @specialize[@name={term}]<Identifier, term> }
 

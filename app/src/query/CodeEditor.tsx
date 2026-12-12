@@ -17,6 +17,8 @@ interface CodeEditorProps {
   doc?: Cobound | null;
   /** Engine diagnostics for this text; shown inline at their spans. */
   diagnostics?: Diagnostic[];
+  /** `query` (default) or `constraint`: the quantifier form is constraint-only. */
+  kind?: 'query' | 'constraint';
 }
 
 /** Map an engine diagnostic (UTF-16 spans, spec/api.md §12) to a lint marker. */
@@ -49,6 +51,7 @@ export function CodeEditor({
   testId,
   doc = null,
   diagnostics = [],
+  kind = 'query',
 }: CodeEditorProps) {
   const host = useRef<HTMLDivElement>(null);
   const view = useRef<EditorView | null>(null);
@@ -73,7 +76,7 @@ export function CodeEditor({
           EditorView.lineWrapping,
           langCompartment.current.of([
             ...queryLanguageExtensions,
-            autocompletion({ override: [queryCompletionSource(doc)] }),
+            autocompletion({ override: [queryCompletionSource(doc, kind)] }),
             linter((view) => toLintDiagnostics(diagnosticsRef.current, view.state.doc.length)),
             lintGutter(),
           ]),
@@ -106,12 +109,12 @@ export function CodeEditor({
     v.dispatch({
       effects: langCompartment.current.reconfigure([
         ...queryLanguageExtensions,
-        autocompletion({ override: [queryCompletionSource(doc)] }),
+        autocompletion({ override: [queryCompletionSource(doc, kind)] }),
         linter((view) => toLintDiagnostics(diagnosticsRef.current, view.state.doc.length)),
         lintGutter(),
       ]),
     });
-  }, [doc, diagnostics]);
+  }, [doc, diagnostics, kind]);
 
   useEffect(() => {
     const v = view.current;
