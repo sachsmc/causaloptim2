@@ -1,0 +1,86 @@
+name: WASM engine
+
+# Builds the platform-independent WASM engine pkg (app/packages/engine/pkg)
+# exactly once, so every consumer shares it as the `wasm-pkg` artifact.
+# Called as a reusable workflow by both:
+#   - release.yml  (desktop installers need it), and
+#   - docs.yml     (the Pages site builds the web app under /app/).
+# It deliberately contains no desktop jobs: a manually dispatched Docs run
+# must not build (or wait for) the Windows/macOS/Linux desktop matrix,
+# which previously happened because docs.yml called release.yml, whose
+# `desktop` job is enabled on `workflow_dispatch` and inherits the
+# caller's github context.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}-wasm
+  cancel-in-progress: true
+
+env:
+  CARGO_TERM_COLOR: always
+
+# The WASM engine is platform-independent, but scripts/build_wasm.sh is
+# GNU-only (sha256sum, stat -c%s, nproc) and its wasi-sdk is a Linux x86_64
+# build. It is therefore built here, on Linux, and shared as an artifact.
+# Downstream jobs run `pnpm build:web` (engine TS + vite) and override
+# Tauri's beforeBuildCommand to it, so build:wasm never runs outside this
+# job. Same prerequisites as app/packages/engine/README.md: wasi-sdk 34,
+# the wasm32 target and wasm-bindgen 0.2.130; GMP is fetched by the script
+# (cached in target/wasm-cache).
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  wasm:
+    name: WASM engine pkg
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      # The channel comes from the root rust-toolchain.toml.
+      - name: Install pinned toolchain
+        working-directory: .
+        run: rustup show active-toolchain || rustup toolchain install
+      - name: Install WASM engine prerequisites (wasi-sdk 34, wasm-bindgen, wasm32 target)
+        working-directory: .
+        run: |
+          rustup target add wasm32-unknown-unknown
+          test -d "$HOME/.local/opt/wasi-sdk-34.0-x86_64-linux" || {
+            mkdir -p "$HOME/.local/opt"
+            curl -sSL -o wasi-sdk.tar.gz \
+              https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
+            tar -xzf wasi-sdk.tar.gz -C "$HOME/.local/opt"
+            rm wasi-sdk.tar.gz
+          }
+          # `cargo install` writes to ~/.cargo/bin by default; build_wasm.sh
+          # looks in ~/.local/bin, so install with --root ~/.local.
+          command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked --root "$HOME/.local"
+          export PATH="$HOME/.local/bin:$PATH"
+          wasm-bindgen --version
+      - uses: actions/cache@v4
+        with:
+          path: target/wasm-cache
+          key: ${{ runner.os }}-gmp-wasm
+          restore-keys: ${{ runner.os }}-gmp-wasm
+      - run: pnpm install --frozen-lockfile
+      - name: Build the WASM engine pkg (Linux only)
+        run: pnpm build:wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm-pkg
+          path: app/packages/engine/pkg
+          if-no-files-found: error
+          retention-days: 90

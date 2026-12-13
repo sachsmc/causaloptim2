@@ -80,7 +80,11 @@ knitr::kable(terms, caption = "New CDE(Z=1) problem: bound terms solved live in 
 The same table as LaTeX, ready to paste into the manuscript (printed here as source, so the exact
 numbers in the paper cannot drift from the code):
 
-```{r workflow-table-latex, echo=TRUE, results="asis"}
+```{r workflow-table-latex, echo=TRUE}
+# Printed as ordinary chunk output (not results="asis", which Pandoc discards
+# for raw LaTeX in HTML, and not a fenced block: a literal ``` inside the
+# chunk source would close the chunk). The table is visible here and
+# copy-pasteable into the manuscript.
 cat(knitr::kable(terms, format = "latex", booktabs = TRUE,
                  caption = "New CDE(Z=1) problem: bound terms solved live in this chapter."))
 ```

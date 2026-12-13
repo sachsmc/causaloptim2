@@ -51,19 +51,18 @@ latex_display <- function(b) {
   body <- sub("\\]$", "", body)
   paste0("$$\n", trimws(body), "\n$$\n")
 }
-show_case <- function(id, collapsed = FALSE) {
+show_case <- function(id, show_math = TRUE) {
   m <- read_cobound(paste0("../corpus/cases/", id, ".cobound"))
   print(m)
   b <- solve(m)
   assert_corpus(id, b)
-  if (collapsed) {
-    cat("::: {.callout-note collapse=\"true\"}\n## Full symbolic bounds (LaTeX export, ",
-        length(b$result$lower$terms), " lower and ", length(b$result$upper$terms),
-        " upper terms)\n\n", sep = "")
+  # Wrap the display in a horizontally scrollable container: the long
+  # exports (112 terms per side for two_ivs) are far wider than the text
+  # column, and must stay usable at narrow viewports.
+  if (show_math) {
+    cat("<div style=\"overflow-x:auto\">\n\n")
     cat(latex_display(b))
-    cat("\n:::\n")
-  } else {
-    cat(latex_display(b))
+    cat("\n</div>\n")
   }
   invisible(b)
 }
@@ -139,8 +138,21 @@ corpus source `tests/testthat/test-known-bounds.R:265`, with the speed discussio
 inside the collapsed callout below.
 
 ```{r gallery-twoivs, echo=TRUE, results="asis"}
-show_case("two_ivs", collapsed = TRUE)
+b_twoivs <- show_case("two_ivs", show_math = FALSE)
 ```
+
+::: {.callout-note collapse="true"}
+## Full symbolic bounds (LaTeX export, 112 lower and 112 upper terms)
+
+<div style="overflow-x:auto">
+
+```{r gallery-twoivs-latex, echo=TRUE, results="asis"}
+cat(latex_display(b_twoivs))
+```
+
+</div>
+
+:::
 
 ## Outcome-dependent sampling (`ods_iv`) {#sec-gallery-ods}
 
@@ -169,8 +181,21 @@ interpretation in @didelez2007). Corpus source: `refs/jonzon2023-rjournal.md:969
 collapsed callout below.
 
 ```{r gallery-mr, echo=TRUE, results="asis"}
-show_case("mr_ternary_iv", collapsed = TRUE)
+b_mr <- show_case("mr_ternary_iv", show_math = FALSE)
 ```
+
+::: {.callout-note collapse="true"}
+## Full symbolic bounds (LaTeX export, 39 lower and 39 upper terms)
+
+<div style="overflow-x:auto">
+
+```{r gallery-mr-latex, echo=TRUE, results="asis"}
+cat(latex_display(b_mr))
+```
+
+</div>
+
+:::
 
 ## Summary
 

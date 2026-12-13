@@ -29,6 +29,7 @@ on:
       - "rust-toolchain.toml"
       - ".github/workflows/docs.yml"
       - ".github/workflows/release.yml"
+      - ".github/workflows/wasm.yml"
   pull_request:
     paths:
       - "docs/**"
@@ -42,6 +43,7 @@ on:
       - "rust-toolchain.toml"
       - ".github/workflows/docs.yml"
       - ".github/workflows/release.yml"
+      - ".github/workflows/wasm.yml"
   workflow_dispatch:
 
 concurrency:
@@ -53,11 +55,14 @@ env:
   QUARTO_VERSION: "1.9.37"
 
 jobs:
-  # The WASM engine pkg is built once by release.yml's `wasm` job (reusable
-  # workflow_call; its `desktop` job is gated to tags/workflow_dispatch and is
-  # skipped here). The build job below downloads the `wasm-pkg` artifact.
+  # The WASM engine pkg is built once by the reusable wasm.yml workflow
+  # (which contains only the `wasm` job). docs.yml deliberately does NOT call
+  # release.yml: a called workflow inherits the caller's github context, so
+  # release.yml's `desktop` job (enabled on workflow_dispatch) would run --
+  # and block the Docs deploy -- on a manual Docs dispatch. The build job
+  # below downloads the `wasm-pkg` artifact.
   wasm:
-    uses: ./.github/workflows/release.yml
+    uses: ./.github/workflows/wasm.yml
 
   build:
     needs: wasm

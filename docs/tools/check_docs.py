@@ -250,6 +250,31 @@ def check_rendered_chapters(book, pages):
             for marker in ("Warning in", "Error in", "Traceback"):
                 if marker in visible:
                     err(f"{path.name}: {marker!r} in rendered chapter text (executed code warned or failed)")
+            if path.name == "16-gallery.html":
+                # The two long exports must be in real (collapsed) callouts in
+                # the rendered DOM -- not literal `::: {.callout-note ...}`
+                # text, which is what `results="asis"` output produces when
+                # the Markdown fences lack block separation. Count per section.
+                if "::: {.callout-note" in visible or "{.callout-note" in visible:
+                    err("16-gallery.html: literal callout Markdown in rendered text")
+                for sec in ("sec-gallery-twoivs", "sec-gallery-mr"):
+                    m = re.search(rf'<section id="{sec}"[^>]*>(.*?)(?:<section id="sec-gallery-|\Z)', text, flags=re.S)
+                    body = m.group(1) if m else ""
+                    n_call = len(re.findall(r'class="callout [^"]*callout-note[^"]*"', body))
+                    if n_call < 1:
+                        err(f"16-gallery.html: #{sec} has {n_call} rendered callouts, expected a collapsed one")
+                    elif 'aria-expanded="false"' not in body or 'callout-header' not in body:
+                        err(f"16-gallery.html: #{sec} callout is not initially collapsed")
+                    if 'class="math display"' not in body and "math display" not in body:
+                        err(f"16-gallery.html: #{sec} shows no display math (bounds missing?)")
+                if "overflow-x:auto" not in text:
+                    err("16-gallery.html: long bounds are not in a horizontally scrollable container")
+            if path.name == "17-workflow.html":
+                # The manuscript LaTeX table must be visible in the HTML book
+                # (as a fenced code block), not discarded by results="asis".
+                if "begin{tabular}" not in visible or "toprule" not in visible:
+                    err("17-workflow.html: generated LaTeX table (begin{tabular}/toprule) "
+                        "missing from rendered page")
 
 
 def main():
