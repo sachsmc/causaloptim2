@@ -1,7 +1,7 @@
 # Queries {#sec-queries}
 
 A causal query has to be expressed as a linear function $\alpha^\top q$ of the response-type probabilities. This chapter
-describes which queries can, how $\alpha$ is built, and how the query language of causaloptim2 maps onto it.
+describes which queries are admissible, how $\alpha$ is built, and how the query language of causaloptim2 maps onto it.
 
 ## Atomic queries
 
@@ -58,8 +58,10 @@ reported with an explanation (diagnostic `Q120`), never silently solved.
 
 ## The query language of causaloptim2
 
-The engine's query language is a superset of the 1.x syntax (`spec/query-grammar.ebnf`; the semantics are in
-`spec/query-language.md`), parsed to a typed AST; nothing is evaluated as code, and diagnostics carry source spans.
+The engine's query language is a superset of the 1.x syntax, with one narrowing: variable names are
+`[A-Za-z][A-Za-z0-9]*`, where 1.x accepted any R name and `from_causaloptim()` renames the others (`spec/query-grammar.ebnf`;
+the semantics are in `spec/query-language.md`). Queries are parsed to a typed AST; nothing is evaluated as code, and
+diagnostics carry source spans.
 
 * **Events.** `p{Y(X = 1) = 1}`; several events are joined by `;` (`p{Y(X = 1) = 1; X = 0}`), and a nested argument is written
   `Y(M(X = 0), X = 1)`.
@@ -96,9 +98,9 @@ instrument model `Y(Z = 1)` is `Y(X(Z = 1))`.
 Rule P resolves a real defect of 1.1.0. For `p{Y(X = 1) = 1}` in the IV-plus-mediator model, and in the mediator model with `X` on
 the left, 1.1.0 stops with "does not imply a linear objective" while accepting the explicit `p{Y(M(X = 1), X = 1) = 1}`
 (*measured*; `spec/query-language.md` §5.5--5.6). Under Rule P the expanded event depends only on $R_M, R_Y$, so `OnlyR` holds.
-Three situations differ from 1.1.0's completion (`spec/query-language.md` §5.7, D1--D3). Old analyses re-run unchanged:
-`from_causaloptim()` converts each 1.x query to the explicit nested string with the same meaning and reports every query whose
-text changed.
+Four situations differ from 1.1.0's completion (`spec/query-language.md` §5.7, D1--D4). Old analyses re-run unchanged:
+`from_causaloptim()` converts each 1.x query to the explicit nested string with the same meaning and reports every query
+whose text changed; the rare 1.x query whose completed event no string reproduces is an error, not a silent conversion.
 
 ## Constraints
 

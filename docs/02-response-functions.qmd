@@ -37,18 +37,18 @@ R_{W_n})$ together with the response functions determines the whole model. In Le
 
 ## How many response types
 
-If $W_i$ has $c_{W_i}$ levels and its parents have $|\mathrm{Pa}_{W_i}| = \prod_{V \in \mathrm{Pa}_{W_i}} c_V$ joint configurations, a
-function from configurations to levels is chosen in $c_{W_i}^{|\mathrm{Pa}_{W_i}|}$ ways:
+If $W_i$ has $c_{W_i}$ levels and its parents have $|\nu(\mathrm{Pa}_{W_i})| = \prod_{V \in \mathrm{Pa}_{W_i}} c_V$ joint configurations, a
+function from configurations to levels is chosen in $c_{W_i}^{|\nu(\mathrm{Pa}_{W_i})|}$ ways:
 
 $$
-|\nu(R_{W_i})| = c_{W_i}^{\,|\mathrm{Pa}_{W_i}|}
+|\nu(R_{W_i})| = c_{W_i}^{\,|\nu(\mathrm{Pa}_{W_i})|}
 $$
 
 [@sachs2023jcgs, §2; Lean `RespFun.card`, `RespFun.card_respAssign`]. The model's size is the product over the variables that
 are used (the right side, @sec-linear-relations):
 
 $$
-\aleph_R = \prod_{j \in R} c_{W_j}^{|\mathrm{Pa}_{W_j}|}.
+\aleph_R = \prod_{j \in R} c_{W_j}^{|\nu(\mathrm{Pa}_{W_j})|}.
 $$
 
 ::: {#tbl-sizes}

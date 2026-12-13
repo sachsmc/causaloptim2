@@ -19,11 +19,12 @@ m <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
 m
 ```
 
-`solve()` returns the symbolic bounds and prints them. With one term per side the Manski-style bounds are
+`solve()` returns the symbolic bounds. With one term per side the Manski-style bounds are
 short enough to show in full:
 
 ```{r solve}
 b <- solve(m)
+b
 ```
 
 The terms are also available as tables, together with the observables and the sharpness label:
@@ -39,7 +40,7 @@ sharpness(b)
 
 Symbolic bounds become numbers when probabilities are supplied. Use rational inputs (character rationals
 such as `"1/3"`, or the exact draws from `sample_distribution_rational()`) rather than raw doubles: the
-engine is exact, and double-precision draws are usually a hair off the simplex. The two draws below are
+engine is exact, and double-precision draws are usually a hair off the simplex. The draws below are
 exact by construction:
 
 ```{r evaluate}
@@ -50,8 +51,8 @@ ev
 ```
 
 `evaluate()` reports the active term on each side and whether the point satisfies the observable
-constraints (the testable implications). It does not assert validity on float draws: pass exact inputs
-when the distinction matters.
+constraints (the testable implications). With double inputs, validity is checked on the snapped
+point, not on the doubles as given; pass exact inputs when that distinction matters.
 
 ## Export
 

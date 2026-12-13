@@ -2,9 +2,8 @@
 
 Exact causal bounds via a Rust engine with exact-rational vertex enumeration
 (vendored cddlib and lrslib, bundled through `co-poly`). The 2.0 API
-exposes the whole engine — models, queries, intermediates, LP files,
-certificates, data evaluation, bootstrap and code generation — not just a
-loader.
+exposes the whole engine: models, queries, intermediates, LP files,
+certificates, data evaluation, bootstrap and code generation.
 
 ```r
 library(causaloptim2)
@@ -19,9 +18,11 @@ m
 
 b <- solve(m)
 b
-#> Sharp bounds for query: p{Y(X = 1) = 1} - p{Y(X = 0) = 1}
-#> lower = MAX { … }
-#> upper = MIN { … }
+#> Query:    ATE(X -> Y)
+#> Expanded: p{Y(X = 1) = 1} - p{Y(X = 0) = 1}
+#>
+#> Lower bound = MAX { … }
+#> Upper bound = MIN { … }
 ```
 
 Bounds are exact: `evaluate()` takes probabilities as doubles, as character
@@ -52,7 +53,7 @@ when changed; `prob_tol = 0` restores strict checks. Exact inputs are never snap
 |---|---|
 | Build and edit a model | `model()`, `from_igraph()`, `to_igraph()`, `add_edge()`, `remove_edge()`, `add_latent()`, `remove_latent()`, `set_levels()`, `set_monotone()`, `set_observation()`, `set_sides()`, `set_metadata()` |
 | Inspect | `variables()`, `edges()`, `latent_sets()`, `monotone_edges()`, `sides()`, `model_used()`, `model_size()`, `check_model()` |
-| Query and constraints | `set_query()`, `add_constraint()`, `set_constraints()`, `add_parameter()`, `parse_query()`, `canonical_query()`, `expand_query()`, `intervention_paths()`, `check_query()`, `shorthands()` |
+| Query and constraints | `set_query()`, `add_constraint()`, `set_constraints()`, `parse_constraint()`, `constraints()`, `add_parameter()`, `parse_query()`, `canonical_query()`, `expand_query()`, `intervention_paths()`, `check_query()`, `shorthands()` |
 | Solve | `solve()`, `solve_many()`, `solve_at()`, `lower_terms()`, `upper_terms()`, `observables()`, `observable_constraints()`, `sharpness()`, `provenance()`, `same_bounds()` |
 | Data | `evaluate()`, `observable_probs()`, `check_observable_constraints()`, `as_function()`, `bootstrap()` |
 | Covariates | `condition_bounds()`, `average_bounds()`, `average_bounds_discrete()`, `stratified_predictions()`, `average_bounds_predicted()`, `bootstrap_averaged()`, `covariate_bounds()`, `audit_covariate()` (vignette "Covariates and bounds") |

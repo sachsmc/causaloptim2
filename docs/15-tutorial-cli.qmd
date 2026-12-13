@@ -1,7 +1,7 @@
 # CLI tutorial {#sec-tutorial-cli}
 
 The `causaloptim2` binary computes the same exact bounds from the command line (@sachs2023jcgs;
-@jonzon2023rj describes the interactive setting the CLI replaces). Everything below runs against the
+@jonzon2023rj describe the interactive setting the CLI replaces). Everything below runs against the
 corpus files in `corpus/cases/`; the binary must be on your `PATH` (build it with
 `cargo build -p co-cli --bin causaloptim2`, or install a release). Subcommands: `solve`, `check`,
 `eval`, `verify`, `export`, `matrices`, `covariates`, `gen`.

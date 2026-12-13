@@ -45,21 +45,24 @@ gives the reason and, where one exists, what to do instead. Items are grouped by
       *false* in general (Lean counterexample). Continuous covariates are handled in R and Python by user-supplied fitted probabilities
       plus bootstrap, with no sharpness claim.
     * Averaged bounds are not guaranteed to be narrower than marginal ones outside the conditions of @cai2007 ($S \perp\!\!\!\perp Z$). The
-      proposal records settings (d) and (f) of the paper's simulations as cases where they are wider (`spec/proposal.md` §6; to be
-      re-checked by card V2).
-    * The covariate-optimal bound exists only if the model with $S$ added is admissible. Otherwise it is "not available in 2.0".
+      proposal records settings (d) and (f) of the paper's simulations as cases where they are wider (`spec/proposal.md` §6;
+      re-checked against the engine in `spec/reports/covariates.md`: in (d) ca $\subseteq$ cm at about half the draws, in (f) ca is
+      wider than cm on average).
+    * The covariate-optimal bound exists only if the model with $S$ added is admissible. Otherwise it is reported as
+      "co unavailable in 2.0".
     * Validity for a covariate placed in the DAG is **audited, not guaranteed**: the graphical sufficient criterion is unproved.
     * The instrumental-variable Propositions 3--4 of @jonzon2025covariates are not formalized.
 
 ## Limits of the software
 
-12. **Size.** The number of response types is $\prod c_W^{|\mathrm{Pa}_W|}$ and grows quickly; the number of vertices of the dual can
+12. **Size.** The number of response types is $\prod c_W^{|\nu(\mathrm{Pa}_W)|}$ and grows quickly; the number of vertices of the dual can
     be much larger still. The engine estimates $\aleph_R$ before compiling and warns, offers the hyperarc encoding and an exact numeric
     mode, and accepts a timeout. Some problems that already take 10 s or more in causaloptim 1.1.0 (the "stretch" suite of
     `spec/proposal.md` §4.3) may remain out of reach for the symbolic mode.
-13. **Path completion differs from 1.1.0 in three situations** (Rule P, `spec/query-language.md` §5.7: D1--D3). Old analyses are
+13. **Path completion differs from 1.1.0 in four situations** (Rule P, `spec/query-language.md` §5.7: D1--D4). Old analyses are
     converted by `from_causaloptim()`, which writes the explicit query that has the same meaning as 1.1.0's completion and reports every
-    query it changed. The new rule is the standard meaning of the notation and it accepts cases that 1.1.0 rejected, but it is a
+    query it changed; a 1.x query whose completed event no explicit query reproduces is an error, not a silent conversion. The new
+    rule is the standard meaning of the notation and it accepts cases that 1.1.0 rejected, but it is a
     different rule.
 14. **Names are narrower.** Variable names are ASCII `[A-Za-z][A-Za-z0-9]*`, with the reserved words `p`, `ATE`, `CDE`, `NDE`, `NIE`,
     `PNS`, `via`. Observable names change: a 1.x name such as `p10_1` becomes an identifier such as `p_X_1_Y_0__Z_1` (display form
@@ -93,7 +96,7 @@ gives the reason and, where one exists, what to do instead. Items are grouped by
 ## What the software will tell you
 
 Where the theory stops the software is meant to say so: `valid_not_guaranteed_sharp` instead of `sharp`; `Q120` instead of a bound
-for an inadmissible query; "co not available in 2.0"; "checked by audit"; the dropped assumptions in the "model used" report;
+for an inadmissible query; "co unavailable in 2.0"; "checked by audit"; the dropped assumptions in the "model used" report;
 and observable-constraint violations in the data. If a label would be stronger than the theorem behind it, that is a bug.
 
 ## Sources {.unnumbered}

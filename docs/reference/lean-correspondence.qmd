@@ -9,8 +9,7 @@ engine where it is used. It is the contract behind the guarantee labels (`sharp`
 * **Paper**: @sachs2023jcgs (with proofs in @sachs2023supp), and for the covariate rows @jonzon2025covariates.
 * **Lean**: the development @causaloptimlean, rendered at [{{< meta lean-site >}}]({{< meta lean-site >}}).
   Every name below is a link to its entry on that site. The names are written relative to the namespace `CausalOptim`.
-* **Engine**: the planned crate and function, from `spec/api.md` and proposal section 3 of the repository. At the time of writing only `co-model` (card E2) is implemented in the repository; the entries of the other crates are
-  *planned*. The card that implements an entry is in square brackets (E = engine, X = Tier A extensions, C = certificates, V = covariates,
+* **Engine**: the crate and function that implement the result, from `spec/api.md` and proposal section 3 of the repository. The card that implemented an entry is in square brackets (E = engine, X = Tier A extensions, C = certificates, V = covariates,
   A = app). The status column refers to the **Lean** side only.
 
 ::: {.callout-note}
@@ -28,7 +27,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Paper section 2: setting
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | DAG over categorical variables (topologically ordered) | `CausalDAG` | `co-model`: `Model`, `check_model()` [E2] | proved |
 | NPSEM $w_i = F_{W_i}(\mathrm{pa}_{W_i}, u_{W_i})$ | `SCM` | `co-model`: the semantics of a model; no runtime counterpart [E2] | proved |
@@ -40,7 +39,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Paper section 3: linear relations (Conditions 1-4)
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | **Proposition 2**: $p^* = P^* q$, $p = P q$, $\Lambda P = P^*$ | `LR.obs_spliceDist_eq_mulVec`<br>`LR.condObs_eq_mulVec`<br>`LR.lamMat_mul_pMat`<br>`LR.isUnit_lamMat` | `co-lp`: `p_matrix(type = P / Pstar / Lambda)`; explain step `p_matrix` [E4, A5] | proved |
 | Proposition 2, "no other constraints" (completeness) | `LR.condObs_realizable` | `co-poly` + `co-bounds`: `observable_constraints()` (the observable polytope is exactly $\{Pq\}$) [E3, E5] | proved |
@@ -48,7 +47,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Paper section 4: queries (Conditions 5--6)
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | Interventional functional expression $h^{A}$ (interventional matrix $A_i$) | `Query.hEval`<br>`Query.Intervention` | `co-query`: Rule P path completion, `intervention_paths()`, `expand_query()` [E1] | proved |
 | **Proposition 3**: an atomic query is $\alpha^\top q$ with binary $\alpha$ | `Query.AtomicQuery.proposition3`<br>`Query.alphaR_mem_binary` | `co-lp`: `objective()` ($\alpha$); explain step `alpha` [E4, A5] | proved |
@@ -57,7 +56,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Paper section 5: the LP and its dual (Proposition 4, Corollary 2)
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | The LP feasible set is compact | `Bound.isCompact_feasibleSet` | `co-poly`: exact rational LP, `solve_at()` [E3] | proved |
 | **Proposition 4**, validity (and **Corollary 2**) | `Bound.proposition4_valid` | `co-bounds`: `solve()`; label `valid_not_guaranteed_sharp` from `model_used()` [E5, X3] | proved |
@@ -67,13 +66,13 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Paper section 6: examples
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | **Section 6.1** worked example (ternary $X \to Y$, confounded): LP optima equal the published closed-form bounds | `Example.lowerBound_eq`<br>`Example.upperBound_eq`<br>`Example.riskDifference_bounds` | `corpus/`: golden case for the confounded example [F3, E5] | proved |
 
 ## Extension (not in the paper), Tier A2: linear observation maps and data fusion
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | Compactness of the feasible set $\{q : K P q = m\}$ | `Bound.isCompact_feasibleSetObs` | `co-model`: `set_observation()` regimes; `co-lp` observation rows [X1] | proved (extension) |
 | Proposition 4 for $m = K p$: validity and tightness | `Bound.proposition4Obs_valid`<br>`Bound.proposition4Obs_tight` | `co-bounds`: `solve()` under a non-joint regime [X1] | proved (extension) |
@@ -83,7 +82,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Companion paper (Jonzon et al. 2025, arXiv:2502.03156), finite $S$
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | **Prop. 1**: pointwise-valid conditional bounds average to a valid bound | `Covariates.proposition1` | `co-cov`: `average_bounds()`, `audit_covariate()` (validity audit) [V1] | proved (extension) |
 | **Prop. 2**: the averaged bound is sharp $\Leftrightarrow$ the conditional bounds are uniformly sharp | `Covariates.proposition2`<br>`Covariates.sharp_avgBound_of_uniformlySharp`<br>`Covariates.uniformlySharp_of_sharp_avgBound` | `co-cov`: `audit_covariate()` (sharpness audit, ca vs co) [V1] | proved (extension) |
@@ -93,7 +92,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Extension (not in the paper): choosing the side partition (Lean chapter 10, card L3)
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | **Monotonicity.** For cuts $J' \le J$ ($R \subseteq R'$) and a query with `OnlyR`, the query values allowed by the $(L,R)$ model are a subset of those allowed by the $(L',R')$ model, so the bounds are nested. **Only when the data are compatible with the coarser $(L',R')$ model** | `Partition.valueSet_subset`<br>`Partition.bounds_nested`<br>`Partition.lp_bounds_nested` | `co-model`: `enlarge_right()`, `alternative_right_sides()`; the relaxation report for an enlarged $R$ [E2] | proved (extension) |
 | Value sets equal the Proposition 4 LP values (bridge to the LP); splicing distributions preserves the left marginal | `Partition.valueSet_eq_image`<br>`Partition.spliceDist_margL` | `co-bounds`: the LP computes the value set [E5] | proved (extension) |
@@ -103,7 +102,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 
 ## Not in the Lean development
 
-| Paper result | Lean declaration | Engine (planned) | Status |
+| Paper result | Lean declaration | Engine | Status |
 |---|---|---|---|
 | Bellot (2026), Theorem 1 and Lemmas 1--2 (pinning, root blocks, two-hyperedge components) | *none* | future project (proposal section 10); none of it is in 2.0 | not planned for 2.0 |
 

@@ -40,7 +40,8 @@ See the README. Rust crates live in `crates/`; the binary of `co-cli` is `causal
 
 ## Running tests and checks
 
-CI (`.github/workflows/rust.yml`) runs exactly these three commands; run them before requesting review:
+CI (`.github/workflows/rust.yml`) runs these three commands, and the clippy and test commands again
+with the `lrs` feature; run them before requesting review:
 
 ```sh
 cargo fmt --all -- --check

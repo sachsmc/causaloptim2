@@ -48,8 +48,9 @@ The wheels are **GPL-2.0-or-later** because they bundle cddlib and lrslib
 (`co-poly`'s `mini-gmp` feature, enabled in `Cargo.toml`), so the wheels need
 **no system libraries** on any platform — no GMP to install on Linux, macOS or
 Windows. Trade-off: exact arithmetic is ~8× slower than full GMP; the corpus
-cross-check stays exact either way (38/40 cases identical to R, of which 2
-refuse with the same diagnostic codes).
+cross-check stays exact either way (of the 294 corpus cases, 292 give Python
+and R the identical bound-result JSON, and 2 refuse on both sides with the
+same diagnostic codes).
 
 lrslib is POSIX-only (`<unistd.h>`/`<libgen.h>`/`<sys/time.h>`), so it is not
 compiled for Windows MSVC (`Cargo.toml` gates the `lrs` feature off on msvc):

@@ -9,7 +9,7 @@ Licensed under the MIT license in [`LICENSE`](LICENSE) (Copyright (c) 2026 Micha
 
 | Component | License |
 |---|---|
-| `crates/co-model`, `co-query`, `co-lp`, `co-bounds`, `co-cert`, `co-cov` | MIT |
+| `crates/co-model`, `co-query`, `co-lp`, `co-bounds`, `co-cert`, `co-cov`, `co-gen` | MIT |
 | `crates/co-cli` (binary `causaloptim2`) | MIT (see the caveat below) |
 | `crates/co-bench` (benchmarks and `bench/compare`; `publish = false`, not distributed) | MIT as source; the benchmark executable links `co-poly`, the `compare` binary does not |
 | `spec/`, `corpus/`, `docs/`, `bench/` | MIT unless a file says otherwise |
