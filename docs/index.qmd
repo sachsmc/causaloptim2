@@ -63,7 +63,7 @@ Statements about causaloptim **1.1.0** describe the existing, working package.
 | $P,\ P^*,\ \Lambda$ | matrices with $p = Pq$, $p^* = P^*q$, $\Lambda P = P^*$ | Prop. 2 |
 | $\alpha$ | binary vector with query $= \alpha^\top q$ | Prop. 3 |
 | $B q \ge d$ | optional extra linear constraints on $q$ | §5 |
-| $\aleph_R$ | the number of right-side response types, $\prod_{j > \lambda} c_{W_j}^{|\mathrm{Pa}_{W_j}|}$ | §2 |
+| $\aleph_R$ | the number of right-side response types, $\prod_{j > \lambda} c_{W_j}^{|\nu(\mathrm{Pa}_{W_j})|}$ | §2 |
 
 : Notation {#tbl-notation}
 

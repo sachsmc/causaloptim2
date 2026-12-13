@@ -10,6 +10,7 @@ docs/
   index.qmd                    about, notation, how claims are backed
   01-what-bounds-are.qmd ...   chapters 1-11 (what bounds are ... Limitations)
   11-limitations.qmd
+  12-tutorial-app.qmd ...      chapters 12-17: app, R, Python and CLI tutorials, gallery, workflow
   reference/
     lean-correspondence.qmd    GENERATED: paper result <-> Lean declaration <-> engine crate/function <-> status
     lean-readme-table.json     GENERATED: snapshot of the Lean README table (the coverage the checker enforces)
@@ -23,7 +24,7 @@ docs/
 ## Build
 
 ```sh
-quarto render docs                 # needs only Quarto >= 1.9; executes no code; output in docs/_book/
+quarto render docs                 # needs Quarto >= 1.9; chapters 13-17 execute R, Python and shell code; output in docs/_book/
 python3 docs/tools/check_docs.py   # sources, fragments, correspondence coverage, internal links and anchors
 ```
 

@@ -7,8 +7,8 @@ Sharpness is relative to the assumptions. The bound is the narrowest possible gi
 and constraints. It says nothing about assumptions you did not state, and it is about the true probabilities, not about sampling
 error.
 
-The app shows one of two labels: **sharp** (Proposition 4 applies to the model as drawn) or **valid, not guaranteed sharp** (the
-engine solved a relaxation of the model; see the explanation of the relaxation).
+The app shows one of two labels: **sharp** (Proposition 4 applies to the model as drawn) or **valid; sharpness not
+guaranteed (Corollary 2)** (the engine solved a relaxation of the model; see the explanation of the relaxation).
 
 Sources: [@jonzon2025covariates, Definitions 1 and 2], [@sachs2023jcgs, Proposition 4]. Lean: `Bound.proposition4_valid`,
 `Bound.proposition4_tight`.

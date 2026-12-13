@@ -94,9 +94,9 @@ intervals. The workflow it demonstrates is:
    assumptions 1--2 only) or *placed in the DAG*.
 2. The engine reports **cm, ca and co side by side**, each with its guarantee label. The covariate-optimal bound is computed only when
    the model with $S$ added satisfies the admissibility conditions of @sec-admissible (with `OnlyR`); otherwise the software reports
-   "co not available in 2.0" (it would need data-weighted objectives, a future project).
+   "co unavailable in 2.0" (it would need data-weighted objectives, a future project).
 3. **Sharpness audit** (Proposition 2 made computational): compare ca with co exactly at the data and across sampled distributions, and
-   report either "ca is sharp at these data" or "ca is not sharp: gap = ..." with an exact counterexample distribution.
+   report either "ca is sharp at these data" or "ca is not sharp at these data: gap = ..." with an exact counterexample distribution.
 4. **Validity audit** for a placed covariate. Pointwise validity requires that the conditional model given $S = s$ satisfy the base
    model's assumptions. A sufficient graphical criterion (no collider path through $S$ connecting the left-side and right-side latent
    structure) is the **planner's derivation and is unproved**; the paper's setting (f) is valid in simulation although it violates the

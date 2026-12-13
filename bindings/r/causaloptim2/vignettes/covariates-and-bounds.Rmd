@@ -14,7 +14,7 @@ set.seed(1)
 ```
 
 A measured covariate `S` can narrow bounds, but only some ways of using it are valid. This
-vignette follows Jonzon, Gabriel, Sjölander and Sachs (2025, arXiv:2502.03156), *Adding
+vignette follows Jonzon, Gabriel, Sjölander and Sachs (2025, *Journal of Causal Inference* 13(1); preprint arXiv:2502.03156), *Adding
 covariates to bounds: What is the question?*, and shows how `causaloptim2` computes
 
 * **cm**, the *marginal* bound: ignore `S` and bound the effect in the base model;

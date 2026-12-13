@@ -36,6 +36,7 @@ Every feature has its own directory, so cards touch different files.
 | `results/`        | bounds with KaTeX, Solve/Cancel, `formatTerm.ts`                                             | A4         |
 | `explain/`        | explain drawer (`explain_data`)                                                              | A5         |
 | `gallery/`        | example gallery: 12 corpus examples, share links (compressed `.cobound` in the URL hash)     | A6         |
+| `covariates/`     | covariate pane: conditional, averaged and optimal bounds with audits (card V1/V2)            | V1, V2     |
 | `layout/`         | `Pane`, `Toolbar`, `Menu`, dialogs, `DiagnosticList`                                         | shared     |
 | `theme/`, `a11y/` | light/dark tokens (`index.css`) and the keyboard shortcuts                                   | shared     |
 
@@ -62,9 +63,10 @@ Web: Open uses a file input; Save uses the File System Access API where it exist
 
 ## Release
 
-The Tauri installers (Windows MSI/NSIS, macOS DMG, Linux AppImage/deb) and the
-GitHub Pages web build are produced by `.github/workflows/release.yml`; Pages
-serves the app under `/<repo>/` via `VITE_BASE`. Signing keys are
+The Tauri installers (Windows MSI/NSIS, macOS DMG, Linux AppImage/deb) are produced by
+`.github/workflows/release.yml`. The GitHub Pages web build is produced by
+`.github/workflows/docs.yml`, which serves the app under `/<repo>/app/` via
+`VITE_BASE` (`release.yml` never deploys to Pages). Signing keys are
 user-managed — `../docs/release.md` documents the steps and no secrets are
 stored. Share links (Share link button) carry the compressed `.cobound` in
 the URL hash and decode under any sub-path (`src/gallery/share.ts`).

@@ -21,14 +21,14 @@ produce, and $\theta(P_V)$ the causal quantity (the query).
 
 [@jonzon2025covariates, Definitions 1--2.] In words: a valid bound is **never wrong**; a sharp bound is also **never
 improvable**: for every observed distribution the model can generate, some model that fits it comes arbitrarily close to the
-bound. "Tight" and "sharp" are used interchangeably in @sachs2023jcgs; the software says *sharp*.
+bound. "Tight" and "sharp" mean the same thing here: @sachs2023jcgs says *tight*, and the software says *sharp*.
 
 Three things to keep in mind:
 
 1. **Sharpness is relative.** It depends on the assumed model $G$ and on what is observed (the *observation mapping* $o$):
    with additional assumptions, or with other information, the same expression may no longer be sharp. Ramsahai's "bivariate"
-   observation setting is the example in @jonzon2025covariates. A sharp bound is "the narrowest possible given **all and only**
-   the explicit assumptions" [@sachs2023jcgs, §1].
+   observation setting is the example in @jonzon2025covariates. A sharp bound is "the narrowest possible given
+   **all and only** explicit assumptions" [@sachs2023jcgs, §1].
 2. **Population bounds.** Both definitions are about true probabilities. They say nothing about sampling error. A bound
    computed from data is an estimate of $L(P_O)$ and has its own uncertainty (bootstrap intervals are provided by the R and
    Python packages; @sec-limitations).
@@ -41,7 +41,7 @@ Three things to keep in mind:
 > constraints $Bq \ge d$, the procedure of @sec-lp-and-dual yields **valid and tight** symbolic bounds for a causal query that is
 > a linear combination of atomic queries.
 
-Both halves are formalized, and the two names are the two guarantee labels' proofs:
+Both halves are formalized in Lean, one theorem per guarantee label:
 
 * **Validity**: `Bound.proposition4_valid`. For every model compatible with the DAG whose response-function distribution $q$ satisfies the
   extra constraints, the bound computed from the model's observed $p$ is at most (and for the upper bound, at least) the value

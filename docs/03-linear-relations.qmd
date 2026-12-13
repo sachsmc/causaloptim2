@@ -78,8 +78,9 @@ conditional distributions given $W_L$, which are undefined for empty cells.
 
 Constructing $P$, $P^*$ and $\Lambda$ costs $O(B \cdot \aleph_R \cdot |R|)$ time (one response-function evaluation per
 cell and response profile), with space $O(B \cdot \aleph_R)$ [@sachs2023supp, S3]. Because $\aleph_R$ is exponential in the
-parent configurations (@sec-response-functions), $\aleph_R$ determines the cost. The engine merges identical
-columns of $P$ (the 1.x `reduce.sets`) before solving, which does not change the bounds.
+parent configurations (@sec-response-functions), $\aleph_R$ determines the cost. The engine merges response types that are
+identical in $P$ and in the constraint and objective rows (the 1.x `reduce.sets`) before solving, which does not change the
+bounds.
 
 ## Sources {.unnumbered}
 

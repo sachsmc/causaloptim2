@@ -25,9 +25,9 @@ engine that will compute: `Engine: wasm`.
 
 ## The gallery
 
-The toolbar button `open-gallery` opens the example gallery: twelve curated corpus cases, each with its
-query, its corpus source and its sharpness label. Loading one fills in the graph, the latent set, the
-sides and the query; the model hash in the status bar identifies the case that was loaded.
+The toolbar button `open-gallery` opens the example gallery: twelve curated corpus cases, each with
+its title, query and corpus source. Loading one fills in the graph, the latent set, the
+sides and the query; the status bar shows the case's file name (`iv_ate.cobound`).
 
 ![The gallery panel open, with the twelve corpus cases listed.](images/app-gallery.png){#fig-app-gallery}
 

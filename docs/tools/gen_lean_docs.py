@@ -239,8 +239,7 @@ engine where it is used. It is the contract behind the guarantee labels (`sharp`
 * **Paper**: @sachs2023jcgs (with proofs in @sachs2023supp), and for the covariate rows @jonzon2025covariates.
 * **Lean**: the development @causaloptimlean, rendered at [{{< meta lean-site >}}]({{< meta lean-site >}}).
   Every name below is a link to its entry on that site. The names are written relative to the namespace `CausalOptim`.
-* **Engine**: the planned crate and function, from `spec/api.md` and proposal section 3 of the repository. At the time of writing only `co-model` (card E2) is implemented in the repository; the entries of the other crates are
-  *planned*. The card that implements an entry is in square brackets (E = engine, X = Tier A extensions, C = certificates, V = covariates,
+* **Engine**: the crate and function that implement the result, from `spec/api.md` and proposal section 3 of the repository. The card that implemented an entry is in square brackets (E = engine, X = Tier A extensions, C = certificates, V = covariates,
   A = app). The status column refers to the **Lean** side only.
 
 ::: {.callout-note}
@@ -259,7 +258,7 @@ Lean, but beyond the 2023 paper (Tier A2, the companion covariate paper, or the 
 """)
     for section, rows in ROWS:
         w(f"## {section}\n\n")
-        w("| Paper result | Lean declaration | Engine (planned) | Status |\n|---|---|---|---|\n")
+        w("| Paper result | Lean declaration | Engine | Status |\n|---|---|---|---|\n")
         for paper, names, engine, status in rows:
             w(f"| {paper} | {lean_link_cell(names)} | {engine} | {STATUS_TEXT[status]} |\n")
         w("\n")

@@ -63,7 +63,8 @@ Linear constraints with parameters on the right-hand side, for instance "the pro
 ### A4: explicit relaxation
 
 When the drawn model is outside the class, the engine embeds it in the nearest admissible supermodel, reports exactly which
-assumptions were dropped, and labels the result `valid_not_guaranteed_sharp` (@sec-relaxations). Today's software does this silently.
+assumptions were dropped, and labels the result `valid_not_guaranteed_sharp` (@sec-relaxations). causaloptim 1.x did this
+silently.
 
 ## Future work
 
@@ -75,7 +76,7 @@ $\sum_s p(s)\, \alpha_s^\top q$, linear in $q$ with data-dependent coefficients.
 
 * **Numerically** (planner's derivation) this is one exact LP per data set and valid and sharp; *symbolically* it is a parametric-objective LP.
 * It is the same problem as the covariate-optimal bound for left-side covariates (@sec-covariates).
-* Not implemented in 2.0: the software reports `OnlyR` failures (Q120) and "co not available" instead.
+* Not implemented in 2.0: the software reports `OnlyR` failures (Q120) and "co unavailable in 2.0" instead.
 
 ### Nonlinear models (Tier B2) and critical regions
 
@@ -100,9 +101,9 @@ Relation to this book:
   (`spec/proposal.md` §10.1).
 * **Not implemented, by decision (D12--D14).** The 2.0 data model stores latent confounding as explicit latent sets, a bidirected arc being a
   set of size 2, so that the future project needs no schema change, but 2.0 semantics are those of Sachs et al.
-* The four graphs are corpus cases for A4 (card X3). The proposal's expected labels are "valid; sharpness not guaranteed" for the
-  mediated chain, $Z \leftrightarrow X$ and the pair chain, and `sharp` for two independent instruments; the last is the planner's
-  reading of Corollary 2 and is to be verified.
+* The four graphs are corpus cases for A4 (card X3). The labels are "valid; sharpness not guaranteed" for the
+  mediated chain, $Z \leftrightarrow X$ and the pair chain, and `sharp` for two independent instruments; the last is the
+  planner's reading of Corollary 2, verified by card X3 (`spec/proposal.md` §10).
 * None of Bellot's results is formalized in Lean; a refactor from the left/right split to a hyperedge/c-component model would be needed
   (`spec/proposal.md` §10.6). Its proofs are terse and the paper is a v1 preprint, so labels would rely only on the sufficiency direction.
 

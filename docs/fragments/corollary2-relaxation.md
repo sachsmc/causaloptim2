@@ -6,7 +6,8 @@ The result is still **valid**: the models allowed by your graph are among the on
 value cannot be outside the bounds. It may not be **sharp**: the worst-case problem allows models that your graph excludes, so
 the ends of the interval may not be reachable by any model you accept.
 
-The "model used" panel lists what was relaxed, and the bound is labelled **valid, not guaranteed sharp**. This applies to
-missing confounding on the right side (Condition 4). Violations of the other conditions are not covered by this guarantee.
+The "model used" panel lists what was relaxed, and the bound is labelled **valid; sharpness not guaranteed (Corollary 2)**.
+This applies to missing confounding on the right side (Condition 4). Violations of the other conditions are not covered by
+this guarantee.
 
 Sources: [@sachs2023jcgs, Corollary 2], proof in [@sachs2023supp, S1]. Lean: `Bound.proposition4_valid`.

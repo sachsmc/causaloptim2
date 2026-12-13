@@ -10,8 +10,8 @@ therefore GPL-2.0-or-later (see `LICENSING.md`).
 
 | Job | Trigger | What it produces |
 | --- | ------- | ---------------- |
-| `wasm` | any trigger of the workflow (also called by `docs.yml` via `workflow_call`) | `wasm-pkg` artifact: the platform-independent WASM engine pkg (`app/packages/engine/pkg`), built once on Linux |
-| `desktop` | `v*` tags, `workflow_dispatch` (needs `wasm`) | `causaloptim2` artifact per OS: Linux AppImage + `.deb`, Windows NSIS + MSI, macOS DMG (universal on demand, see below) |
+| `wasm` | any trigger of the workflow (the job delegates to the reusable `wasm.yml`, which `docs.yml` also calls directly) | `wasm-pkg` artifact: the platform-independent WASM engine pkg (`app/packages/engine/pkg`), built once on Linux |
+| `desktop` | `v*` tags, `workflow_dispatch` (needs `wasm`) | `causaloptim2-<os>` artifact per OS: Linux AppImage + `.deb`, Windows NSIS + MSI, macOS DMG (universal on demand, see below) |
 
 GitHub Pages is deployed only by `.github/workflows/docs.yml`, which publishes
 one site: the book at `https://<owner>.github.io/<repo>/`, the web app under
