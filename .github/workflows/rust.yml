@@ -17,6 +17,12 @@ jobs:
       - name: Install pinned toolchain
         run: rustup show active-toolchain || rustup toolchain install
       - uses: Swatinem/rust-cache@v2
+      # co-tauri-cmds depends on tauri, which links webkit2gtk/GTK at build time (same list as app.yml).
+      - name: System libraries for Tauri 2
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev \
+            libayatana-appindicator3-dev librsvg2-dev patchelf
       - name: Format
         run: cargo fmt --all -- --check
       - name: Clippy
