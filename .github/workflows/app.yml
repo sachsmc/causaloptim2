@@ -1,4 +1,6 @@
 name: App
+# Triggers: pushes to master that touch the `paths` below (this file included), and a manual
+# run from the Actions tab (workflow_dispatch).
 
 on:
   push:
@@ -6,6 +8,7 @@ on:
     paths: ["app/**", "spec/**", ".github/workflows/app.yml"]
   pull_request:
     paths: ["app/**", "spec/**", ".github/workflows/app.yml"]
+  workflow_dispatch:
 
 env:
   CARGO_TERM_COLOR: always

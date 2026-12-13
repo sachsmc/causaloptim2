@@ -1,4 +1,6 @@
 name: Python wheels
+# Triggers: pushes to master that touch the `paths` below (this file included), and a manual
+# run from the Actions tab (workflow_dispatch).
 
 # Builds the causaloptim2 Python wheels (bindings/python, card B5) for Linux,
 # macOS and Windows with PyO3/maturin, plus an sdist.

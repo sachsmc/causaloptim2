@@ -1,4 +1,6 @@
 name: Docs
+# Triggers: pushes to master that touch the `paths` below (this file included), and a manual
+# run from the Actions tab (workflow_dispatch).
 
 # Builds the Quarto book in docs/ and publishes the whole site to GitHub Pages
 # (cards D1/D2). This is the ONLY workflow that deploys to Pages: release.yml
