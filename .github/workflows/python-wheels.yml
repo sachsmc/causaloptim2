@@ -65,12 +65,12 @@ jobs:
         with:
           target: ${{ matrix.target }}
           manylinux: auto
-          manifest-path: bindings/python/Cargo.toml
+          working-directory: bindings/python
           args: --release --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: wheels-${{ matrix.target }}
-          path: dist
+          path: bindings/python/dist
           if-no-files-found: error
 
   sdist:
@@ -85,12 +85,12 @@ jobs:
         uses: PyO3/maturin-action@v1
         with:
           command: sdist
-          manifest-path: bindings/python/Cargo.toml
+          working-directory: bindings/python
           args: --out dist
       - uses: actions/upload-artifact@v4
         with:
           name: sdist
-          path: dist
+          path: bindings/python/dist
           if-no-files-found: error
 
   test:

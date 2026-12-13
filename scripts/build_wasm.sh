@@ -41,8 +41,12 @@ export AR_wasm32_unknown_unknown=$WASI_SDK/bin/llvm-ar
 if [[ ! -f $GMP_SRC/configure ]]; then
   mkdir -p "$(dirname "$GMP_SRC")"
   echo "fetching GMP 6.3.0 (pinned)"
-  curl -sSL -o "$CACHE/src/gmp-6.3.0.tar.xz" \
-    https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz
+  # gmplib.org is sometimes unreachable from CI runners; the GNU mirror serves the same
+  # tarball, and the checksum below pins it either way.
+  curl -sSL --connect-timeout 20 --retry 2 -o "$CACHE/src/gmp-6.3.0.tar.xz" \
+    https://gmplib.org/download/gmp/gmp-6.3.0.tar.xz ||
+    curl -sSL --connect-timeout 20 --retry 2 -o "$CACHE/src/gmp-6.3.0.tar.xz" \
+      https://ftpmirror.gnu.org/gnu/gmp/gmp-6.3.0.tar.xz
   echo "a3c2b80201b89e68616f4ad30bc66aee4927c3ce50e33929ca819d5c43538898  $CACHE/src/gmp-6.3.0.tar.xz" \
     | sha256sum -c --quiet -
   tar -C "$(dirname "$GMP_SRC")" -xJf "$CACHE/src/gmp-6.3.0.tar.xz"

@@ -179,21 +179,35 @@ jobs:
 
       - name: Upload the site
         if: github.event_name != 'pull_request'
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
+          name: site
           path: _site
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
 
+  # Publishes the assembled site to the `gh-pages` branch (Pages source: branch
+  # gh-pages, folder /). Every successful build on master replaces the branch
+  # contents with a single new commit; .nojekyll is added so Pages serves the
+  # files as they are.
   deploy:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
     permissions:
-      pages: write
-      id-token: write
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+      contents: write
     steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Download the site
+        uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+      - name: Publish to the gh-pages branch
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_branch: gh-pages
+          publish_dir: _site
+          force_orphan: true
+          commit_message: "Docs site from ${{ github.sha }}"

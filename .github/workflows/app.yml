@@ -18,11 +18,22 @@ defaults:
     working-directory: app
 
 jobs:
+  # The WASM engine pkg (app/packages/engine/pkg, not in git) is built once by the
+  # reusable wasm.yml; both jobs download it instead of running build_wasm.sh.
+  wasm:
+    uses: ./.github/workflows/wasm.yml
+
   web:
     name: Lint, typecheck, unit tests, Playwright (web build)
+    needs: wasm
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download the WASM engine pkg
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-pkg
+          path: app/packages/engine/pkg
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: app/package.json
@@ -55,15 +66,21 @@ jobs:
 
   tauri:
     name: Tauri 2 shell (Linux, debug build)
+    needs: wasm
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Download the WASM engine pkg
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-pkg
+          path: app/packages/engine/pkg
       - name: System libraries for Tauri 2
         working-directory: .
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev \
-            libayatana-appindicator3-dev librsvg2-dev patchelf
+            libayatana-appindicator3-dev librsvg2-dev patchelf libgmp-dev
       - uses: pnpm/action-setup@v4
         with:
           package_json_file: app/package.json
@@ -83,5 +100,6 @@ jobs:
       - name: Shell unit tests
         working-directory: app/src-tauri
         run: cargo test
+      # build:web skips build:wasm and uses the downloaded pkg (as in release.yml).
       - name: Build (debug)
-        run: pnpm tauri build --debug
+        run: pnpm tauri build --debug --config '{"build":{"beforeBuildCommand":"pnpm build:web"}}'

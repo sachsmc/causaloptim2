@@ -16,7 +16,8 @@ export default defineConfig({
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],
   webServer: {
-    command: 'pnpm build && pnpm preview',
+    // In CI the WASM pkg is downloaded from wasm.yml, so skip build:wasm (build:web).
+    command: process.env.CI ? 'pnpm build:web && pnpm preview' : 'pnpm build && pnpm preview',
     url: `http://127.0.0.1:${PORT}`,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,

@@ -25,6 +25,14 @@ fn cases() -> Vec<(String, Model)> {
         .unwrap()
         .map(|e| e.unwrap().path())
         .filter(|p| p.to_string_lossy().ends_with(".expected.json"))
+        // The 42 curated cases only. The generated `diff-*` cases (card E5) are compared with
+        // causaloptim 1.1.0 by co-diff; diff-253/254 alone take ~19 min per pass.
+        .filter(|p| {
+            !p.file_name()
+                .unwrap()
+                .to_string_lossy()
+                .starts_with("diff-")
+        })
         .collect();
     paths.sort();
     let mut out = Vec::new();
