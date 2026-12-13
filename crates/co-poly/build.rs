@@ -61,6 +61,11 @@ fn main() {
         // H->V benchmark). Ignored where the compiler does not support it.
         b.flag_if_supported("-fno-plt");
     }
+    if env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc") {
+        // cddlib 0.94n uses C11 `_Thread_local`, which MSVC's C compiler does not accept;
+        // `__declspec(thread)` is its equivalent for these static variables.
+        b.define("_Thread_local", Some("__declspec(thread)"));
+    }
 
     if target == "wasm32-unknown-unknown" {
         let sysroot = PathBuf::from(env::var("WASI_SYSROOT").expect(
