@@ -109,6 +109,16 @@ names.co_named_bigq <- function(x) attr(x, "co_names", exact = TRUE)
     if (is.na(v)) {
       return(NA_character_)
     }
+    # Character elements are already exact rational strings ("p/q" or an
+    # integer string); return them unchanged. Without this branch the
+    # numeric formatting below calls as.numeric("1/4"), which warns
+    # "NAs introduced by coercion" for every rational-string element.
+    if (is.character(v)) {
+      return(v)
+    }
+    if (inherits(v, "bigq")) {
+      return(as.character(v))
+    }
     if (is.numeric(v) && v == trunc(v) && abs(v) < 1e15) {
       return(format(v, scientific = FALSE, trim = TRUE))
     }

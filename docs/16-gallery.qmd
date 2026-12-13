@@ -3,13 +3,15 @@
 Each entry below is a published result, reproduced live from the golden corpus in `corpus/cases/`. The
 corpus was extracted from causaloptim 1.1.0 (`corpus/tools/extract.R`, `corpus/README.md`), and every
 chunk asserts that the bounds solved here are exactly the corpus reference terms (as sets of exact
-rationals) and that the first recorded sample point evaluates to the recorded values. The symbolic bounds
-shown are the output of the LaTeX exporter (`latex(b)` / `export(b, "latex")`, `spec/api.md` §8).
+rationals) and that all twenty recorded sample points evaluate exactly to the recorded values. The
+symbolic bounds shown are the output of the LaTeX exporter (`latex(b)` / `export(b, "latex")`,
+`spec/api.md` §8), rendered as display math; the two exports with more than a dozen terms per side are
+shown in full inside a collapsed callout.
 
 Helper used by every entry: compare term sets ignoring order and zero coefficients, the same comparison
 as the corpus tests of both packages.
 
-```{r gallery-setup, echo=TRUE}
+```{r gallery-setup, echo=TRUE, results="asis"}
 library(causaloptim2)
 library(jsonlite)
 
@@ -19,11 +21,6 @@ term_key <- function(t) {
   cst <- if (is.null(t$constant)) "0" else t$constant
   paste(c(cst, paste(sort(names(co)), unlist(co)[sort(names(co))], sep = "=")), collapse = "|")
 }
-rat <- function(s) {
-  parts <- strsplit(s, "/", fixed = TRUE)[[1]]
-  if (length(parts) == 1) return(as.numeric(parts[1]))
-  as.numeric(parts[1]) / as.numeric(parts[2])
-}
 assert_corpus <- function(id, b) {
   exp <- fromJSON(paste0("../corpus/cases/", id, ".expected.json"), simplifyVector = FALSE)
   for (side in c("lower", "upper")) {
@@ -32,28 +29,41 @@ assert_corpus <- function(id, b) {
     stopifnot(setequal(got, want))
   }
   symbols <- sapply(exp$parameters, `[[`, "symbol")
-  pt <- exp$sample_points[[1]]
-  ev <- evaluate(b, probs = setNames(pt$p, symbols))
-  stopifnot(isTRUE(all.equal(ev$lower, rat(pt$lower), tolerance = 1e-9)),
-            isTRUE(all.equal(ev$upper, rat(pt$upper), tolerance = 1e-9)))
-  cat(id, "OK: ", length(b$result$lower$terms), "lower and ",
-      length(b$result$upper$terms), "upper terms match the corpus; ",
-      "first sample point evaluates to ", pt$lower, ", ", pt$upper, "\n", sep = "")
+  for (pt in exp$sample_points) {
+    ev <- evaluate(b, probs = setNames(pt$p, symbols), exact = TRUE)
+    stopifnot(identical(as.character(ev$lower), pt$lower),
+              identical(as.character(ev$upper), pt$upper))
+  }
+  cat(id, " OK: ", length(b$result$lower$terms), " lower and ",
+      length(b$result$upper$terms), " upper terms match the corpus; all ",
+      length(exp$sample_points), " sample points evaluate exactly to the recorded values\n", sep = "")
   invisible(TRUE)
 }
-show_case <- function(id, latex_chars = 2200) {
+# The exporter's fragment is a `%`-comment header followed by a \[ ... \] block.
+# Strip the header and the delimiters, and re-wrap as $$ ... $$ display math.
+latex_display <- function(b) {
+  lx <- latex(b)
+  lines <- strsplit(lx, "\n", fixed = TRUE)[[1]]
+  lines <- lines[!grepl("^%", lines)]
+  lines <- lines[grepl("\\S", lines)]
+  body <- paste(lines, collapse = "\n")
+  body <- sub("^\\\\\\[", "", body)
+  body <- sub("\\]$", "", body)
+  paste0("$$\n", trimws(body), "\n$$\n")
+}
+show_case <- function(id, collapsed = FALSE) {
   m <- read_cobound(paste0("../corpus/cases/", id, ".cobound"))
   print(m)
   b <- solve(m)
   assert_corpus(id, b)
-  lx <- latex(b)
-  if (nchar(lx) > latex_chars) {
-    cat(substr(lx, 1, latex_chars), "\n... [LaTeX export truncated: ", nchar(lx),
-        " characters in total; ", length(b$result$lower$terms), " lower and ",
-        length(b$result$upper$terms), " upper terms. The full export is `latex(b)` / ",
-        "`export(b, \"latex\")` from the R tutorial.]\n", sep = "")
+  if (collapsed) {
+    cat("::: {.callout-note collapse=\"true\"}\n## Full symbolic bounds (LaTeX export, ",
+        length(b$result$lower$terms), " lower and ", length(b$result$upper$terms),
+        " upper terms)\n\n", sep = "")
+    cat(latex_display(b))
+    cat("\n:::\n")
   } else {
-    cat(lx)
+    cat(latex_display(b))
   }
   invisible(b)
 }
@@ -69,7 +79,7 @@ $Z$ is an instrument). Left $\{Z\}$, right $\{X, Y\}$.
 **Citation.** @balke1997; reproduced as the running example of @jonzon2023rj §3 and of @sachs2023jcgs
 (Proposition 4). Corpus source: `tests/testthat/test-known-bounds.R:59`.
 
-```{r gallery-iv, echo=TRUE}
+```{r gallery-iv, echo=TRUE, results="asis"}
 show_case("iv_ate")
 ```
 
@@ -82,7 +92,7 @@ show_case("iv_ate")
 **Citation.** @cai2008 (direct effects with confounded intermediates; the corpus case is filed under
 "Cai et al." in the app gallery). Corpus source: `tests/testthat/test-known-bounds.R:169`.
 
-```{r gallery-cde, echo=TRUE}
+```{r gallery-cde, echo=TRUE, results="asis"}
 show_case("med_cde")
 ```
 
@@ -95,7 +105,7 @@ mediator set to its value under $X = 0$.
 
 **Citation.** @sjolander2009. Corpus source: `tests/testthat/test-known-bounds.R:211`.
 
-```{r gallery-nde, echo=TRUE}
+```{r gallery-nde, echo=TRUE, results="asis"}
 show_case("med_nde")
 ```
 
@@ -103,14 +113,16 @@ show_case("med_nde")
 
 **DAG.** The mediation DAG above, plus five monotonicity constraints on the potential outcomes
 ($Z(X{=}1) \ge Z(X{=}0)$ and the four $Y$ monotonicities). Constraints narrow the bounds by removing
-response types, so the term count drops from $1/1$ to $2/1$ in this case.
+response types, so the lower bound gains a $0$ term and the term count goes from $1/1$ to $2$ lower /
+$1$ upper in this case.
 
 **Query.** The controlled direct effect at $Z = 0$, as in @sec-gallery-cde.
 
-**Citation.** Constraints are the $Bq \ge d$ device of @sachs2023jcgs §5; corpus source
-`tests/testthat/test-known-bounds.R:193`.
+**Citation.** The constraints are the $Bq \ge d$ device of @cai2008, eq. (5) (with the associated
+result in @sachs2023jcgs §5); the causaloptim test checks the result against equation (5) of @cai2008
+(corpus source `tests/testthat/test-known-bounds.R:184-193`).
 
-```{r gallery-mono, echo=TRUE}
+```{r gallery-mono, echo=TRUE, results="asis"}
 show_case("med_cde_mono")
 ```
 
@@ -121,12 +133,13 @@ $\{Z_1, Z_2\}$, right $\{X, Y\}$.
 
 **Query.** The average treatment effect $p\{Y(X{=}1){=}1\} - p\{Y(X{=}0){=}1\}$.
 
-**Citation.** Two-instrument ATE; corpus source `tests/testthat/test-known-bounds.R:265`, with the
-speed discussion in `vignettes/vertexenum-speed.Rmd`. The LaTeX export is long (112 terms per side); the
-chunk prints its head.
+**Citation.** The two-instrument example of @sachs2023jcgs §6.2, "Two Instruments" (Figure 5);
+corpus source `tests/testthat/test-known-bounds.R:265`, with the speed discussion in
+`vignettes/vertexenum-speed.Rmd`. The LaTeX export is long (112 terms per side) and is shown in full
+inside the collapsed callout below.
 
-```{r gallery-twoivs, echo=TRUE}
-show_case("two_ivs")
+```{r gallery-twoivs, echo=TRUE, results="asis"}
+show_case("two_ivs", collapsed = TRUE)
 ```
 
 ## Outcome-dependent sampling (`ods_iv`) {#sec-gallery-ods}
@@ -139,7 +152,7 @@ Left $\{Z\}$, right $\{S, X, Y\}$.
 **Citation.** @gabriel2022ods. Corpus source: `tests/testthat/test-known-bounds.R:390`,
 `tests/testthat/test-known-bounds.R:392`.
 
-```{r gallery-ods, echo=TRUE}
+```{r gallery-ods, echo=TRUE, results="asis"}
 show_case("ods_iv")
 ```
 
@@ -152,10 +165,11 @@ $\{X, Y\}$.
 
 **Citation.** The Mendelian-randomization study of @jonzon2023rj §5.2 (genetic instrument
 interpretation in @didelez2007). Corpus source: `refs/jonzon2023-rjournal.md:969`,
-`tests/testthat/test-processing.R:25`.
+`tests/testthat/test-processing.R:25`. The LaTeX export (39 terms per side) is shown in full inside the
+collapsed callout below.
 
-```{r gallery-mr, echo=TRUE}
-show_case("mr_ternary_iv")
+```{r gallery-mr, echo=TRUE, results="asis"}
+show_case("mr_ternary_iv", collapsed = TRUE)
 ```
 
 ## Summary
@@ -178,4 +192,4 @@ knitr::kable(rows, caption = "Corpus cases reproduced above: query, term counts 
   causaloptim 1.1.0, @causaloptim1x).
 * Balke--Pearl: @balke1997. Direct effects: @cai2008. Natural direct effect: @sjolander2009.
 * Outcome-dependent sampling: @gabriel2022ods. Mendelian randomization: @jonzon2023rj §5.2, @didelez2007.
-* Method: @sachs2023jcgs (Propositions 1--4).
+* Method: @sachs2023jcgs (Propositions 1--4; two instruments in §6.2).

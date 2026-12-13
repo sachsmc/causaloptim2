@@ -12,6 +12,9 @@
                 cites only keys of references.bib, names only Lean declarations of lean-index.lua, and has no headings.
 4. Links        (needs a rendered book, `quarto render docs`) every relative link and every #fragment in the HTML of
                 the book resolves to an existing file / element id. External links (http, https, mailto) are not fetched.
+                No page contains a pandoc example list (class="example"), which a line starting with @key. produces
+                while dropping the cross-reference or citation it carried. The executed chapters (12-17) must not
+                show "Warning in", "Error in" or "Traceback" in their rendered text.
 
 Exit status 0 when all checks pass.
 """
@@ -215,7 +218,38 @@ def check_links(book):
             pass
     for u in unresolved:
         err(f"{u}: unresolved cross-reference or citation")
+    check_rendered_chapters(book, pages)
     print(f"links: {len(pages)} pages, {nlinks} internal links/anchors checked, {broken} broken")
+
+
+EXECUTED_CHAPTERS = ("12-tutorial-app", "13-tutorial-r", "14-tutorial-python",
+                     "15-tutorial-cli", "16-gallery", "17-workflow")
+
+
+class Text(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.chunks = []
+
+    def handle_data(self, data):
+        self.chunks.append(data)
+
+
+def check_rendered_chapters(book, pages):
+    """Executed chapters must render cleanly: no pandoc example lists and no
+    R/Python warnings or errors in the output text."""
+    for path, page in pages.items():
+        text = path.read_text(errors="replace")
+        if 'class="example"' in text:
+            err(f"{path.name}: pandoc example list (class=\"example\") in rendered HTML; "
+                "a line starting with @key. was parsed as an example-list marker")
+        if path.name.startswith(EXECUTED_CHAPTERS):
+            t = Text()
+            t.feed(text)
+            visible = " ".join(t.chunks)
+            for marker in ("Warning in", "Error in", "Traceback"):
+                if marker in visible:
+                    err(f"{path.name}: {marker!r} in rendered chapter text (executed code warned or failed)")
 
 
 def main():

@@ -31,8 +31,8 @@ the machinery (response types, the matrices $P$ and $\alpha$, the LP and its dua
 Every statement of a theorem in this book is tagged with its source:
 
 * a **paper result** (for example "Proposition 4 of @sachs2023jcgs"), with the proof in @sachs2023supp;
-* a **Lean declaration** (for example `Bound.proposition4_valid`) that is checked by Lean's kernel in the development
-  @causaloptimlean. Declaration names in code font are links to the corresponding page of the Lean site,
+* a **Lean declaration** (for example `Bound.proposition4_valid`) that is checked by Lean's kernel in the development @causaloptimlean.
+  Declaration names in code font are links to the corresponding page of the Lean site,
   <{{< meta lean-site >}}>;
 * or, where neither exists, an explicit label: **planner's derivation** (a claim of the design document that has no proof
   yet), **design decision** (a choice, with its number D1--D14 from `spec/proposal.md`), or **measured** (an observation from

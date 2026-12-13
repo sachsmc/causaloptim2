@@ -21,7 +21,7 @@ take it as input:
 
 ```{bash}
 causaloptim2 solve ../corpus/cases/iv_ate.cobound --out /tmp/iv_ate.bounds.json
-ls -lh /tmp/iv_ate.bounds.json
+wc -c /tmp/iv_ate.bounds.json
 ```
 
 ## Evaluate on data

@@ -1,10 +1,16 @@
 name: Docs
 
-# Builds the Quarto book in docs/ and publishes it to GitHub Pages (card D1).
+# Builds the Quarto book in docs/ and publishes the whole site to GitHub Pages
+# (cards D1/D2). This is the ONLY workflow that deploys to Pages: release.yml
+# builds the desktop installers and the WASM engine but never deploys.
+# The published site is one artifact:
+#   /        the Quarto book (docs/_book)
+#   /app/    the web app (app/dist, built with VITE_BASE=/<repo>/app/)
+#   /r/      the R package pkgdown site (bindings/r/causaloptim2/pkgdown)
 # The theory chapters are static; the tutorial (13), Python tutorial (14),
 # CLI tutorial (15), gallery (16) and workflow (17) chapters execute R,
-# Python and shell code during the render (card D2), so before rendering this
-# job installs the Rust toolchain, the R package, the Python package and the
+# Python and shell code during the render, so before rendering this job
+# installs the Rust toolchain, the R package, the Python package and the
 # CLI binary. The same checks can be run locally:
 #   quarto render docs && python3 docs/tools/check_docs.py
 
@@ -13,11 +19,29 @@ on:
     branches: [master]
     paths:
       - "docs/**"
+      - "bindings/**"
+      - "crates/**"
+      - "corpus/**"
+      - "app/**"
+      - "scripts/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - ".github/workflows/docs.yml"
+      - ".github/workflows/release.yml"
   pull_request:
     paths:
       - "docs/**"
+      - "bindings/**"
+      - "crates/**"
+      - "corpus/**"
+      - "app/**"
+      - "scripts/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - "rust-toolchain.toml"
       - ".github/workflows/docs.yml"
+      - ".github/workflows/release.yml"
   workflow_dispatch:
 
 concurrency:
@@ -29,7 +53,14 @@ env:
   QUARTO_VERSION: "1.9.37"
 
 jobs:
+  # The WASM engine pkg is built once by release.yml's `wasm` job (reusable
+  # workflow_call; its `desktop` job is gated to tags/workflow_dispatch and is
+  # skipped here). The build job below downloads the `wasm-pkg` artifact.
+  wasm:
+    uses: ./.github/workflows/release.yml
+
   build:
+    needs: wasm
     runs-on: ubuntu-latest
     env:
       # The Python environment with the causaloptim2 package and the Jupyter
@@ -37,6 +68,12 @@ jobs:
       QUARTO_PYTHON: ${{ github.workspace }}/bindings/python/.venv/bin/python
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download the WASM engine pkg
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm-pkg
+          path: app/packages/engine/pkg
 
       - uses: quarto-dev/quarto-actions/setup@v2
         with:
@@ -54,8 +91,17 @@ jobs:
 
       - uses: r-lib/actions/setup-r@v2
 
-      - name: Install R dependencies for the rendered chapters
-        run: Rscript -e 'install.packages(c("knitr", "rmarkdown", "jsonlite", "gmp"), repos="https://cloud.r-project.org")'
+      # All R dependencies of the rendered chapters and of the R package
+      # itself: setup-r-dependencies reads bindings/r/causaloptim2/DESCRIPTION
+      # (Imports: callr, jsonlite) and installs them with their dependencies;
+      # extra-packages adds what the chapters and the pkgdown build need
+      # (reticulate for ch. 17's Python mirror, rmarkdown/knitr for the
+      # vignettes and the executed chunks).
+      - name: Install R dependencies
+        uses: r-lib/actions/setup-r-dependencies@v2
+        with:
+          working-directory: bindings/r/causaloptim2
+          extra-packages: any::pkgdown, any::reticulate, any::rmarkdown, any::knitr
 
       - name: Install the R package
         run: R CMD INSTALL bindings/r/causaloptim2
@@ -88,11 +134,47 @@ jobs:
       - name: Check internal links, anchors and cross-references in the rendered HTML
         run: python3 docs/tools/check_docs.py
 
+      # The web app under /app/, built (not rebuilt: the WASM pkg was
+      # downloaded above) with the sub-path base /<repo>/app/.
+      - uses: pnpm/action-setup@v4
+        with:
+          package_json_file: app/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: app/pnpm-lock.yaml
+      - name: Build the web app for /app/
+        working-directory: app
+        env:
+          VITE_BASE: /${{ github.event.repository.name }}/app/
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build:web
+
+      # The R pkgdown site under /r/ (reference + articles, including the
+      # "Covariates and bounds" vignette linked from ch. 9). `llm-docs = FALSE`
+      # skips pkgdown's optional llms.txt generation, which needs a newer
+      # pandoc than the runner's default provides (error 23 locally).
+      - name: Build the R pkgdown site for /r/
+        working-directory: bindings/r/causaloptim2
+        run: Rscript -e 'pkgdown::build_site(run_dont_run = TRUE, override = list("llm-docs" = FALSE))'
+
+      # Assemble the single Pages artifact: book at the root, app under
+      # app/, pkgdown under r/ (pkgdown writes to bindings/r/causaloptim2/docs).
+      - name: Assemble the site
+        run: |
+          mkdir -p _site
+          cp -r docs/_book/. _site/
+          cp -r app/dist _site/app
+          cp -r bindings/r/causaloptim2/docs _site/r
+          find _site -maxdepth 2 -name index.html | sort
+
       - name: Upload the site
         if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs/_book
+          path: _site
 
   deploy:
     needs: build

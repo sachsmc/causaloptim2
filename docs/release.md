@@ -10,13 +10,17 @@ therefore GPL-2.0-or-later (see `LICENSING.md`).
 
 | Job | Trigger | What it produces |
 | --- | ------- | ---------------- |
-| `wasm` | any trigger of the workflow | `wasm-pkg` artifact: the platform-independent WASM engine pkg (`app/packages/engine/pkg`), built once on Linux |
+| `wasm` | any trigger of the workflow (also called by `docs.yml` via `workflow_call`) | `wasm-pkg` artifact: the platform-independent WASM engine pkg (`app/packages/engine/pkg`), built once on Linux |
 | `desktop` | `v*` tags, `workflow_dispatch` (needs `wasm`) | `causaloptim2` artifact per OS: Linux AppImage + `.deb`, Windows NSIS + MSI, macOS DMG (universal on demand, see below) |
-| `pages` | push to `master` (needs `wasm`) | The web build at `https://<owner>.github.io/<repo>/` |
+
+GitHub Pages is deployed only by `.github/workflows/docs.yml`, which publishes
+one site: the book at `https://<owner>.github.io/<repo>/`, the web app under
+`/app/`, and the R pkgdown site under `/r/` (including the "Covariates and
+bounds" vignette). `release.yml` never deploys to Pages.
 
 The web build works under a sub-path: Vite `base` comes from `VITE_BASE`
-(default `/`, `app/vite.config.ts`); the Pages job sets it to
-`/<repository-name>/`, and share links live in the URL hash (`#/p/...`), so
+(default `/`, `app/vite.config.ts`); the docs job sets it to
+`/<repository-name>/app/`, and share links live in the URL hash (`#/p/...`), so
 they are identical under any sub-path. Verify a sub-path build locally:
 
 ```sh
@@ -29,8 +33,8 @@ expects (see `app/packages/engine/README.md`): cargo with the
 `wasm32-unknown-unknown` target, `wasm-bindgen` 0.2.130 (installed with
 `--root ~/.local` so the script finds it in `~/.local/bin`), and wasi-sdk 34
 under `~/.local/opt/wasi-sdk-34.0-x86_64-linux`. The GMP sources and the
-wasi-sdk are fetched on first run and cached between runs. The `desktop` and
-`pages` jobs download the `wasm-pkg` artifact and run `pnpm build:web`
+wasi-sdk are fetched on first run and cached between runs. The `desktop` job
+downloads the `wasm-pkg` artifact and runs `pnpm build:web`
 (engine TypeScript + Vite, no `build:wasm`), so the GNU-only WASM build never
 runs on Windows or macOS. On Windows the workflow's bash steps run under
 Git Bash only via the `wasm` job's Linux runner; no bash runs on Windows.

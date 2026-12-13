@@ -96,11 +96,9 @@ provenance(b2)$model_hash
 
 ## Where to go next
 
-- The Python equivalent of every step above is @sec-tutorial-python; the command-line equivalent is
-  @sec-tutorial-cli.
+- The Python equivalent of every step above is @sec-tutorial-python; the command-line equivalent is in @sec-tutorial-cli.
 - Published bounds, reproduced live from the corpus, are in @sec-gallery.
-- The methodologist's workflow (new problems, simulation, LP export, LaTeX tables, provenance) is
-  @sec-workflow.
+- The methodologist's workflow (new problems, simulation, LP export, LaTeX tables, provenance) is in @sec-workflow.
 - Covariates (cm, ca, co, audits) are in @sec-covariates, with the runnable vignette linked there.
 
 ## Sources {.unnumbered}

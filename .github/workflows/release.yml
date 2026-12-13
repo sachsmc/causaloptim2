@@ -1,6 +1,10 @@
 name: Release
 
-# Desktop installers (Tauri) and the GitHub Pages web build.
+# Desktop installers (Tauri). This workflow does NOT deploy to GitHub Pages:
+# docs.yml is the only Pages deploy (book at /, app at /app/, pkgdown at /r/).
+# docs.yml calls this workflow via workflow_call to build the WASM engine pkg;
+# in that case only the `wasm` job runs (the `desktop` job is gated to tags
+# and workflow_dispatch).
 # Signing is user-managed: no secrets here — see docs/release.md.
 
 on:
@@ -14,11 +18,10 @@ on:
       - "scripts/**"
       - ".github/workflows/release.yml"
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -146,40 +149,3 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  pages:
-    name: Deploy web build to GitHub Pages
-    needs: wasm
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: app/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
-      - name: Download the WASM engine pkg
-        uses: actions/download-artifact@v4
-        with:
-          name: wasm-pkg
-          path: app/packages/engine/pkg
-      - run: pnpm install --frozen-lockfile
-      # GitHub Pages serves the project under /<repo>/, so the build's base
-      # is the repository name; share links live in the hash (base-free).
-      # build:web (not build) to consume the shared WASM pkg.
-      - name: Build the web bundle under the project sub-path
-        env:
-          VITE_BASE: /${{ github.event.repository.name }}/
-        run: pnpm build:web
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: app/dist
-      - id: deployment
-        uses: actions/deploy-pages@v4

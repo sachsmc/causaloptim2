@@ -47,15 +47,25 @@ head(p)
 ## Solve, evaluate, tabulate
 
 Solve once, then evaluate at all fifty draws. The table a paper would report is the bound frequencies,
-the mean width and the coverage of the truth (the true query value at the drawn $q$ is not needed to
-evaluate the bounds; it is the column the widths are compared against in the package's
-`simulate_bounds()`).
+the mean width and the coverage of the truth. `simulate_bounds()` computes the truth as well: for each
+replicate it draws a response-type distribution $q$, evaluates the bounds at $p = Pq$, and records the
+true query value $\alpha^\top q$, the width and whether the interval covers the truth.
 
 ```{r workflow-evaluate, echo=TRUE}
 b <- solve(m, certificates = TRUE)
 ev <- evaluate(b, probs = p)
 head(ev)
 summary(ev$upper - ev$lower)
+```
+
+```{r workflow-simulate-bounds, echo=TRUE}
+set.seed(42)
+sim <- simulate_bounds(m, b, n_sim = 100)
+stopifnot(all(sim$covered))
+sim_summary <- data.frame(
+  statistic = c("replicates", "coverage", "mean width", "median width", "max width"),
+  value = c(nrow(sim), mean(sim$covered), mean(sim$width), stats::median(sim$width), max(sim$width)))
+knitr::kable(sim_summary, caption = "Simulation of the new CDE(Z=1) problem: coverage of the truth and bound widths over 100 draws.")
 ```
 
 A manuscript table, generated from the live numbers:
@@ -67,11 +77,18 @@ terms <- data.frame(side = c("lower", "upper"),
 knitr::kable(terms, caption = "New CDE(Z=1) problem: bound terms solved live in this chapter.")
 ```
 
+The same table as LaTeX, ready to paste into the manuscript (printed here as source, so the exact
+numbers in the paper cannot drift from the code):
+
+```{r workflow-table-latex, echo=TRUE, results="asis"}
+cat(knitr::kable(terms, format = "latex", booktabs = TRUE,
+                 caption = "New CDE(Z=1) problem: bound terms solved live in this chapter."))
+```
+
 ## Certificates
 
 The solve above already carries exact certificates (`certificates = TRUE`). Verify them, and also mint
-witnesses at one simulated point with `certify_at()`. A reader of the paper can re-run the same calls
-on the deposited bound file (`write_bounds()` below); no LP is solved during verification.
+witnesses at one simulated point with `certify_at()`; no LP is solved during verification.
 
 ```{r workflow-certificates, echo=TRUE}
 verify_certificate(b)
@@ -90,9 +107,20 @@ provenance(b2)$model_hash
 ```
 
 The file round trip preserves the bounds and the provenance hash (`same_bounds` plus the identical
-hash above). Certificate verification needs the model to be present, which the core `solve()` does not
-embed (the CLI embeds it with `--certificates`); re-solving the same model reproduces the hash, and
-`verify_certificate(b)` above checks the live result.
+hash above). One caveat matters for the deposit: a `write_bounds()` file does **not** carry its model,
+so `verify_certificate(read_bounds(f))` refuses -- certificate verification needs the model. The
+deposit path that works is therefore: deposit the model file (`write_cobound(m, ...)`) alongside the
+bound file, and a reader re-solves it; or use the CLI, whose `solve --certificates` embeds the model in
+the JSON, and verify it with `causaloptim2 verify` (@sec-tutorial-cli). Here is the re-solve path:
+
+```{r workflow-deposit, echo=TRUE}
+mf <- tempfile(fileext = ".cobound")
+write_cobound(m, mf)
+b3 <- solve(read_cobound(mf), certificates = TRUE)
+same_bounds(b, b3)
+stopifnot(identical(model_hash(m), provenance(b3)$model_hash))
+verify_certificate(b3)
+```
 
 ## LP export
 
@@ -144,10 +172,18 @@ m2 = co.model("X -> Z -> Y; X -> Y; Z <-> Y", query="CDE(X -> Y | Z = 1)")
 print(m2.model_hash())
 ```
 
-It prints the same `sha256:` hash as the R chunk above.
+And the agreement is asserted, not eyeballed -- the same model built through reticulate must hash
+identically:
+
+```{r workflow-hash-python, echo=TRUE}
+co <- reticulate::import("causaloptim2")
+m2 <- co$model("X -> Z -> Y; X -> Y; Z <-> Y", query = "CDE(X -> Y | Z = 1)")
+stopifnot(identical(m2$model_hash(), model_hash(m)))
+cat("Python agrees: ", m2$model_hash(), "\n", sep = "")
+```
 
 ## Sources {.unnumbered}
 
-* Method, queries and constraints: @sachs2023jcgs (Propositions 1--4). Controlled direct effects:
-  @cai2008. Simulation helper: `spec/api.md` §9. Certificates and the LP: @sec-lp-and-dual,
-  @sec-lp-certificates. Provenance hash: `spec/README.md` §4.
+* Method, queries and constraints: @sachs2023jcgs (Propositions 1--4). Controlled direct effects: @cai2008.
+  Simulation helper: `spec/api.md` §9. Certificates and the LP: @sec-lp-and-dual and @sec-lp-certificates.
+  Provenance hash: `spec/README.md` §4.
