@@ -66,9 +66,11 @@ gives the reason and, where one exists, what to do instead. Items are grouped by
     `p[X=1,Y=0|Z=1]`), because the 1.x scheme is ambiguous with 10 or more levels. `from_causaloptim()` returns the rename map.
 15. **Certificates cover what they say.** A validity certificate shows that a *printed term* is a valid bound; a sharpness
     certificate shows that a term is attained at a given $p$. Neither says the *model* is right.
-16. **The engine is a pre-release.** Only the model crate (`co-model`: validation, side assignment, Conditions 1--2 checks, size estimate)
-    is implemented in the repository at the time of writing; the other crates are skeletons. The status column of the
-    [correspondence page](reference/lean-correspondence.qmd) and the card in brackets say which parts are specified but not yet built.
+16. **The engine is a pre-release.**
+    The exact engine is implemented and tested against the golden corpus and causaloptim 1.1.0, and every
+    bound it returns carries re-checkable certificates (@sec-lp-certificates), but the engine itself is
+    not formally verified (item 17). Release status and the per-component status column of the
+    [correspondence page](reference/lean-correspondence.qmd) say what is built.
 
 ## Limits of the formal verification
 

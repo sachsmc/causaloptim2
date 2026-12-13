@@ -1,0 +1,78 @@
+# App tutorial {#sec-tutorial-app}
+
+The desktop and web app is the graphical interface described in @jonzon2023rj: draw the DAG, write the
+query, and watch the symbolic bounds appear. This walkthrough uses the example gallery, which loads the
+published corpus cases from `corpus/cases/` in one click. The same cases are reproduced live in R in
+@sec-gallery.
+
+::: {.callout-note}
+## Screenshots and the engine
+The screenshots below were captured from the production web build with the real WASM engine
+(`app/e2e/screenshots.spec.ts`, run with `SCREENSHOTS=1 pnpm -C app e2e:screenshots`; the status bar
+reads "Engine: wasm"). The capture asserts the numbers it shows before taking each picture: the
+Balke--Pearl solve must give 8 lower and 8 upper terms with the `sharp` badge, and the evaluation on
+the uploaded CSV fixture must give $-1/5$ and $3/5$, exactly as `causaloptim2 eval --exact` does. The
+same numbers are asserted against the corpus in @sec-gallery.
+:::
+
+## The empty shell
+
+Before a project is open, every pane shows a placeholder: the graph editor, the query field, the bounds,
+and the explain drawer. Nothing is computed until a model exists. The status bar already reports the
+engine that will compute: `Engine: wasm`.
+
+![The app shell with no project open.](images/app-empty.png){#fig-app-empty}
+
+## The gallery
+
+The toolbar button `open-gallery` opens the example gallery: twelve curated corpus cases, each with its
+query, its corpus source and its sharpness label. Loading one fills in the graph, the latent set, the
+sides and the query; the model hash in the status bar identifies the case that was loaded.
+
+![The gallery panel open, with the twelve corpus cases listed.](images/app-gallery.png){#fig-app-gallery}
+
+## Load the Balke--Pearl example and solve
+
+Load `iv_ate`, the Balke--Pearl IV model $Z \to X \to Y$ with $X \leftrightarrow Y$ and query
+$p\{Y(X{=}1){=}1\} - p\{Y(X{=}0){=}1\}$, and press *Solve*. The placeholders are replaced by the 8 lower
+and 8 upper terms shown in @sec-gallery, and the sharpness badge reports `sharp` with the two reasons
+`conditions_hold` and `only_r_holds` (Proposition 4, @sachs2023jcgs).
+
+![The Balke--Pearl example loaded from the gallery and solved: 8/8 terms, sharp badge.](images/app-solved.png){#fig-app-solved}
+
+## Explain this step
+
+The `toggle-explain` button opens the explain drawer, which walks through the five steps of
+@sachs2023jcgs (response types, $p = Pq$, the objective $\alpha$, the LP and its dual, the term map) and
+names the Lean declaration behind each step. The fragments behind the panel live in `docs/fragments/` and
+are included verbatim in the [fragments page](reference/fragments.qmd), so the book and the app cannot
+drift.
+
+![The explain drawer open on step 1 (response types).](images/app-explain.png){#fig-app-explain}
+
+## Evaluate on your data
+
+Once a bound is solved, upload a CSV of observed data (or a counts table) and press *Evaluate*: the app
+reads the numeric bounds, the active terms and the violated testable implications without resolving.
+For the Balke--Pearl fixture `app/e2e/fixtures/iv_ate_data.csv` the result is $-1/5$ to $3/5$.
+
+![The solved bound evaluated on the uploaded CSV fixture: lower $-1/5$, upper $3/5$.](images/app-evaluate.png){#fig-app-evaluate}
+
+## What to try next
+
+1. **Every gallery entry.** The gallery carries twelve curated corpus cases
+   (`app/src/gallery/gallery.ts`): the seven reproduced in @sec-gallery plus the monotone IV, the
+   mediation total effect, case--control sampling, the hyperarc vignette and the four-level instrument.
+   Each loads with its query and its corpus source label.
+2. **Share the project.** The share button copies a link of the form `#/p/...` that encodes the whole
+   project; opening it restores the model, the query and the solve. A damaged link never fails silently:
+   it opens with a notice in the status bar.
+
+For the programmatic equivalents of every step above, see the R tutorial (@sec-tutorial-r), the Python
+tutorial (@sec-tutorial-python) and the CLI tutorial (@sec-tutorial-cli).
+
+## Sources {.unnumbered}
+
+* App layout, graph interface and gallery: @jonzon2023rj. Method and sharpness badge: @sachs2023jcgs
+  (Proposition 4); Balke--Pearl setting: @balke1997. Corpus cases and term counts: `corpus/cases/`,
+  reproduced in @sec-gallery.

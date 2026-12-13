@@ -82,8 +82,7 @@ Familiar problems that satisfy the conditions (with the sides chosen appropriate
 ## What is outside
 
 * **Missing worst-case confounding** (Condition 4 fails). Example: unconfounded outcome-dependent sampling, where the sampling
-  indicator $S$ has no arrow from $U_R$ [@gabriel2022ods]. The LP bounds are still **valid**
-  (@sec-relaxations) but not guaranteed sharp.
+  indicator $S$ has no arrow from $U_R$ [@gabriel2022ods]. The LP bounds are still **valid** (@sec-relaxations) but not guaranteed sharp.
 * **Edges from the right to the left** (Condition 1), or an unmeasured cause shared by both sides (Condition 2). Then the linear
   relation of Proposition 2 is not available. The engine either assigns different sides or reports why.
 * **Queries that depend on left-side variation** (`OnlyR` fails), for instance the effect on the treated when the left side is non-empty.

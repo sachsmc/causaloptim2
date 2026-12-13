@@ -1,0 +1,107 @@
+# R tutorial {#sec-tutorial-r}
+
+The R package `causaloptim2` wraps the same exact engine the app uses (@sachs2023jcgs; interface history in
+@jonzon2023rj). Everything below runs, in order, from a fresh R session. Names and argument shapes are
+fixed by `spec/api.md`.
+
+```{r setup, echo=TRUE}
+library(causaloptim2)
+set.seed(1)
+```
+
+## Build a model and solve it
+
+A model is a graph string, a query and, optionally, constraints. The smallest interesting case is the
+confounded binary pair $X \to Y$ with the latent set $\{X, Y\}$ and the average treatment effect:
+
+```{r model}
+m <- model("X -> Y; X <-> Y", query = "ATE(X -> Y)")
+m
+```
+
+`solve()` returns the symbolic bounds and prints them. With one term per side the Manski-style bounds are
+short enough to show in full:
+
+```{r solve}
+b <- solve(m)
+```
+
+The terms are also available as tables, together with the observables and the sharpness label:
+
+```{r terms}
+lower_terms(b)
+upper_terms(b)
+observables(b)
+sharpness(b)
+```
+
+## Evaluate on data
+
+Symbolic bounds become numbers when probabilities are supplied. Use rational inputs (character rationals
+such as `"1/3"`, or the exact draws from `sample_distribution_rational()`) rather than raw doubles: the
+engine is exact, and double-precision draws are usually a hair off the simplex. The two draws below are
+exact by construction:
+
+```{r evaluate}
+p <- sample_distribution_rational(m, n = 3, denominator = 20)
+p
+ev <- evaluate(b, probs = p[1, ])
+ev
+```
+
+`evaluate()` reports the active term on each side and whether the point satisfies the observable
+constraints (the testable implications). It does not assert validity on float draws: pass exact inputs
+when the distinction matters.
+
+## Export
+
+Bounds can be written readably, as LaTeX for a paper, as generated R code, or as JSON. The LaTeX below is
+exactly what @sec-gallery prints for the larger published cases:
+
+```{r latex}
+cat(latex(b))
+```
+
+```{r markdown}
+cat(export(b, "markdown"))
+```
+
+## Certificates and reproducibility
+
+Every bound carries exact certificates. Solve with `certificates = TRUE`, then verify them in exact
+arithmetic. `certificates(b)` also computes the validity and sharpness objects for inspection, and
+`certify_at(b, probs)` mints witnesses at a given data point. The model hash identifies the model (not
+the formatting), so two equivalent model files produce the same string.
+
+```{r certificates}
+b_cert <- solve(m, certificates = TRUE)
+verify_certificate(b_cert)
+certificates(b_cert)
+p0 <- sample_distribution_rational(m, n = 1, denominator = 20)[1, ]
+verify_certificate(certify_at(b_cert, p0), probs = p0)
+model_hash(m)
+provenance(b_cert)$model_hash
+```
+
+Persisting is lossless. `write_bounds()` and `read_bounds()` keep the evaluation, and `same_bounds()`
+compares two results as term sets after canonical normalization:
+
+```{r roundtrip}
+f <- tempfile(fileext = ".json")
+write_bounds(b, f)
+b2 <- read_bounds(f)
+same_bounds(b, b2)
+provenance(b2)$model_hash
+```
+
+## Where to go next
+
+- The Python equivalent of every step above is @sec-tutorial-python; the command-line equivalent is in @sec-tutorial-cli.
+- Published bounds, reproduced live from the corpus, are in @sec-gallery.
+- The methodologist's workflow (new problems, simulation, LP export, LaTeX tables, provenance) is in @sec-workflow.
+- Covariates (cm, ca, co, audits) are in @sec-covariates, with the runnable vignette linked there.
+
+## Sources {.unnumbered}
+
+* Interface and workflow: @jonzon2023rj. Method, guarantees and certificate idea: @sachs2023jcgs
+  (Propositions 1--4; certificates in @sec-lp-certificates). API names: `spec/api.md` §§1--8.

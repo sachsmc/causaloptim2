@@ -1,6 +1,12 @@
 name: Release
 
-# Desktop installers (Tauri) and the GitHub Pages web build.
+# Desktop installers (Tauri). This workflow does NOT deploy to GitHub Pages:
+# docs.yml is the only Pages deploy (book at /, app at /app/, pkgdown at /r/).
+# The WASM engine pkg is built by the separate reusable workflow wasm.yml
+# (called below and by docs.yml); docs.yml must NOT call this workflow, or a
+# manually dispatched Docs run would also run the desktop matrix below
+# (the called workflow inherits the caller's github context, so
+# `workflow_dispatch` would be true and `desktop` would run).
 # Signing is user-managed: no secrets here — see docs/release.md.
 
 on:
@@ -13,12 +19,11 @@ on:
       - "crates/**"
       - "scripts/**"
       - ".github/workflows/release.yml"
+      - ".github/workflows/wasm.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -41,53 +46,10 @@ defaults:
     working-directory: app
 
 jobs:
+  # The WASM engine pkg, built once by the reusable wasm.yml workflow and
+  # shared as the `wasm-pkg` artifact. docs.yml calls wasm.yml directly.
   wasm:
-    name: WASM engine pkg
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: app/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
-      # The channel comes from the root rust-toolchain.toml.
-      - name: Install pinned toolchain
-        working-directory: .
-        run: rustup show active-toolchain || rustup toolchain install
-      - name: Install WASM engine prerequisites (wasi-sdk 34, wasm-bindgen, wasm32 target)
-        working-directory: .
-        run: |
-          rustup target add wasm32-unknown-unknown
-          test -d "$HOME/.local/opt/wasi-sdk-34.0-x86_64-linux" || {
-            mkdir -p "$HOME/.local/opt"
-            curl -sSL -o wasi-sdk.tar.gz \
-              https://github.com/WebAssembly/wasi-sdk/releases/download/wasi-sdk-34/wasi-sdk-34.0-x86_64-linux.tar.gz
-            tar -xzf wasi-sdk.tar.gz -C "$HOME/.local/opt"
-            rm wasi-sdk.tar.gz
-          }
-          # `cargo install` writes to ~/.cargo/bin by default; build_wasm.sh
-          # looks in ~/.local/bin, so install with --root ~/.local.
-          command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.130 --locked --root "$HOME/.local"
-          export PATH="$HOME/.local/bin:$PATH"
-          wasm-bindgen --version
-      - uses: actions/cache@v4
-        with:
-          path: target/wasm-cache
-          key: ${{ runner.os }}-gmp-wasm
-          restore-keys: ${{ runner.os }}-gmp-wasm
-      - run: pnpm install --frozen-lockfile
-      - name: Build the WASM engine pkg (Linux only)
-        run: pnpm build:wasm
-      - uses: actions/upload-artifact@v4
-        with:
-          name: wasm-pkg
-          path: app/packages/engine/pkg
-          if-no-files-found: error
-          retention-days: 90
+    uses: ./.github/workflows/wasm.yml
 
   desktop:
     name: Desktop (${{ matrix.os }})
@@ -146,40 +108,3 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
-  pages:
-    name: Deploy web build to GitHub Pages
-    needs: wasm
-    if: github.ref == 'refs/heads/master'
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-        with:
-          package_json_file: app/package.json
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-          cache: pnpm
-          cache-dependency-path: app/pnpm-lock.yaml
-      - name: Download the WASM engine pkg
-        uses: actions/download-artifact@v4
-        with:
-          name: wasm-pkg
-          path: app/packages/engine/pkg
-      - run: pnpm install --frozen-lockfile
-      # GitHub Pages serves the project under /<repo>/, so the build's base
-      # is the repository name; share links live in the hash (base-free).
-      # build:web (not build) to consume the shared WASM pkg.
-      - name: Build the web bundle under the project sub-path
-        env:
-          VITE_BASE: /${{ github.event.repository.name }}/
-        run: pnpm build:web
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
-        with:
-          path: app/dist
-      - id: deployment
-        uses: actions/deploy-pages@v4

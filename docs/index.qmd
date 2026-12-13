@@ -21,6 +21,9 @@ the machinery (response types, the matrices $P$ and $\alpha$, the LP and its dua
 | covariates | [Covariates](09-covariates.qmd) |
 | what is beyond the original paper | [Extensions](10-extensions.qmd) |
 | what does **not** work | [Limitations](11-limitations.qmd) |
+| how to use the app, in R, in Python, or from the command line | [App tutorial](12-tutorial-app.qmd), [R tutorial](13-tutorial-r.qmd), [Python tutorial](14-tutorial-python.qmd), [CLI tutorial](15-tutorial-cli.qmd) |
+| published bounds reproduced live from the corpus | [Gallery](16-gallery.qmd) |
+| how to write a methods paper with the package (new problem, simulation, certificates, LP, tables, provenance) | [Methods-paper workflow](17-workflow.qmd) |
 | which theorem backs which engine function | [Engine ↔ Lean correspondence](reference/lean-correspondence.qmd) |
 
 ## How claims are backed
@@ -28,8 +31,8 @@ the machinery (response types, the matrices $P$ and $\alpha$, the LP and its dua
 Every statement of a theorem in this book is tagged with its source:
 
 * a **paper result** (for example "Proposition 4 of @sachs2023jcgs"), with the proof in @sachs2023supp;
-* a **Lean declaration** (for example `Bound.proposition4_valid`) that is checked by Lean's kernel in the development
-  @causaloptimlean. Declaration names in code font are links to the corresponding page of the Lean site,
+* a **Lean declaration** (for example `Bound.proposition4_valid`) that is checked by Lean's kernel in the development @causaloptimlean.
+  Declaration names in code font are links to the corresponding page of the Lean site,
   <{{< meta lean-site >}}>;
 * or, where neither exists, an explicit label: **planner's derivation** (a claim of the design document that has no proof
   yet), **design decision** (a choice, with its number D1--D14 from `spec/proposal.md`), or **measured** (an observation from
@@ -41,11 +44,11 @@ each bound it returns carries certificates that can be re-checked exactly (@sec-
 
 ::: {.callout-note}
 ## Status of the software
-At the time of writing, the specification (`spec/`) and the Lean development are complete for what this book describes. Of the
-engine, the model crate (`co-model`: validation, automatic side assignment, Conditions 1--2 checks) is implemented and the other crates
-are skeletons. Statements such as "the engine reports ..." describe the specified behaviour, with the card
-that implements it named in the [correspondence table](reference/lean-correspondence.qmd). Statements about causaloptim
-**1.1.0** describe the existing, working package.
+The engine is implemented: the exact Rust core (`co-model` through `co-cov`), the app, the R and Python
+packages and the CLI. Statements such as "the engine reports ..." describe the running software;
+@sec-tutorial-r, @sec-tutorial-python, @sec-tutorial-cli and @sec-gallery execute it, and the
+correspondence table and the card in brackets say which Lean theorem backs which engine function.
+Statements about causaloptim **1.1.0** describe the existing, working package.
 :::
 
 ## Notation
@@ -69,8 +72,10 @@ Observable probabilities are written $p\{\cdot\}$ for the paper's notation and `
 
 ## Where the book is published and how it is built
 
-The book is a Quarto project in `docs/` of the causaloptim2 repository (`quarto render docs`). It runs no code, so rendering
-needs only Quarto. The pages that must stay in step with the app, the short *explain-mode fragments*, live in
+The book is a Quarto project in `docs/` of the causaloptim2 repository (`quarto render docs`). The
+tutorial, gallery and workflow chapters (12--17) execute R, Python and shell code while rendering, so
+rendering needs the R and Python packages and the CLI (see `.github/workflows/docs.yml`); the theory
+chapters are static. The pages that must stay in step with the app, the short *explain-mode fragments*, live in
 `docs/fragments/` and are included verbatim in the [fragments page](reference/fragments.qmd), so the book and the app cannot
 drift. The Lean correspondence page is generated from the README of the Lean development
 (`docs/tools/gen_lean_docs.py`); `docs/tools/check_docs.py` checks that every Lean declaration listed there is covered.

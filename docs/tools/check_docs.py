@@ -12,6 +12,9 @@
                 cites only keys of references.bib, names only Lean declarations of lean-index.lua, and has no headings.
 4. Links        (needs a rendered book, `quarto render docs`) every relative link and every #fragment in the HTML of
                 the book resolves to an existing file / element id. External links (http, https, mailto) are not fetched.
+                No page contains a pandoc example list (class="example"), which a line starting with @key. produces
+                while dropping the cross-reference or citation it carried. The executed chapters (12-17) must not
+                show "Warning in", "Error in" or "Traceback" in their rendered text.
 
 Exit status 0 when all checks pass.
 """
@@ -57,8 +60,8 @@ def lean_index():
 
 def check_sources(keys):
     chapters = sorted(DOCS.glob("[0-9][0-9]-*.qmd"))
-    if len(chapters) != 11:
-        err(f"expected 11 chapters, found {len(chapters)}")
+    if len(chapters) != 17:
+        err(f"expected 17 chapters, found {len(chapters)}")
     for ch in chapters:
         text = ch.read_text()
         used = cite_keys(text)
@@ -215,7 +218,63 @@ def check_links(book):
             pass
     for u in unresolved:
         err(f"{u}: unresolved cross-reference or citation")
+    check_rendered_chapters(book, pages)
     print(f"links: {len(pages)} pages, {nlinks} internal links/anchors checked, {broken} broken")
+
+
+EXECUTED_CHAPTERS = ("12-tutorial-app", "13-tutorial-r", "14-tutorial-python",
+                     "15-tutorial-cli", "16-gallery", "17-workflow")
+
+
+class Text(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.chunks = []
+
+    def handle_data(self, data):
+        self.chunks.append(data)
+
+
+def check_rendered_chapters(book, pages):
+    """Executed chapters must render cleanly: no pandoc example lists and no
+    R/Python warnings or errors in the output text."""
+    for path, page in pages.items():
+        text = path.read_text(errors="replace")
+        if 'class="example"' in text:
+            err(f"{path.name}: pandoc example list (class=\"example\") in rendered HTML; "
+                "a line starting with @key. was parsed as an example-list marker")
+        if path.name.startswith(EXECUTED_CHAPTERS):
+            t = Text()
+            t.feed(text)
+            visible = " ".join(t.chunks)
+            for marker in ("Warning in", "Error in", "Traceback"):
+                if marker in visible:
+                    err(f"{path.name}: {marker!r} in rendered chapter text (executed code warned or failed)")
+            if path.name == "16-gallery.html":
+                # The two long exports must be in real (collapsed) callouts in
+                # the rendered DOM -- not literal `::: {.callout-note ...}`
+                # text, which is what `results="asis"` output produces when
+                # the Markdown fences lack block separation. Count per section.
+                if "::: {.callout-note" in visible or "{.callout-note" in visible:
+                    err("16-gallery.html: literal callout Markdown in rendered text")
+                for sec in ("sec-gallery-twoivs", "sec-gallery-mr"):
+                    m = re.search(rf'<section id="{sec}"[^>]*>(.*?)(?:<section id="sec-gallery-|\Z)', text, flags=re.S)
+                    body = m.group(1) if m else ""
+                    n_call = len(re.findall(r'class="callout [^"]*callout-note[^"]*"', body))
+                    if n_call < 1:
+                        err(f"16-gallery.html: #{sec} has {n_call} rendered callouts, expected a collapsed one")
+                    elif 'aria-expanded="false"' not in body or 'callout-header' not in body:
+                        err(f"16-gallery.html: #{sec} callout is not initially collapsed")
+                    if 'class="math display"' not in body and "math display" not in body:
+                        err(f"16-gallery.html: #{sec} shows no display math (bounds missing?)")
+                if "overflow-x:auto" not in text:
+                    err("16-gallery.html: long bounds are not in a horizontally scrollable container")
+            if path.name == "17-workflow.html":
+                # The manuscript LaTeX table must be visible in the HTML book
+                # (as a fenced code block), not discarded by results="asis".
+                if "begin{tabular}" not in visible or "toprule" not in visible:
+                    err("17-workflow.html: generated LaTeX table (begin{tabular}/toprule) "
+                        "missing from rendered page")
 
 
 def main():

@@ -30,6 +30,12 @@ book:
         - 09-covariates.qmd
         - 10-extensions.qmd
         - 11-limitations.qmd
+        - 12-tutorial-app.qmd
+        - 13-tutorial-r.qmd
+        - 14-tutorial-python.qmd
+        - 15-tutorial-cli.qmd
+        - 16-gallery.qmd
+        - 17-workflow.qmd
     - references.qmd
   appendices:
     - reference/lean-correspondence.qmd
@@ -53,7 +59,10 @@ format:
       - lean-links.lua
     css: styles.css
 
-# No code is executed by this book: every chapter is static markdown, so `quarto render docs` needs no R, Python or
-# Jupyter. Live-code tutorials belong to card D2.
+# Live-code chapters (D2): the R tutorial (13), the Python tutorial (14), the CLI tutorial (15),
+# the gallery (16) and the methods-paper workflow (17) execute R and Python chunks during the
+# render. Rendering therefore needs the R package `causaloptim2`, a Python `causaloptim2`
+# installation with a Jupyter kernel, and the `causaloptim2` CLI on PATH; the Pages workflow
+# (`.github/workflows/docs.yml`) sets all three up before rendering.
 execute:
-  enabled: false
+  enabled: true

@@ -61,8 +61,7 @@ This matters in two ways.
   them. They are the model's testable implications [@jonzon2023rj].
 * **Why the conditions are needed.** If an arrow from $U_R$ to a right-side variable is missing (Condition 4 fails), the right-side
   response variables are partly independent, which is an *additional, nonlinear* constraint that the LP does not use. A concrete
-  case is unconfounded outcome-dependent sampling [@gabriel2022ods; @sachs2023jcgs, §3]. What happens then is the subject of
-  @sec-relaxations.
+  case is unconfounded outcome-dependent sampling [@gabriel2022ods; @sachs2023jcgs, §3]. What happens then is the subject of @sec-relaxations.
 
 ## Edges within the left side do not matter
 
