@@ -28,18 +28,22 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 co-tauri-cmds = { path = "../../crates/co-tauri-cmds" }
 
-# Non-Linux: the shell ultimately links co-engine -> co-bounds -> co-poly,
-# whose default `gmp` feature needs a system libgmp. Windows runners have
-# none and macOS Homebrew's /opt/homebrew/include is not on the default
-# include path (and a dynamic Homebrew dylib would break D1: no
-# dependencies). The vendored mini-gmp feature (see
-# bindings/python/Cargo.toml) takes precedence over `gmp` under feature
-# unification (crates/co-poly/build.rs), so non-Linux builds are
-# dependency-free; exact arithmetic runs ~8x slower. On Linux the system
-# libgmp (libgmp-dev) keeps full GMP. lrslib stays off on MSVC: it
-# unconditionally includes <unistd.h> (as in bindings/python).
-[target.'cfg(not(target_os = "linux"))'.dependencies]
-co-poly = { path = "../../crates/co-poly", features = ["mini-gmp"] }
+# Exact arithmetic: the shell links co-engine -> co-bounds -> co-poly, whose default
+# `gmp` feature uses full GMP (crates/co-poly/build.rs):
+# * Linux: the system libgmp (libgmp-dev).
+# * macOS / Windows release builds: a static GMP given by GMP_PREFIX, so the bundle has
+#   no runtime dependency (D1). release.yml builds it with scripts/build_gmp_native.sh
+#   (macOS) and vcpkg `gmp:x64-windows-static-md` (Windows). Local macOS builds without
+#   GMP_PREFIX fall back to Homebrew's GMP (dynamic).
+# * `--features mini-gmp`: the vendored mini-gmp instead. No GMP needed at all, but the
+#   exact arithmetic is about 8x slower (a large solve: 1.9 s -> 12 s). It used to be the
+#   default on macOS and Windows, which made those apps slower than the web app.
+[features]
+mini-gmp = ["dep:co-poly", "co-poly/mini-gmp"]
+
+[dependencies.co-poly]
+path = "../../crates/co-poly"
+optional = true
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }

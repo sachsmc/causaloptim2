@@ -181,9 +181,12 @@ when run with `wasm-bindgen --target nodejs` under Node 24. B2's worker package 
   - `--enable-fat` is required for redistributable binaries. Without it, GMP tunes its assembly to the build machine's
     CPU and can crash with SIGILL on users' older CPUs.
   - For wheels, this runs inside cibuildwheel or maturin-action before `maturin build`.
-- **macOS:** the same recipe works with Apple clang.
-- **Windows:** build `libgmp.a` under MSYS2/MinGW (as gmp-mpfr-sys does) and link it into the MSVC binary. If that
-  fails, use vcpkg's `gmp` port or build the `mini-gmp` feature (see Risks).
+- **macOS:** the same recipe works with Apple clang (`scripts/build_gmp_native.sh`; `--enable-fat` only on x86_64,
+  arm64 uses GMP's generic arm64 code).
+- **Windows:** vcpkg's `gmp` port (MSVC for C, clang for the assembly), static library with the dynamic CRT, in
+  `release.yml`. `co-poly/build.rs` also accepts an MSYS2/MinGW `libgmp.a` (the gmp-mpfr-sys route; untested,
+  not used in CI). The `mini-gmp` feature stays as an opt-in fallback only: the macOS and
+  Windows apps shipped with it at first and were slower than the web app.
 - **Python sdists** fall back to the system GMP.
 - **Licensing:** wheels and the app are GPL-2.0-or-later (D2) and ship the GMP and cddlib licence texts.
 

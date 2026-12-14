@@ -1,6 +1,12 @@
 name: Release
-# Triggers: pushes to master that touch the `paths` below (this file included), and a manual
-# run from the Actions tab (workflow_dispatch).
+# Triggers:
+# * a pushed version tag `v*` (e.g. `git tag v0.2.0 && git push origin v0.2.0`): builds
+#   the desktop apps on Linux, macOS and Windows and creates a DRAFT GitHub Release with
+#   the installers attached; review it on the Releases page and press Publish. The tag
+#   must match the app version in app/src-tauri/tauri.conf.json (checked first).
+# * a manual run from the Actions tab (workflow_dispatch): builds the desktop apps as
+#   workflow artifacts only, no release.
+# * pushes to master that touch the `paths` below: build the WASM engine only.
 
 # Desktop installers (Tauri). This workflow does NOT deploy to GitHub Pages:
 # docs.yml is the only Pages deploy (book at /, app at /app/, pkgdown at /r/).
@@ -72,8 +78,8 @@ jobs:
         working-directory: .
         # libgmp-dev: the native shell links co-engine -> co-poly, whose
         # default `gmp` feature needs the system libgmp header on the
-        # default include path (crates/co-poly/build.rs). Non-Linux legs
-        # build with vendored mini-gmp instead (app/src-tauri/Cargo.toml).
+        # default include path (crates/co-poly/build.rs). The macOS and
+        # Windows legs link a static GMP instead (steps below).
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libsoup-3.0-dev libgtk-3-dev \
@@ -94,15 +100,86 @@ jobs:
         with:
           name: wasm-pkg
           path: app/packages/engine/pkg
+      # Full GMP, linked statically, for the macOS and Windows apps (no runtime
+      # dependency, D1). The vendored mini-gmp they used before is about 8x slower,
+      # which made those apps slower than the web app. Recipe:
+      # spec/decisions/wasm.md "Native app (Tauri) and Python wheels (B5)".
+      - name: Cache static GMP
+        if: runner.os != 'Linux'
+        id: gmp-cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/gmp-static
+          # Bump the trailing version when the Windows (vcpkg) recipe below changes.
+          key: ${{ runner.os }}-${{ runner.arch }}-gmp-6.3.0-static-${{ hashFiles('scripts/build_gmp_native.sh') }}-v1
+      # macOS: GMP 6.3.0 from the pinned tarball (Apple clang, assembly on); GMP's
+      # own test suite must pass before the library is used.
+      - name: Static GMP (macOS)
+        if: runner.os == 'macOS'
+        working-directory: .
+        run: |
+          GMP_CHECK=1 bash scripts/build_gmp_native.sh "$RUNNER_TEMP/gmp-static"
+          echo "GMP_PREFIX=$RUNNER_TEMP/gmp-static" >> "$GITHUB_ENV"
+      # Windows/MSVC: GMP does not build with MSVC directly; vcpkg's port does (MSVC
+      # for C, clang for the x86_64 assembly, generic x86_64 code). Static library,
+      # dynamic CRT (/MD, as Rust's MSVC target), release only.
+      - name: Static GMP (Windows, vcpkg)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        working-directory: .
+        run: |
+          $prefix = Join-Path $env:RUNNER_TEMP 'gmp-static'
+          if (-not (Test-Path (Join-Path $prefix 'include\gmp.h'))) {
+            $triplets = Join-Path $env:RUNNER_TEMP 'vcpkg-triplets'
+            New-Item -ItemType Directory -Force $triplets | Out-Null
+            @(
+              'set(VCPKG_TARGET_ARCHITECTURE x64)',
+              'set(VCPKG_CRT_LINKAGE dynamic)',
+              'set(VCPKG_LIBRARY_LINKAGE static)',
+              'set(VCPKG_BUILD_TYPE release)'
+            ) | Set-Content (Join-Path $triplets 'x64-windows-static-md-rel.cmake')
+            $root = Join-Path $env:RUNNER_TEMP 'vcpkg-installed'
+            & "$env:VCPKG_INSTALLATION_ROOT\vcpkg.exe" install gmp:x64-windows-static-md-rel `
+              "--overlay-triplets=$triplets" "--x-install-root=$root"
+            if ($LASTEXITCODE -ne 0) { throw "vcpkg install gmp failed" }
+            New-Item -ItemType Directory -Force (Join-Path $prefix 'include'), (Join-Path $prefix 'lib') | Out-Null
+            Copy-Item (Join-Path $root 'x64-windows-static-md-rel\include\gmp.h') (Join-Path $prefix 'include')
+            Copy-Item (Join-Path $root 'x64-windows-static-md-rel\lib\*gmp*.lib') (Join-Path $prefix 'lib')
+          }
+          Get-ChildItem -Recurse $prefix | Select-Object FullName, Length
+          "GMP_PREFIX=$prefix" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: app/src-tauri
+      # A release's installers are named after the app version, so the tag must agree.
+      - name: Tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          app=$(node -p "require('./src-tauri/tauri.conf.json').version")
+          tag=${GITHUB_REF_NAME#v}
+          if [[ $app != "$tag" ]]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match app version $app (app/src-tauri/tauri.conf.json); bump the version or fix the tag"
+            exit 1
+          fi
       - run: pnpm install --frozen-lockfile
+      # The shell's tests route real compile/solve/evaluate requests through the Tauri
+      # IPC to the native engine: a check that the GMP linked above computes correctly.
+      - name: Shell tests (native engine)
+        working-directory: app/src-tauri
+        run: cargo test
       # beforeBuildCommand override: pnpm build would rebuild the WASM pkg
       # with the GNU-only build_wasm.sh, which cannot run on Windows/macOS.
       # build:web skips build:wasm and consumes the downloaded pkg.
       - name: Tauri build (release bundles for this OS)
         run: pnpm tauri build --config '{"build":{"beforeBuildCommand":"pnpm build:web"}}'
+      # The bundled app must not load GMP from the system (Homebrew) at run time.
+      - name: Check the app links GMP statically (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          bin=$(ls src-tauri/target/release/bundle/macos/*.app/Contents/MacOS/* | head -1)
+          otool -L "$bin"
+          if otool -L "$bin" | grep -i gmp; then echo "::error::$bin links a dynamic GMP"; exit 1; fi
       - uses: actions/upload-artifact@v4
         with:
           name: causaloptim2-${{ matrix.os }}
@@ -110,3 +187,41 @@ jobs:
           if-no-files-found: error
           retention-days: 90
 
+  # Tag pushes only: collect the installers from the three desktop builds and create a
+  # draft release (never published automatically). Re-running for the same tag replaces
+  # the draft's files.
+  publish:
+    name: Draft GitHub Release
+    needs: desktop
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: causaloptim2-*
+          path: bundles
+      - name: Collect installers
+        run: |
+          mkdir -p dist
+          find bundles -type f \( -name '*.AppImage' -o -name '*.deb' -o -name '*.dmg' \
+            -o -name '*.msi' -o -name '*-setup.exe' \) -exec cp {} dist/ \;
+          ls -la dist
+          test -n "$(ls dist)" || { echo "::error::no installers found"; exit 1; }
+          (cd dist && sha256sum * > sha256sums.txt && cat sha256sums.txt)
+      - name: Create or update the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/* --clobber
+          else
+            gh release create "$TAG" dist/* --draft --verify-tag --generate-notes \
+              --title "causaloptim2 $TAG"
+          fi

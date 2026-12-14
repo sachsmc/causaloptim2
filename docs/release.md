@@ -12,6 +12,27 @@ therefore GPL-2.0-or-later (see `LICENSING.md`).
 | --- | ------- | ---------------- |
 | `wasm` | any trigger of the workflow (the job delegates to the reusable `wasm.yml`, which `docs.yml` also calls directly) | `wasm-pkg` artifact: the platform-independent WASM engine pkg (`app/packages/engine/pkg`), built once on Linux |
 | `desktop` | `v*` tags, `workflow_dispatch` (needs `wasm`) | `causaloptim2-<os>` artifact per OS: Linux AppImage + `.deb`, Windows NSIS + MSI, macOS DMG (universal on demand, see below) |
+| `publish` | `v*` tags only (needs `desktop`) | a **draft** GitHub Release for the tag with every installer and `sha256sums.txt` attached |
+
+## Cutting a release
+
+1. Set the new version in `app/src-tauri/tauri.conf.json` (it names the
+   installers; keep `app/src-tauri/Cargo.toml` and `app/package.json` in step)
+   and commit.
+2. Tag and push the tag:
+
+   ```sh
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+
+3. The workflow first checks that the tag equals the `tauri.conf.json` version
+   (it stops otherwise), builds the three desktop apps, and creates a draft
+   release with generated notes. Review it under *Releases*, edit the notes,
+   and press **Publish**. Re-running the workflow for the tag replaces the
+   draft's files.
+
+Builds from a plain push to master or a manual run never create a release.
 
 GitHub Pages is deployed only by `.github/workflows/docs.yml`, which publishes
 one site: the book at `https://<owner>.github.io/<repo>/`, the web app under
@@ -40,12 +61,25 @@ runs on Windows or macOS. On Windows the workflow's bash steps run under
 Git Bash only via the `wasm` job's Linux runner; no bash runs on Windows.
 
 Native GMP: the shell links `co-tauri-cmds` → `co-engine` → `co-poly`
-(default `gmp` feature = system libgmp). On Linux the workflow installs
-`libgmp-dev`. On non-Linux, `app/src-tauri/Cargo.toml` enables co-poly's
-vendored `mini-gmp` feature under `cfg(not(target_os = "linux"))`, which
-takes precedence over `gmp` under feature unification — the same approach as
-`bindings/python/Cargo.toml` — so the Windows and macOS builds need no system
-GMP and ship with no dynamic dependency (D1).
+(default `gmp` feature = full GMP). On Linux the workflow installs
+`libgmp-dev` and links the system libgmp. The macOS and Windows legs link a
+**static** GMP 6.3.0 through `GMP_PREFIX`, so the bundles have no runtime
+dependency (D1):
+
+* macOS: `scripts/build_gmp_native.sh` builds the pinned tarball (the same
+  sha256 as the WASM build) with `--enable-static --disable-shared --with-pic`
+  (plus `--enable-fat` on x86_64, so the assembly never assumes the build
+  machine's CPU) and runs GMP's `make check` before use. A final step fails the
+  job if `otool -L` shows the app loading a GMP dylib.
+* Windows: vcpkg's `gmp` port with an overlay triplet (x64, static library,
+  dynamic CRT to match Rust's MSVC target, release only).
+
+Both are cached (`actions/cache`, key: GMP version + script hash + a recipe
+version to bump by hand). Before bundling, `cargo test` in `app/src-tauri`
+runs real compile/solve/evaluate requests through the Tauri IPC against the
+linked GMP. The vendored mini-gmp, which these legs used before, is exact but
+about 8× slower, which made the macOS and Windows apps slower than the web
+app; it remains available as `--features mini-gmp` for builds without GMP.
 
 One-time repository setting for the Pages deploy: Settings → Pages → Source:
 **GitHub Actions**. Without it `actions/deploy-pages` has no Pages
@@ -64,6 +98,22 @@ On Linux the bundle lands in `app/src-tauri/target/release/bundle/`
 first (WASM engine + web bundle), so the WASM prerequisites above apply
 locally too. To build without rebuilding the WASM engine (CI path), use
 `pnpm -C app tauri build --config '{"build":{"beforeBuildCommand":"pnpm build:web"}}'`.
+
+GMP for local builds: Linux needs `libgmp-dev`. On macOS, `brew install gmp`
+is enough for a build you run yourself (build.rs finds Homebrew's GMP and
+links it dynamically); for a bundle you give to others, build the static
+library first and point `GMP_PREFIX` at it:
+
+```sh
+bash scripts/build_gmp_native.sh "$HOME/.cache/gmp-static"
+GMP_PREFIX="$HOME/.cache/gmp-static" pnpm -C app tauri build
+```
+
+On Windows, install the static library with vcpkg
+(`vcpkg install gmp:x64-windows-static-md`) and set `GMP_PREFIX` to
+`<vcpkg>\installed\x64-windows-static-md`. Without GMP at all,
+`pnpm -C app tauri build --features mini-gmp` uses the vendored mini-gmp
+(about 8× slower solves).
 
 ## Signing: user-managed, no secrets in the repo
 
@@ -131,4 +181,6 @@ pnpm -C app tauri build --target universal-apple-darwin
 
 The workflow builds the macOS job as a single-arch (native runner) build by
 default; run the command above on a macOS runner when you want a universal
-DMG.
+DMG. The static GMP from `scripts/build_gmp_native.sh` is single-arch, so a
+universal build needs one GMP per architecture merged with `lipo` (or
+`--features mini-gmp`).

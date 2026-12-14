@@ -101,6 +101,36 @@ fn main() {
     b.include(&gen).include(&cdd).define("GMPRATIONAL", None);
 
     let gmp_prefix = env::var("GMP_PREFIX").ok().filter(|s| !s.is_empty());
+    let msvc = env::var("CARGO_CFG_TARGET_ENV").as_deref() == Ok("msvc");
+    // Without GMP_PREFIX, full GMP comes from the system. Two platforms need help:
+    // * macOS: Homebrew's GMP is not on Apple clang's default search paths. Use it for
+    //   local builds (the binary then needs Homebrew's libgmp dylib at run time; release
+    //   builds set GMP_PREFIX to a static GMP, see scripts/build_gmp_native.sh).
+    // * Windows/MSVC: there is no system GMP; fail early with the two ways out instead of
+    //   a missing-header error deep inside cddlib.
+    let mut system_gmp_dirs: Option<PathBuf> = None;
+    if !mini && gmp_prefix.is_none() && !target.starts_with("wasm32") {
+        if env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("macos") {
+            system_gmp_dirs = ["/opt/homebrew/opt/gmp", "/usr/local/opt/gmp"]
+                .iter()
+                .map(PathBuf::from)
+                .find(|p| p.join("include/gmp.h").is_file());
+            if let Some(p) = &system_gmp_dirs {
+                println!(
+                    "cargo:warning=co-poly: using Homebrew GMP at {} (dynamic). Set GMP_PREFIX to a static GMP (scripts/build_gmp_native.sh) for a redistributable build.",
+                    p.display()
+                );
+            }
+        } else if msvc {
+            panic!(
+                "co-poly: the `gmp` feature on Windows/MSVC needs GMP_PREFIX pointing at a static \
+                 GMP (include/gmp.h and lib/gmp.lib), e.g. from vcpkg: \
+                 `vcpkg install gmp:x64-windows-static-md`, then \
+                 GMP_PREFIX=<vcpkg>/installed/x64-windows-static-md. Alternatively enable \
+                 co-poly's `mini-gmp` feature (exact, no dependency, about 8x slower)."
+            );
+        }
+    }
     if mini {
         let mg = crate_dir.join("vendor/mini-gmp");
         // csrc/mini/gmp.h is a stand-in that includes mini-gmp.h and mini-mpq.h, so the
@@ -109,24 +139,43 @@ fn main() {
         b.file(mg.join("mini-gmp.c")).file(mg.join("mini-mpq.c"));
     } else if let Some(p) = &gmp_prefix {
         b.include(Path::new(p).join("include"));
+    } else if let Some(p) = &system_gmp_dirs {
+        b.include(p.join("include"));
     }
     // lrslib first: with `mini-gmp` it needs the mini-gmp objects in libcopolycdd, and static
     // archives are searched in link order.
     if env::var("CARGO_FEATURE_LRS").is_ok() {
-        build_lrs(&crate_dir, &out, &target, mini, gmp_prefix.as_deref());
+        // lrslib only needs GMP's header location; Homebrew's works as well as a prefix.
+        let lrs_gmp = gmp_prefix
+            .clone()
+            .or_else(|| system_gmp_dirs.as_ref().map(|p| p.display().to_string()));
+        build_lrs(&crate_dir, &out, &target, mini, lrs_gmp.as_deref());
     }
     b.compile("copolycdd");
 
     if !mini {
         match &gmp_prefix {
             Some(p) => {
-                println!(
-                    "cargo:rustc-link-search=native={}",
-                    Path::new(p).join("lib").display()
-                );
-                println!("cargo:rustc-link-lib=static=gmp");
+                let lib = Path::new(p).join("lib");
+                println!("cargo:rustc-link-search=native={}", lib.display());
+                // MSVC looks for `<name>.lib`: vcpkg installs `gmp.lib` (some versions
+                // `libgmp.lib`); an MSYS2/MinGW build is `libgmp.a`. Elsewhere `libgmp.a`.
+                if msvc && !lib.join("gmp.lib").is_file() {
+                    if lib.join("libgmp.lib").is_file() {
+                        println!("cargo:rustc-link-lib=static=libgmp");
+                    } else {
+                        println!("cargo:rustc-link-lib=static:+verbatim=libgmp.a");
+                    }
+                } else {
+                    println!("cargo:rustc-link-lib=static=gmp");
+                }
             }
-            None => println!("cargo:rustc-link-lib=gmp"),
+            None => {
+                if let Some(p) = &system_gmp_dirs {
+                    println!("cargo:rustc-link-search=native={}", p.join("lib").display());
+                }
+                println!("cargo:rustc-link-lib=gmp");
+            }
         }
     }
 }
