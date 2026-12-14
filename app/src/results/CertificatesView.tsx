@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getEngine } from '../engine';
 import type { BoundResult, Certificates } from '../model/types';
 import { defaultProbabilities } from './probs';
+import { useElapsed } from './useElapsed';
 
 function asCertificates(value: unknown): Certificates | null {
   if (!value || typeof value !== 'object') return null;
@@ -21,19 +22,45 @@ export function CertificatesView({
   result: BoundResult;
   dataProbabilities: Record<string, string> | null;
 }) {
-  const [fetched, setFetched] = useState<Certificates | null>(null);
+  // Fetched certificates are tagged with the result they belong to, so a new solve
+  // never shows another result's certificates.
+  const [fetched, setFetched] = useState<{ for: BoundResult; certs: Certificates } | null>(null);
   const [witness, setWitness] = useState<Certificates | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ for: BoundResult; since: number } | null>(null);
+  const controller = useRef<AbortController | null>(null);
+  const computing = pending?.for === result;
+  const elapsed = useElapsed(computing ? (pending?.since ?? null) : null);
 
-  const certs = result.certificates ?? fetched;
+  // Abandon an in-flight computation when the view unmounts.
+  useEffect(() => () => controller.current?.abort(), []);
+
+  const certs = result.certificates ?? (fetched?.for === result ? fetched.certs : null);
   const parameterized = Object.keys(result.parameters ?? {}).length > 0;
 
   async function compute() {
     setError(null);
-    const res = await getEngine().certificates({ bounds: result });
+    controller.current?.abort();
+    const c = new AbortController();
+    controller.current = c;
+    const forResult = result;
+    setPending({ for: forResult, since: Date.now() });
+    const res = await getEngine().certificates({ bounds: forResult }, undefined, {
+      signal: c.signal,
+    });
+    if (controller.current !== c) return;
+    controller.current = null;
+    setPending(null);
+    if (c.signal.aborted) return;
     const parsed = res.ok ? asCertificates(res.result) : null;
-    if (parsed) setFetched(parsed);
+    if (parsed) setFetched({ for: forResult, certs: parsed });
     else setError(res.diagnostics[0]?.message ?? 'Certificate computation failed.');
+  }
+
+  function cancel() {
+    controller.current?.abort();
+    controller.current = null;
+    setPending(null);
   }
 
   async function witnessAtData() {
@@ -53,7 +80,7 @@ export function CertificatesView({
           Certificates are not available for parameterized results.
         </p>
       )}
-      {!parameterized && !certs && (
+      {!parameterized && !certs && !computing && (
         <p>
           No certificates were computed with this solve.{' '}
           <button
@@ -63,6 +90,15 @@ export function CertificatesView({
             data-testid="compute-certificates"
           >
             Compute certificates
+          </button>
+        </p>
+      )}
+      {!parameterized && !certs && computing && (
+        <p data-testid="certificates-pending">
+          <progress aria-label="Computing certificates" /> Computing certificates…{' '}
+          {Math.floor(elapsed / 1000)} s{' '}
+          <button type="button" className="btn" onClick={cancel} data-testid="cancel-certificates">
+            Cancel
           </button>
         </p>
       )}

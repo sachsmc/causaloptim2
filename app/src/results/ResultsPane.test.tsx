@@ -59,4 +59,66 @@ describe('ResultsPane', () => {
     expect(screen.getByTestId('eval-upper')).toHaveTextContent('1/2');
     expect(screen.getByTestId('evaluation-valid')).toBeInTheDocument();
   });
+
+  it('solves without certificates by default and shows an honest progress line', async () => {
+    if (!bp) throw new Error('missing balke-pearl example');
+    const user = userEvent.setup();
+    const mock = createMockEngine({ stepDelayMs: 0 });
+    let release: () => void = () => undefined;
+    const seen: unknown[] = [];
+    setEngine({
+      ...mock,
+      // The WASM worker reports only the initial `construct` step at fraction 0.
+      async solve(model, options, opts) {
+        seen.push(options);
+        opts?.onProgress?.({ type: 'progress', phase: 'construct', fraction: 0 });
+        await new Promise<void>((r) => (release = r));
+        return mock.solve(model, options);
+      },
+    });
+    render(<ResultsPane />);
+    useProject.setState({ doc: bp.model });
+    expect(screen.getByTestId('certificates-toggle')).not.toBeChecked();
+    await user.click(screen.getByTestId('solve'));
+    expect(seen[0]).toMatchObject({ certificates: false });
+    // No stage name that would stay on screen for the whole solve: "Solving…" + elapsed.
+    await waitFor(() => expect(screen.getByTestId('solve-status')).toHaveTextContent('Solving…'));
+    expect(screen.getByTestId('solve-status')).not.toHaveTextContent('Constructing');
+    expect(screen.getByTestId('solve-elapsed')).toHaveTextContent('0 s');
+    expect(screen.getByTestId('solve-progress')).not.toHaveAttribute('value');
+    release();
+    await waitFor(() => expect(screen.getByTestId('sharpness')).toHaveTextContent('sharp'));
+  });
+
+  it('computes certificates on demand for a solved result', async () => {
+    if (!bp) throw new Error('missing balke-pearl example');
+    const user = userEvent.setup();
+    const mock = createMockEngine({ stepDelayMs: 0 });
+    let release: () => void = () => undefined;
+    const certs = {
+      validity: [{ bound: 'lower', term: 0, dual: {} }],
+      sharpness: [],
+    };
+    setEngine({
+      ...mock,
+      async certificates() {
+        await new Promise<void>((r) => (release = r));
+        return { api_version: '1', ok: true, result: certs, diagnostics: [] };
+      },
+    });
+    render(<ResultsPane />);
+    useProject.setState({ doc: bp.model });
+    await user.click(screen.getByTestId('solve'));
+    await waitFor(() => expect(screen.getByTestId('compute-certificates')).toBeInTheDocument());
+    await user.click(screen.getByTestId('compute-certificates'));
+    expect(screen.getByTestId('certificates-pending')).toHaveTextContent('Computing certificates');
+    expect(screen.getByTestId('cancel-certificates')).toBeInTheDocument();
+    release();
+    await waitFor(() => expect(screen.getByTestId('cert-validity-lower-0')).toHaveTextContent('✓'));
+
+    // A new solve gives a new result: the fetched certificates do not carry over.
+    await user.click(screen.getByTestId('solve'));
+    await waitFor(() => expect(screen.getByTestId('compute-certificates')).toBeInTheDocument());
+    expect(screen.queryByTestId('certificates-table')).not.toBeInTheDocument();
+  });
 });

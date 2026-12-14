@@ -10,6 +10,10 @@ export interface AnalysisState {
   compile: { result: CompileResult | null; diagnostics: Diagnostic[]; pending: boolean };
   solve: {
     status: SolveStatus;
+    /** `Date.now()` when the running solve started (for the elapsed-time display). */
+    startedAt: number | null;
+    /** Whether the running solve also computes certificates. */
+    withCertificates: boolean;
     phase: Phase | null;
     fraction: number;
     result: BoundResult | null;
@@ -26,6 +30,8 @@ let solveController: AbortController | null = null;
 
 const idleSolve: AnalysisState['solve'] = {
   status: 'idle',
+  startedAt: null,
+  withCertificates: false,
   phase: null,
   fraction: 0,
   result: null,
@@ -61,7 +67,14 @@ export const useAnalysis = create<AnalysisState>((set) => ({
     solveController?.abort();
     const controller = new AbortController();
     solveController = controller;
-    set({ solve: { ...idleSolve, status: 'running' } });
+    set({
+      solve: {
+        ...idleSolve,
+        status: 'running',
+        startedAt: Date.now(),
+        withCertificates: solveOptions?.certificates ?? false,
+      },
+    });
     const res = await getEngine().solve(
       doc,
       {

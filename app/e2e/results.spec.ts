@@ -94,8 +94,10 @@ test.describe('results panes (A4)', () => {
       });
     }
 
-    // Certificates: every term has a validity ✓ (solved with certificates on).
-    await expect(page.getByTestId('cert-validity-lower-0')).toHaveText('✓');
+    // Certificates are off by default (they cost several times the solve); compute them
+    // on demand from the result. Every term has a validity ✓.
+    await page.getByTestId('compute-certificates').click();
+    await expect(page.getByTestId('cert-validity-lower-0')).toHaveText('✓', { timeout: 60_000 });
     await expect(page.getByTestId('cert-validity-upper-7')).toHaveText('✓');
 
     // CSV upload → numbers equal `causaloptim2 eval --exact` on the fixture.
