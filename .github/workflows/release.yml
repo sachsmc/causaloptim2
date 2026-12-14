@@ -182,6 +182,8 @@ jobs:
       # with the GNU-only build_wasm.sh, which cannot run on Windows/macOS.
       # build:web skips build:wasm and consumes the downloaded pkg.
       - name: Tauri build (release bundles for this OS)
+        # bash on every OS: PowerShell strips the inner double quotes from the JSON.
+        shell: bash
         run: pnpm tauri build --config '{"build":{"beforeBuildCommand":"pnpm build:web"}}'
       # The bundled app must not load GMP from the system (Homebrew) at run time.
       - name: Check the app links GMP statically (macOS)
