@@ -1,0 +1,908 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.37">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>5&nbsp; The linear program and its dual – causaloptim2: methods, theory and limits</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./06-valid-vs-sharp.html" rel="next">
+<link href="./04-queries.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-7f8f88aac4f3542376d5c11b86a4c14d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-c9f0deff047fd20caa10f6bd333e3822.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-what-bounds-are.html">Theory</a></li><li class="breadcrumb-item"><a href="./05-lp-and-dual.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">causaloptim2: methods, theory and limits</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About this book</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Theory</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-what-bounds-are.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What bounds are and when to use them</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-response-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Response functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-linear-relations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear relations between observed and unobserved distributions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-queries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Queries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-lp-and-dual.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-valid-vs-sharp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-admissible-class.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The admissible class and its limits</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-relaxations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Relaxations: what happens outside the class (Corollary 2)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-covariates.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Covariates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-extensions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Extensions and future work</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-limitations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Limitations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-tutorial-app.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">App tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-tutorial-r.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">R tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-tutorial-python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Python tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-tutorial-cli.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">CLI tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./16-gallery.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Gallery of known bounds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./17-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Methods-paper workflow</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/lean-correspondence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Engine ↔︎ Lean correspondence</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/fragments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Explain-mode fragments</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#the-lp" id="toc-the-lp" class="nav-link active" data-scroll-target="#the-lp"><span class="header-section-number">5.1</span> The LP</a></li>
+  <li><a href="#why-a-symbolic-answer-the-dual" id="toc-why-a-symbolic-answer-the-dual" class="nav-link" data-scroll-target="#why-a-symbolic-answer-the-dual"><span class="header-section-number">5.2</span> Why a symbolic answer: the dual</a>
+  <ul class="collapse">
+  <li><a href="#how-big" id="toc-how-big" class="nav-link" data-scroll-target="#how-big"><span class="header-section-number">5.2.1</span> How big</a></li>
+  </ul></li>
+  <li><a href="#what-each-term-means" id="toc-what-each-term-means" class="nav-link" data-scroll-target="#what-each-term-means"><span class="header-section-number">5.3</span> What each term means</a></li>
+  <li><a href="#sec-lp-certificates" id="toc-sec-lp-certificates" class="nav-link" data-scroll-target="#sec-lp-certificates"><span class="header-section-number">5.4</span> Certificates and exactness</a></li>
+  <li><a href="#other-ways-to-the-same-bounds" id="toc-other-ways-to-the-same-bounds" class="nav-link" data-scroll-target="#other-ways-to-the-same-bounds"><span class="header-section-number">5.5</span> Other ways to the same bounds</a></li>
+  <li><a href="#cost" id="toc-cost" class="nav-link" data-scroll-target="#cost"><span class="header-section-number">5.6</span> Cost</a></li>
+  <li><a href="#sources" id="toc-sources" class="nav-link" data-scroll-target="#sources">Sources</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-what-bounds-are.html">Theory</a></li><li class="breadcrumb-item"><a href="./05-lp-and-dual.html"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-lp-and-dual" class="quarto-section-identifier"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>With <span class="math inline">\(P\)</span> (<a href="03-linear-relations.html" class="quarto-xref"><span>Chapter 3</span></a>) and <span class="math inline">\(\alpha\)</span> (<a href="04-queries.html" class="quarto-xref"><span>Chapter 4</span></a>) in hand, the bounds are the optimal values of a linear program in <span class="math inline">\(q\)</span>.</p>
+<section id="the-lp" class="level2" data-number="5.1">
+<h2 data-number="5.1" class="anchored" data-anchor-id="the-lp"><span class="header-section-number">5.1</span> The LP</h2>
+<p>For observed (conditional) probabilities <span class="math inline">\(p\)</span>, a query <span class="math inline">\(\alpha^\top q\)</span>, and optional extra linear constraints <span class="math inline">\(Bq \ge d\)</span> on <span class="math inline">\(q\)</span> (assumptions on the response functions that a DAG cannot express):</p>
+<p><span class="math display">\[
+\begin{aligned}
+\text{lower bound} \;=\; \min_q \;&amp; \alpha^\top q \\
+\text{subject to}\;&amp; P q = p, \quad B q \ge d, \quad q \ge 0, \quad \mathbf 1^\top q = 1 ,
+\end{aligned}
+\]</span></p>
+<p>and the <strong>upper bound</strong> is the corresponding maximum <span class="citation" data-cites="sachs2023jcgs">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 5</a>)</span>. The constraint set is a bounded convex polytope, so the optimum exists; compactness of the feasible set is <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___isCompact_feasibleSet" class="lean-decl" title="Lean: CausalOptim.Bound.isCompact_feasibleSet"><code>Bound.isCompact_feasibleSet</code></a> in Lean, and the optimal values are <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___lowerBound" class="lean-decl" title="Lean: CausalOptim.Bound.lowerBound"><code>Bound.lowerBound</code></a> and <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___upperBound" class="lean-decl" title="Lean: CausalOptim.Bound.upperBound"><code>Bound.upperBound</code></a>. If no <span class="math inline">\(q\)</span> is feasible, the observed <span class="math inline">\(p\)</span> cannot have been generated by the model: it violates an <em>observable constraint</em> (<a href="03-linear-relations.html" class="quarto-xref"><span>Chapter 3</span></a>), and the engine reports that instead of a bound.</p>
+<p>Every feasible <span class="math inline">\(q\)</span> is a distribution of the response types that is <strong>consistent with the data and the assumptions</strong>, and by Proposition 2 every such <span class="math inline">\(q\)</span> is realized by a model compatible with the DAG. The bounds are therefore the smallest and largest values of the query over all models that fit. This is the argument behind Proposition 4 (<a href="06-valid-vs-sharp.html" class="quarto-xref"><span>Chapter 6</span></a>).</p>
+</section>
+<section id="why-a-symbolic-answer-the-dual" class="level2" data-number="5.2">
+<h2 data-number="5.2" class="anchored" data-anchor-id="why-a-symbolic-answer-the-dual"><span class="header-section-number">5.2</span> Why a symbolic answer: the dual</h2>
+<p>Solving the LP at a given data set is routine and the engine does it exactly (<code>solve_at()</code>). To get an expression valid for <strong>all</strong> <span class="math inline">\(p\)</span>, the paper uses the dual. Attach multipliers <span class="math inline">\(y_p\)</span> (free) to <span class="math inline">\(Pq = p\)</span>, <span class="math inline">\(y_B \ge 0\)</span> to <span class="math inline">\(Bq \ge d\)</span>, and <span class="math inline">\(y_1\)</span> (free) to <span class="math inline">\(\mathbf 1^\top q = 1\)</span>. The dual of the lower-bound problem is</p>
+<p><span class="math display">\[
+\max_{y}\; d^\top y_B + y_1 + p^\top y_p
+\quad\text{subject to}\quad P^\top y_p + B^\top y_B + \mathbf 1\, y_1 \;\le\; \alpha, \quad y_B \ge 0 .
+\]</span></p>
+<p>(The paper writes the same program with the multipliers stacked into one vector; <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span> §5. The upper bound is the dual of <span class="math inline">\(\max \alpha^\top q\)</span>, equivalently of <span class="math inline">\(\min(-\alpha)^\top q\)</span>.)</p>
+<p>The point is that <strong>the dual feasible region does not involve <span class="math inline">\(p\)</span></strong>. Data enter only in the objective, linearly. For feasible <span class="math inline">\(p\)</span>, strong duality makes the dual optimum equal to the primal optimum, and the optimum of a linear objective over a polyhedron is attained at a vertex. Hence</p>
+<p><span class="math display">\[
+L(p) \;=\; \max_{\bar y \in \operatorname{vert}(\mathcal D)}\; \big(d^\top \bar y_B + \bar y_1 + p^\top \bar y_p\big),
+\]</span></p>
+<p>a <strong>maximum of finitely many expressions that are affine in <span class="math inline">\(p\)</span></strong>, one per vertex <span class="math inline">\(\bar y\)</span> of the dual polyhedron <span class="math inline">\(\mathcal D\)</span>; the upper bound is the minimum of finitely many expressions in the same way. This is what the printed bounds look like:</p>
+<pre><code>lower bound = MAX { term_1, term_2, ..., term_k }
+upper bound = MIN { term_1, ..., term_m }</code></pre>
+<p>The vertices are computed once, symbolically, by vertex enumeration with the double description method <span class="citation" data-cites="motzkin1953 fukuda2018">(<a href="references.html#ref-motzkin1953" role="doc-biblioref">Motzkin et al. 1953</a>; <a href="references.html#ref-fukuda2018" role="doc-biblioref">Fukuda 2018</a>)</span> on the dual’s H-representation, using <strong>exact rational</strong> arithmetic. The result has no data in it, so it is reusable for any data set and in any stratum.</p>
+<section id="how-big" class="level3" data-number="5.2.1">
+<h3 data-number="5.2.1" class="anchored" data-anchor-id="how-big"><span class="header-section-number">5.2.1</span> How big</h3>
+<p>The number of terms depends on the model and can be large. For instrumental-variable models in causaloptim 1.1.0 (<em>measured</em>, <code>spec/proposal.md</code> §1.3):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Model</th>
+<th style="text-align: right;"><span class="math inline">\(\aleph_R\)</span></th>
+<th style="text-align: right;">observed probabilities</th>
+<th style="text-align: right;">terms, lower / upper</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>binary instrument</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">8</td>
+<td style="text-align: right;">8 / 8</td>
+</tr>
+<tr class="even">
+<td>ternary instrument</td>
+<td style="text-align: right;">32</td>
+<td style="text-align: right;">12</td>
+<td style="text-align: right;">39 / 39</td>
+</tr>
+<tr class="odd">
+<td>two binary instruments</td>
+<td style="text-align: right;">64</td>
+<td style="text-align: right;">16</td>
+<td style="text-align: right;">112 / 112</td>
+</tr>
+<tr class="even">
+<td>ternary instrument and exposure</td>
+<td style="text-align: right;">216</td>
+<td style="text-align: right;">18</td>
+<td style="text-align: right;">165 / 165</td>
+</tr>
+</tbody>
+</table>
+<p>The paper reports the same 112 vertices for two instruments and calls that expression “too long to be presented simply” <span class="citation" data-cites="sachs2023jcgs">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 6.2</a>)</span>. In causaloptim2 the engine can <em>prune</em> terms that never attain the max over the observable polytope (LP-based dominance pruning, <code>prune = TRUE</code>), which shortens the output without changing it at any feasible <span class="math inline">\(p\)</span>.</p>
+</section>
+</section>
+<section id="what-each-term-means" class="level2" data-number="5.3">
+<h2 data-number="5.3" class="anchored" data-anchor-id="what-each-term-means"><span class="header-section-number">5.3</span> What each term means</h2>
+<p>Each term is a <strong>dual feasible vector</strong>: it certifies a lower bound that is valid whatever the data are. That is <em>weak duality</em>. For any dual feasible <span class="math inline">\(\bar y\)</span> and any feasible <span class="math inline">\(q\)</span>, <span class="math display">\[
+d^\top \bar y_B + \bar y_1 + p^\top \bar y_p \;\le\; \alpha^\top q .
+\]</span> Lean proves it for every dual-feasible vector, not just vertices: <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___dual_certificate_le_lowerBound" class="lean-decl" title="Lean: CausalOptim.Bound.dual_certificate_le_lowerBound"><code>Bound.dual_certificate_le_lowerBound</code></a> and <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___upperBound_le_dual_certificate" class="lean-decl" title="Lean: CausalOptim.Bound.upperBound_le_dual_certificate"><code>Bound.upperBound_le_dual_certificate</code></a> (the certificates are linear in <span class="math inline">\(p\)</span> and <span class="math inline">\(d\)</span>). The best certificate equals the exact bound, by tightness (<a href="06-valid-vs-sharp.html" class="quarto-xref"><span>Chapter 6</span></a>). The Lean development does not prove that the optimum is <em>a finite max over vertices</em>; the vertex form is computed by the engine and each term’s validity is certified (next section).</p>
+</section>
+<section id="sec-lp-certificates" class="level2" data-number="5.4">
+<h2 data-number="5.4" class="anchored" data-anchor-id="sec-lp-certificates"><span class="header-section-number">5.4</span> Certificates and exactness</h2>
+<p>Because the arithmetic is exact, each bound can be accompanied by certificates that anyone can re-check without trusting the solver (card C1; <code>spec/api.md</code> §7).</p>
+<ul>
+<li><strong>Validity certificate</strong> for a term: the dual vector. Checking is dual feasibility, a finite set of rational inequalities.</li>
+<li><strong>Sharpness certificate</strong>: a primal <span class="math inline">\(q\)</span> (response-type distribution) that attains the term at a given <span class="math inline">\(p\)</span>. Checking is primal feasibility and a dot product.</li>
+<li><code>verify_certificate()</code> re-checks both exactly. <code>certify_at(m, probs)</code> makes the restricted LP at the user’s data.</li>
+</ul>
+<p>In 1.1.0 these are <code>prepare_certificates</code>, <code>cell_certificate</code>, <code>mint_at</code> and <code>verify</code>; they accept equality constraints only, which is one of the things 2.0 extends to inequalities: an inequality row only adds a sign condition on its multiplier. On the command line, <code>causaloptim2 solve --certificates</code> writes the certificates into the bound result and <code>causaloptim2 verify</code> re-checks them against the model (<code>crates/co-cert</code>).</p>
+</section>
+<section id="other-ways-to-the-same-bounds" class="level2" data-number="5.5">
+<h2 data-number="5.5" class="anchored" data-anchor-id="other-ways-to-the-same-bounds"><span class="header-section-number">5.5</span> Other ways to the same bounds</h2>
+<ul>
+<li><strong>Hyperarc encoding.</strong> The same sharp bounds with at most <span class="math inline">\(|H| \le \aleph_R\)</span> LP variables (the hyperarc vignette of 1.1.0); the engine offers it as an option for large problems.</li>
+<li><strong>Numeric-exact mode.</strong> When a symbolic result is too large, the engine can solve the exact rational LP at given data only; this is also what the “use my data” panel and the audits use.</li>
+<li><strong>Backends.</strong> cddlib (exact double description, parity with the rcdd of 1.x) and lrslib are possible vertex-enumeration backends, selected by benchmark rather than a priori (<code>spec/proposal.md</code> §3.4). The choice does not change the bounds.</li>
+</ul>
+</section>
+<section id="cost" class="level2" data-number="5.6">
+<h2 data-number="5.6" class="anchored" data-anchor-id="cost"><span class="header-section-number">5.6</span> Cost</h2>
+<p>Constructing <span class="math inline">\(P\)</span> and <span class="math inline">\(\alpha\)</span> is polynomial in <span class="math inline">\(\aleph_R\)</span> (<a href="03-linear-relations.html" class="quarto-xref"><span>Chapter 3</span></a>), except that one subproblem of Algorithm 2, enumerating all topological orderings that end in a given variable, is NP-hard <span class="citation" data-cites="sachs2023supp">(<a href="references.html#ref-sachs2023supp" role="doc-biblioref">Sachs et al. 2023b, S3</a>)</span>. Solving the LP is polynomial in <span class="math inline">\(\aleph_R\)</span>. The expensive step is <strong>vertex enumeration</strong>: the number of vertices can be exponential in the size of the LP, which, together with the growth of <span class="math inline">\(\aleph_R\)</span>, is why the engine estimates the size before computing.</p>
+</section>
+<section id="sources" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="sources">Sources</h2>
+<ul>
+<li>The LP, the dual, vertex enumeration, Proposition 4: <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span> §5; complexity <span class="citation" data-cites="sachs2023supp">Sachs et al. (<a href="references.html#ref-sachs2023supp" role="doc-biblioref">2023b</a>)</span> S3.</li>
+<li>Vertex enumeration: <span class="citation" data-cites="motzkin1953">Motzkin et al. (<a href="references.html#ref-motzkin1953" role="doc-biblioref">1953</a>)</span>; <span class="citation" data-cites="fukuda2018">Fukuda (<a href="references.html#ref-fukuda2018" role="doc-biblioref">2018</a>)</span>. Linear programming background: <span class="citation" data-cites="dantzig1963">Dantzig (<a href="references.html#ref-dantzig1963" role="doc-biblioref">1963</a>)</span>.</li>
+<li>Term counts: measured with causaloptim 1.1.0 (<code>spec/proposal.md</code> §1.3); the 112-vertex example <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span> §6.2.</li>
+<li>Certificates (design): <code>spec/api.md</code> §7, <code>spec/bound-result.schema.json</code>; 1.x implementation <span class="citation" data-cites="causaloptim1x">Sachs et al. (<a href="references.html#ref-causaloptim1x" role="doc-biblioref">2026</a>)</span>.</li>
+<li>Lean (<span class="citation" data-cites="causaloptimlean">(<a href="references.html#ref-causaloptimlean" role="doc-biblioref"><span class="nocase">causaloptim-lean contributors</span> 2026</a>)</span>): <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___isCompact_feasibleSet" class="lean-decl" title="Lean: CausalOptim.Bound.isCompact_feasibleSet"><code>Bound.isCompact_feasibleSet</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___lowerBound" class="lean-decl" title="Lean: CausalOptim.Bound.lowerBound"><code>Bound.lowerBound</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___upperBound" class="lean-decl" title="Lean: CausalOptim.Bound.upperBound"><code>Bound.upperBound</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___dual_certificate_le_lowerBound" class="lean-decl" title="Lean: CausalOptim.Bound.dual_certificate_le_lowerBound"><code>Bound.dual_certificate_le_lowerBound</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___upperBound_le_dual_certificate" class="lean-decl" title="Lean: CausalOptim.Bound.upperBound_le_dual_certificate"><code>Bound.upperBound_le_dual_certificate</code></a>.</li>
+</ul>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-causaloptimlean" class="csl-entry" role="listitem">
+<span class="nocase">causaloptim-lean contributors</span>. 2026. <em>Causaloptim-Lean: A <span>Lean</span> 4 Formalization of the Main Results of <span class="nocase">Sachs et al. (2023)</span></em>. <a href="https://github.com/sachsmc/causaloptim-lean">https://github.com/sachsmc/causaloptim-lean</a>.
+</div>
+<div id="ref-dantzig1963" class="csl-entry" role="listitem">
+Dantzig, George B. 1963. <em>Linear Programming and Extensions</em>. Princeton University Press.
+</div>
+<div id="ref-fukuda2018" class="csl-entry" role="listitem">
+Fukuda, Komei. 2018. <em>Cdd, Cddplus and Cddlib Homepage</em>. <a href="https://people.inf.ethz.ch/fukudak/cdd_home/">https://people.inf.ethz.ch/fukudak/cdd_home/</a>.
+</div>
+<div id="ref-motzkin1953" class="csl-entry" role="listitem">
+Motzkin, T. S., H. Raiffa, G. L. Thompson, and R. M. Thrall. 1953. <span>“The Double Description Method.”</span> In <em>Contributions to the Theory of Games</em>, vol. 2.
+</div>
+<div id="ref-causaloptim1x" class="csl-entry" role="listitem">
+Sachs, Michael C., Erin E. Gabriel, Arvid Sjölander, and Gustav Jonzon. 2026. <em>Causaloptim: An Interface to Specify Causal Graphs and Compute Bounds on Causal Effects</em>. <a href="https://cran.r-project.org/package=causaloptim">https://cran.r-project.org/package=causaloptim</a>.
+</div>
+<div id="ref-sachs2023jcgs" class="csl-entry" role="listitem">
+Sachs, Michael C., Gustav Jonzon, Arvid Sjölander, and Erin E. Gabriel. 2023a. <span>“A General Method for Deriving Tight Symbolic Bounds on Causal Effects.”</span> <em>Journal of Computational and Graphical Statistics</em> 32 (2): 567–76. <a href="https://doi.org/10.1080/10618600.2022.2071905">https://doi.org/10.1080/10618600.2022.2071905</a>.
+</div>
+<div id="ref-sachs2023supp" class="csl-entry" role="listitem">
+Sachs, Michael C., Gustav Jonzon, Arvid Sjölander, and Erin E. Gabriel. 2023b. <em>Supplementary Materials for <span>“a General Method for Deriving Tight Symbolic Bounds on Causal Effects”</span></em>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./04-queries.html" class="pagination-link" aria-label="Queries">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Queries</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./06-valid-vs-sharp.html" class="pagination-link" aria-label="Valid and sharp, pointwise and uniform">
+        <span class="nav-page-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

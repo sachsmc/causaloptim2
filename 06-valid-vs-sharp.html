@@ -1,0 +1,898 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.37">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>6&nbsp; Valid and sharp, pointwise and uniform – causaloptim2: methods, theory and limits</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./07-admissible-class.html" rel="next">
+<link href="./05-lp-and-dual.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-7f8f88aac4f3542376d5c11b86a4c14d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-c9f0deff047fd20caa10f6bd333e3822.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-what-bounds-are.html">Theory</a></li><li class="breadcrumb-item"><a href="./06-valid-vs-sharp.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">causaloptim2: methods, theory and limits</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About this book</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Theory</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-what-bounds-are.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What bounds are and when to use them</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-response-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Response functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-linear-relations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear relations between observed and unobserved distributions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-queries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Queries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-lp-and-dual.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-valid-vs-sharp.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-admissible-class.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The admissible class and its limits</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-relaxations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Relaxations: what happens outside the class (Corollary 2)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-covariates.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Covariates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-extensions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Extensions and future work</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-limitations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Limitations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-tutorial-app.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">App tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-tutorial-r.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">R tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-tutorial-python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Python tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-tutorial-cli.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">CLI tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./16-gallery.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Gallery of known bounds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./17-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Methods-paper workflow</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/lean-correspondence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Engine ↔︎ Lean correspondence</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/fragments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Explain-mode fragments</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#setting" id="toc-setting" class="nav-link active" data-scroll-target="#setting"><span class="header-section-number">6.1</span> Setting</a></li>
+  <li><a href="#valid-and-sharp" id="toc-valid-and-sharp" class="nav-link" data-scroll-target="#valid-and-sharp"><span class="header-section-number">6.2</span> Valid and sharp</a></li>
+  <li><a href="#what-the-lp-gives" id="toc-what-the-lp-gives" class="nav-link" data-scroll-target="#what-the-lp-gives"><span class="header-section-number">6.3</span> What the LP gives</a></li>
+  <li><a href="#the-two-labels" id="toc-the-two-labels" class="nav-link" data-scroll-target="#the-two-labels"><span class="header-section-number">6.4</span> The two labels</a></li>
+  <li><a href="#pointwise-versus-uniform-sharpness" id="toc-pointwise-versus-uniform-sharpness" class="nav-link" data-scroll-target="#pointwise-versus-uniform-sharpness"><span class="header-section-number">6.5</span> Pointwise versus uniform sharpness</a></li>
+  <li><a href="#summary-of-the-vocabulary" id="toc-summary-of-the-vocabulary" class="nav-link" data-scroll-target="#summary-of-the-vocabulary"><span class="header-section-number">6.6</span> Summary of the vocabulary</a></li>
+  <li><a href="#sources" id="toc-sources" class="nav-link" data-scroll-target="#sources">Sources</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-what-bounds-are.html">Theory</a></li><li class="breadcrumb-item"><a href="./06-valid-vs-sharp.html"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-valid-sharp" class="quarto-section-identifier"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>“Valid”, “sharp” and “tight” are used loosely in the literature. In causaloptim2 each guarantee label is tied to a definition and to a theorem, so this chapter fixes the vocabulary. The definitions are those of <span class="citation" data-cites="jonzon2025covariates">Jonzon et al. (<a href="references.html#ref-jonzon2025covariates" role="doc-biblioref">2025</a>)</span> (§3); the statements about the LP are Proposition 4 of <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span>.</p>
+<section id="setting" class="level2" data-number="6.1">
+<h2 data-number="6.1" class="anchored" data-anchor-id="setting"><span class="header-section-number">6.1</span> Setting</h2>
+<p>Let <span class="math inline">\(G\)</span> be the <strong>assumed causal model</strong> (a DAG with its structural assumptions, plus any constraints <span class="math inline">\(Bq \ge d\)</span>), <span class="math inline">\(\mathcal P\)</span> the set of joint distributions <span class="math inline">\(P_V\)</span> of all variables (observed and unobserved) that are compatible with <span class="math inline">\(G\)</span>, and <span class="math inline">\(o(P_V)\)</span> the <strong>observed</strong> distribution, here <span class="math inline">\(p\)</span>. Let <span class="math inline">\(\mathcal O = \{o(P_V) : P_V \in \mathcal P\}\)</span> be the set of observed distributions the model can produce, and <span class="math inline">\(\theta(P_V)\)</span> the causal quantity (the query).</p>
+</section>
+<section id="valid-and-sharp" class="level2" data-number="6.2">
+<h2 data-number="6.2" class="anchored" data-anchor-id="valid-and-sharp"><span class="header-section-number">6.2</span> Valid and sharp</h2>
+<blockquote class="blockquote">
+<p><strong>Definition 1 (valid).</strong> <span class="math inline">\(L\)</span> is a valid lower bound of <span class="math inline">\(\theta\)</span> under <span class="math inline">\(G\)</span> if <span class="math inline">\(L\{o(P_V)\} \le \theta(P_V)\)</span> for all <span class="math inline">\(P_V \in \mathcal P\)</span>.</p>
+<p><strong>Definition 2 (sharp).</strong> A valid lower bound <span class="math inline">\(L\)</span> is sharp under <span class="math inline">\(G\)</span> if for all <span class="math inline">\(P_O \in \mathcal O\)</span> and every <span class="math inline">\(\varepsilon &gt; 0\)</span> there is <span class="math inline">\(P_V \in o^{-1}(P_O)\)</span> with <span class="math inline">\(\theta(P_V) &lt; L(P_O) + \varepsilon\)</span>.</p>
+</blockquote>
+<p><span class="citation" data-cites="jonzon2025covariates">(<a href="references.html#ref-jonzon2025covariates" role="doc-biblioref">Jonzon et al. 2025</a>, Definitions 1–2.)</span> In words: a valid bound is <strong>never wrong</strong>; a sharp bound is also <strong>never improvable</strong>: for every observed distribution the model can generate, some model that fits it comes arbitrarily close to the bound. “Tight” and “sharp” mean the same thing here: <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span> says <em>tight</em>, and the software says <em>sharp</em>.</p>
+<p>Three things to keep in mind:</p>
+<ol type="1">
+<li><strong>Sharpness is relative.</strong> It depends on the assumed model <span class="math inline">\(G\)</span> and on what is observed (the <em>observation mapping</em> <span class="math inline">\(o\)</span>): with additional assumptions, or with other information, the same expression may no longer be sharp. Ramsahai’s “bivariate” observation setting is the example in <span class="citation" data-cites="jonzon2025covariates">Jonzon et al. (<a href="references.html#ref-jonzon2025covariates" role="doc-biblioref">2025</a>)</span>. A sharp bound is “the narrowest possible given <strong>all and only</strong> explicit assumptions” <span class="citation" data-cites="sachs2023jcgs">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 1</a>)</span>.</li>
+<li><strong>Population bounds.</strong> Both definitions are about true probabilities. They say nothing about sampling error. A bound computed from data is an estimate of <span class="math inline">\(L(P_O)\)</span> and has its own uncertainty (bootstrap intervals are provided by the R and Python packages; <a href="11-limitations.html" class="quarto-xref"><span>Chapter 11</span></a>).</li>
+<li><strong>The observed distribution can contradict the model.</strong> If <span class="math inline">\(p \notin \mathcal O\)</span> the LP is infeasible and <em>no</em> bound exists: that is a test of the model, not a failure of the method.</li>
+</ol>
+</section>
+<section id="what-the-lp-gives" class="level2" data-number="6.3">
+<h2 data-number="6.3" class="anchored" data-anchor-id="what-the-lp-gives"><span class="header-section-number">6.3</span> What the LP gives</h2>
+<blockquote class="blockquote">
+<p><strong>Proposition 4</strong> <span class="citation" data-cites="sachs2023jcgs sachs2023supp">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 5</a>; proof <a href="references.html#ref-sachs2023supp" role="doc-biblioref">Sachs et al. 2023b, S1</a>)</span>. Under Conditions 1–6 and subject to any additional linear constraints <span class="math inline">\(Bq \ge d\)</span>, the procedure of <a href="05-lp-and-dual.html" class="quarto-xref"><span>Chapter 5</span></a> yields <strong>valid and tight</strong> symbolic bounds for a causal query that is a linear combination of atomic queries.</p>
+</blockquote>
+<p>Both halves are formalized in Lean, one theorem per guarantee label:</p>
+<ul>
+<li><strong>Validity</strong>: <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_valid" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_valid"><code>Bound.proposition4_valid</code></a>. For every model compatible with the DAG whose response-function distribution <span class="math inline">\(q\)</span> satisfies the extra constraints, the bound computed from the model’s observed <span class="math inline">\(p\)</span> is at most (and for the upper bound, at least) the value of the query. The reason is that the true <span class="math inline">\(q\)</span> is <em>feasible</em> in the LP.</li>
+<li><strong>Sharpness</strong>: <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_tight" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_tight"><code>Bound.proposition4_tight</code></a>. For every observed <span class="math inline">\(p\)</span> in the observable set, the LP optimum is <strong>attained</strong> by some compatible model, because the feasible set is compact (the optimum exists, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___isCompact_feasibleSet" class="lean-decl" title="Lean: CausalOptim.Bound.isCompact_feasibleSet"><code>Bound.isCompact_feasibleSet</code></a>) and every feasible <span class="math inline">\(q\)</span> is realizable (<a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___condObs_realizable" class="lean-decl" title="Lean: CausalOptim.LR.condObs_realizable"><code>LR.condObs_realizable</code></a>). This is <em>exact attainment</em>, which implies the definition of sharpness above with <span class="math inline">\(\varepsilon = 0\)</span>. No LP duality is used in the proof.</li>
+</ul>
+<p>The hypothesis of the Lean theorems on the query is the semantic condition <code>OnlyR</code>, not the syntactic Conditions 5–6 (<a href="04-queries.html" class="quarto-xref"><span>Chapter 4</span></a>). The dual certificates (<a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___dual_certificate_le_lowerBound" class="lean-decl" title="Lean: CausalOptim.Bound.dual_certificate_le_lowerBound"><code>Bound.dual_certificate_le_lowerBound</code></a>) give validity of every printed term; together with tightness, the maximum over the terms is the exact lower bound.</p>
+</section>
+<section id="the-two-labels" class="level2" data-number="6.4">
+<h2 data-number="6.4" class="anchored" data-anchor-id="the-two-labels"><span class="header-section-number">6.4</span> The two labels</h2>
+<p>The bound-result schema has two labels (<code>spec/bound-result.schema.json</code>, <code>sharpness.label</code>):</p>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Label</th>
+<th>Meaning</th>
+<th>Rests on</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>sharp</code></td>
+<td>Proposition 4 applies to the drawn model as is: Conditions 1–4 hold without adding right-side confounding and the query satisfies <code>OnlyR</code>. The bounds are valid and attained.</td>
+<td><a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_valid" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_valid"><code>Bound.proposition4_valid</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_tight" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_tight"><code>Bound.proposition4_tight</code></a></td>
+</tr>
+<tr class="even">
+<td><code>valid_not_guaranteed_sharp</code></td>
+<td>The engine solved a <em>relaxation</em> of the drawn model (for example it merged right-side latent sets that the drawing kept apart). The bounds are valid but may not be attained.</td>
+<td>Corollary 2 (<a href="08-relaxations.html" class="quarto-xref"><span>Chapter 8</span></a>), <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_valid" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_valid"><code>Bound.proposition4_valid</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>Each label comes with machine-readable reasons (for example <code>r_confounding_added</code>, <code>parameters_pointwise</code>, <code>regime_linear_map</code>), each with the theorem it rests on. The engine says <code>sharp</code> only when Proposition 4 (with the semantic <code>OnlyR</code> hypothesis) applies to the model as drawn; for anything else it either reports a <code>valid_not_guaranteed_sharp</code> relaxation or an error (<a href="07-admissible-class.html" class="quarto-xref"><span>Chapter 7</span></a>).</p>
+</section>
+<section id="pointwise-versus-uniform-sharpness" class="level2" data-number="6.5">
+<h2 data-number="6.5" class="anchored" data-anchor-id="pointwise-versus-uniform-sharpness"><span class="header-section-number">6.5</span> Pointwise versus uniform sharpness</h2>
+<p>With a covariate <span class="math inline">\(S\)</span> the situation is subtler. A covariate-conditional bound <span class="math inline">\(L_s\)</span> can be sharp <em>for each stratum <span class="math inline">\(s\)</span> separately</em> and still the <strong>average</strong> over strata not be sharp, because one underlying distribution would have to attain all strata’s bounds at once. The definitions of <span class="citation" data-cites="jonzon2025covariates">Jonzon et al. (<a href="references.html#ref-jonzon2025covariates" role="doc-biblioref">2025</a>)</span> make this precise. Let <span class="math inline">\(L_s\)</span> and <span class="math inline">\(\theta_s\)</span> be the bound and the quantity conditional on <span class="math inline">\(S = s\)</span>, with <span class="math inline">\(o_s(P_V) = P_{O|s}\)</span> the conditional observed distribution.</p>
+<blockquote class="blockquote">
+<p><strong>Definition 3 (pointwise valid).</strong> <span class="math inline">\(\{L_s\}\)</span> is pointwise valid for <span class="math inline">\(\{\theta_s\}\)</span> under <span class="math inline">\(G\)</span> if for all <span class="math inline">\(P_V \in \mathcal P\)</span> and <span class="math inline">\(P_S\)</span>-almost every <span class="math inline">\(s\)</span>: <span class="math inline">\(L_s\{o_s(P_V)\} \le \theta_s(P_V)\)</span>.</p>
+<p><strong>Definition 4 (pointwise sharp).</strong> A pointwise valid <span class="math inline">\(\{L_s\}\)</span> is pointwise sharp if for all <span class="math inline">\(P_{O|s}\)</span> in the image, <span class="math inline">\(P_S\)</span>-almost every <span class="math inline">\(s\)</span> and every <span class="math inline">\(\varepsilon_s &gt; 0\)</span> there is a <span class="math inline">\(P_V \in o_s^{-1}(P_{O|s})\)</span> with <span class="math inline">\(\theta_s(P_V) &lt; L_s(P_{O|s}) + \varepsilon_s\)</span>.</p>
+<p><strong>Definition 5 (uniformly sharp).</strong> A pointwise valid <span class="math inline">\(\{L_s\}\)</span> is uniformly sharp if for all <span class="math inline">\(P_O \in \mathcal O\)</span> and every <span class="math inline">\(\varepsilon &gt; 0\)</span> there is <strong>one</strong> <span class="math inline">\(P_V \in o^{-1}(P_O)\)</span> such that, for <span class="math inline">\(P_S\)</span>-almost every <span class="math inline">\(s\)</span>, <span class="math inline">\(\theta_s(P_V) &lt; L_s(P_{O|s}) + \varepsilon\)</span>.</p>
+</blockquote>
+<p>Uniform sharpness is a <em>global</em> property (one distribution works for all <span class="math inline">\(s\)</span>); pointwise sharpness is a family of local ones (possibly a different distribution for each <span class="math inline">\(s\)</span>). <strong>Uniform implies pointwise</strong>, not conversely (Lean: <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___CovariateSetting___UniformlySharp___pointwiseSharp" class="lean-decl" title="Lean: CausalOptim.Covariates.CovariateSetting.UniformlySharp.pointwiseSharp"><code>Covariates.CovariateSetting.UniformlySharp.pointwiseSharp</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___pointwiseSharp_not_uniformlySharp" class="lean-decl" title="Lean: CausalOptim.Covariates.pointwiseSharp_not_uniformlySharp"><code>Covariates.pointwiseSharp_not_uniformlySharp</code></a>). The consequence for averaged bounds is Proposition 2 of the same paper: the averaged bound is sharp <strong>if and only if</strong> the family is uniformly sharp (<a href="09-covariates.html" class="quarto-xref"><span>Chapter 9</span></a>).</p>
+<p>A small example <span class="citation" data-cites="jonzon2025covariates">(<a href="references.html#ref-jonzon2025covariates" role="doc-biblioref">Jonzon et al. 2025, sec. 4.1</a>)</span>. Take binary <span class="math inline">\(X, Y\)</span> confounded by <span class="math inline">\(U\)</span> (the model of <a href="01-what-bounds-are.html" class="quarto-xref"><span>Chapter 1</span></a>) and add a binary covariate <span class="math inline">\(S\)</span>. In “<span class="math inline">\(S\)</span> model 1” (<span class="math inline">\(S\)</span> is an extra instrument for <span class="math inline">\(X\)</span>) each <span class="math inline">\(L_s = -P(X{=}0,Y{=}1\mid s) - P(X{=}1,Y{=}0\mid s)\)</span> is sharp, yet the average is not, because the common effect <span class="math inline">\(\theta_0 = \theta_1 = \theta\)</span> cannot attain both stratum bounds when <span class="math inline">\(P(X{=}0,Y{=}1\mid S{=}1) = 1\)</span> and <span class="math inline">\(P(X{=}1,Y{=}1\mid S{=}0) = 1\)</span>. In “<span class="math inline">\(S\)</span> model 2” the family is both pointwise and uniformly sharp.</p>
+</section>
+<section id="summary-of-the-vocabulary" class="level2" data-number="6.6">
+<h2 data-number="6.6" class="anchored" data-anchor-id="summary-of-the-vocabulary"><span class="header-section-number">6.6</span> Summary of the vocabulary</h2>
+<table class="caption-top table">
+<thead>
+<tr class="header">
+<th>Term</th>
+<th>Quantifier structure</th>
+<th>Lean</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>valid</td>
+<td><span class="math inline">\(L(o(P_V)) \le \theta(P_V)\)</span> for all <span class="math inline">\(P_V\)</span></td>
+<td><a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_valid" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_valid"><code>Bound.proposition4_valid</code></a></td>
+</tr>
+<tr class="even">
+<td>sharp</td>
+<td>valid, and for every observed <span class="math inline">\(P_O\)</span> and <span class="math inline">\(\varepsilon\)</span> some <span class="math inline">\(P_V\)</span> with <span class="math inline">\(\theta &lt; L + \varepsilon\)</span></td>
+<td><a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_tight" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_tight"><code>Bound.proposition4_tight</code></a> (exact attainment)</td>
+</tr>
+<tr class="odd">
+<td>pointwise valid / sharp</td>
+<td>the same, for each stratum <span class="math inline">\(s\)</span> separately</td>
+<td><a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___stratified_pointwiseValid" class="lean-decl" title="Lean: CausalOptim.Covariates.stratified_pointwiseValid"><code>Covariates.stratified_pointwiseValid</code></a> (for the LP)</td>
+</tr>
+<tr class="even">
+<td>uniformly sharp</td>
+<td>one <span class="math inline">\(P_V\)</span> works for all strata at once</td>
+<td><a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___stratified_uniformlySharp" class="lean-decl" title="Lean: CausalOptim.Covariates.stratified_uniformlySharp"><code>Covariates.stratified_uniformlySharp</code></a> (for the LP)</td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sources" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="sources">Sources</h2>
+<ul>
+<li>Definitions 1–5, the covariate example and Figure 2: <span class="citation" data-cites="jonzon2025covariates">Jonzon et al. (<a href="references.html#ref-jonzon2025covariates" role="doc-biblioref">2025</a>)</span> §3 and §4.1.</li>
+<li>Proposition 4, tight versus valid, the conditions for the guarantees: <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span> §5 and §7; proof <span class="citation" data-cites="sachs2023supp">Sachs et al. (<a href="references.html#ref-sachs2023supp" role="doc-biblioref">2023b</a>)</span> S1.</li>
+<li>Labels: <code>spec/bound-result.schema.json</code>, <code>spec/proposal.md</code> §3.1.</li>
+<li>Lean (<span class="citation" data-cites="causaloptimlean">(<a href="references.html#ref-causaloptimlean" role="doc-biblioref"><span class="nocase">causaloptim-lean contributors</span> 2026</a>)</span>): <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_valid" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_valid"><code>Bound.proposition4_valid</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___proposition4_tight" class="lean-decl" title="Lean: CausalOptim.Bound.proposition4_tight"><code>Bound.proposition4_tight</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___isCompact_feasibleSet" class="lean-decl" title="Lean: CausalOptim.Bound.isCompact_feasibleSet"><code>Bound.isCompact_feasibleSet</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___condObs_realizable" class="lean-decl" title="Lean: CausalOptim.LR.condObs_realizable"><code>LR.condObs_realizable</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___dual_certificate_le_lowerBound" class="lean-decl" title="Lean: CausalOptim.Bound.dual_certificate_le_lowerBound"><code>Bound.dual_certificate_le_lowerBound</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___CovariateSetting___UniformlySharp___pointwiseSharp" class="lean-decl" title="Lean: CausalOptim.Covariates.CovariateSetting.UniformlySharp.pointwiseSharp"><code>Covariates.CovariateSetting.UniformlySharp.pointwiseSharp</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___pointwiseSharp_not_uniformlySharp" class="lean-decl" title="Lean: CausalOptim.Covariates.pointwiseSharp_not_uniformlySharp"><code>Covariates.pointwiseSharp_not_uniformlySharp</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___stratified_pointwiseValid" class="lean-decl" title="Lean: CausalOptim.Covariates.stratified_pointwiseValid"><code>Covariates.stratified_pointwiseValid</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Covariates/#CausalOptim___Covariates___stratified_uniformlySharp" class="lean-decl" title="Lean: CausalOptim.Covariates.stratified_uniformlySharp"><code>Covariates.stratified_uniformlySharp</code></a>.</li>
+</ul>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-causaloptimlean" class="csl-entry" role="listitem">
+<span class="nocase">causaloptim-lean contributors</span>. 2026. <em>Causaloptim-Lean: A <span>Lean</span> 4 Formalization of the Main Results of <span class="nocase">Sachs et al. (2023)</span></em>. <a href="https://github.com/sachsmc/causaloptim-lean">https://github.com/sachsmc/causaloptim-lean</a>.
+</div>
+<div id="ref-jonzon2025covariates" class="csl-entry" role="listitem">
+Jonzon, Gustav, Erin E. Gabriel, Arvid Sjölander, and Michael C. Sachs. 2025. <span>“Adding Covariates to Bounds: What Is the Question?”</span> <em>Journal of Causal Inference</em> 13 (1): 20250004. <a href="https://doi.org/10.1515/jci-2025-0004">https://doi.org/10.1515/jci-2025-0004</a>.
+</div>
+<div id="ref-sachs2023jcgs" class="csl-entry" role="listitem">
+Sachs, Michael C., Gustav Jonzon, Arvid Sjölander, and Erin E. Gabriel. 2023a. <span>“A General Method for Deriving Tight Symbolic Bounds on Causal Effects.”</span> <em>Journal of Computational and Graphical Statistics</em> 32 (2): 567–76. <a href="https://doi.org/10.1080/10618600.2022.2071905">https://doi.org/10.1080/10618600.2022.2071905</a>.
+</div>
+<div id="ref-sachs2023supp" class="csl-entry" role="listitem">
+Sachs, Michael C., Gustav Jonzon, Arvid Sjölander, and Erin E. Gabriel. 2023b. <em>Supplementary Materials for <span>“a General Method for Deriving Tight Symbolic Bounds on Causal Effects”</span></em>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./05-lp-and-dual.html" class="pagination-link" aria-label="The linear program and its dual">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./07-admissible-class.html" class="pagination-link" aria-label="The admissible class and its limits">
+        <span class="nav-page-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The admissible class and its limits</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>

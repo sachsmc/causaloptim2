@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.9.37">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+
+<title>3&nbsp; Linear relations between observed and unobserved distributions – causaloptim2: methods, theory and limits</title>
+<style>
+/* Default styles provided by pandoc.
+** See https://pandoc.org/MANUAL.html#variables-for-html for config info.
+*/
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for citations */
+div.csl-bib-body { }
+div.csl-entry {
+  clear: both;
+}
+.hanging-indent div.csl-entry {
+  margin-left:2em;
+  text-indent:-2em;
+}
+div.csl-left-margin {
+  min-width:2em;
+  float:left;
+}
+div.csl-right-inline {
+  margin-left:2em;
+  padding-left:1em;
+}
+div.csl-indent {
+  margin-left: 2em;
+}</style>
+
+
+<script src="site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="site_libs/quarto-nav/headroom.min.js"></script>
+<script src="site_libs/clipboard/clipboard.min.js"></script>
+<script src="site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="site_libs/quarto-search/fuse.min.js"></script>
+<script src="site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="./">
+<link href="./04-queries.html" rel="next">
+<link href="./02-response-functions.html" rel="prev">
+<script src="site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="site_libs/quarto-html/popper.min.js"></script>
+<script src="site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="site_libs/quarto-html/anchor.min.js"></script>
+<link href="site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="site_libs/quarto-html/quarto-syntax-highlighting-7f8f88aac4f3542376d5c11b86a4c14d.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="site_libs/bootstrap/bootstrap-c9f0deff047fd20caa10f6bd333e3822.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+
+  <script src="https://cdnjs.cloudflare.com/polyfill/v3/polyfill.min.js?features=es6"></script>
+  <script defer="" src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml-full.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+const typesetMath = (el) => {
+  if (window.MathJax) {
+    // MathJax Typeset
+    window.MathJax.typeset([el]);
+  } else if (window.katex) {
+    // KaTeX Render
+    var mathElements = el.getElementsByClassName("math");
+    var macros = [];
+    for (var i = 0; i < mathElements.length; i++) {
+      var texText = mathElements[i].firstChild;
+      if (mathElements[i].tagName == "SPAN" && texText && texText.data) {
+        window.katex.render(texText.data, mathElements[i], {
+          displayMode: mathElements[i].classList.contains('display'),
+          throwOnError: false,
+          macros: macros,
+          fleqn: false
+        });
+      }
+    }
+  }
+}
+window.Quarto = {
+  typesetMath
+};
+</script>
+
+<link rel="stylesheet" href="styles.css">
+</head>
+
+<body class="nav-sidebar floating quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-what-bounds-are.html">Theory</a></li><li class="breadcrumb-item"><a href="./03-linear-relations.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear relations between observed and unobserved distributions</span></a></li></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+      <button type="button" class="btn quarto-search-button" aria-label="Search" onclick="window.quartoOpenSearch();">
+        <i class="bi bi-search"></i>
+      </button>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-article">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation floating overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+    <div class="sidebar-title mb-0 py-0">
+      <a href="./">causaloptim2: methods, theory and limits</a> 
+    </div>
+      </div>
+        <div class="mt-2 flex-shrink-0 align-items-center">
+        <div class="sidebar-search">
+        <div id="quarto-search" class="" title="Search"></div>
+        </div>
+        </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">About this book</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true">
+ <span class="menu-text">Theory</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-1" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-1" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./01-what-bounds-are.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">1</span>&nbsp; <span class="chapter-title">What bounds are and when to use them</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./02-response-functions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Response functions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./03-linear-relations.html" class="sidebar-item-text sidebar-link active">
+ <span class="menu-text"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear relations between observed and unobserved distributions</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./04-queries.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Queries</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./05-lp-and-dual.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">5</span>&nbsp; <span class="chapter-title">The linear program and its dual</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./06-valid-vs-sharp.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">6</span>&nbsp; <span class="chapter-title">Valid and sharp, pointwise and uniform</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./07-admissible-class.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">7</span>&nbsp; <span class="chapter-title">The admissible class and its limits</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./08-relaxations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">8</span>&nbsp; <span class="chapter-title">Relaxations: what happens outside the class (Corollary 2)</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./09-covariates.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">9</span>&nbsp; <span class="chapter-title">Covariates</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./10-extensions.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">10</span>&nbsp; <span class="chapter-title">Extensions and future work</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./11-limitations.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">11</span>&nbsp; <span class="chapter-title">Limitations</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./12-tutorial-app.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">12</span>&nbsp; <span class="chapter-title">App tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./13-tutorial-r.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">13</span>&nbsp; <span class="chapter-title">R tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./14-tutorial-python.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">14</span>&nbsp; <span class="chapter-title">Python tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./15-tutorial-cli.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">15</span>&nbsp; <span class="chapter-title">CLI tutorial</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./16-gallery.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">16</span>&nbsp; <span class="chapter-title">Gallery of known bounds</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./17-workflow.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">17</span>&nbsp; <span class="chapter-title">Methods-paper workflow</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./references.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">References</span></a>
+  </div>
+</li>
+        <li class="sidebar-item sidebar-item-section">
+      <div class="sidebar-item-container"> 
+            <a class="sidebar-item-text sidebar-link text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true">
+ <span class="menu-text">Appendices</span></a>
+          <a class="sidebar-item-toggle text-start" data-bs-toggle="collapse" data-bs-target="#quarto-sidebar-section-2" role="navigation" aria-expanded="true" aria-label="Toggle section">
+            <i class="bi bi-chevron-right ms-2"></i>
+          </a> 
+      </div>
+      <ul id="quarto-sidebar-section-2" class="collapse list-unstyled sidebar-section depth1 show">  
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/lean-correspondence.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">A</span>&nbsp; <span class="chapter-title">Engine ↔︎ Lean correspondence</span></span></a>
+  </div>
+</li>
+          <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="./reference/fragments.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text"><span class="chapter-number">B</span>&nbsp; <span class="chapter-title">Explain-mode fragments</span></span></a>
+  </div>
+</li>
+      </ul>
+  </li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    <div id="quarto-margin-sidebar" class="sidebar margin-sidebar">
+        <nav id="TOC" role="doc-toc" class="toc-active">
+    <h2 id="toc-title">Table of contents</h2>
+   
+  <ul>
+  <li><a href="#left-and-right-sides" id="toc-left-and-right-sides" class="nav-link active" data-scroll-target="#left-and-right-sides"><span class="header-section-number">3.1</span> Left and right sides</a></li>
+  <li><a href="#conditions-14-and-proposition-2" id="toc-conditions-14-and-proposition-2" class="nav-link" data-scroll-target="#conditions-14-and-proposition-2"><span class="header-section-number">3.2</span> Conditions 1–4 and Proposition 2</a>
+  <ul class="collapse">
+  <li><a href="#what-no-other-constraints-means" id="toc-what-no-other-constraints-means" class="nav-link" data-scroll-target="#what-no-other-constraints-means"><span class="header-section-number">3.2.1</span> What “no other constraints” means</a></li>
+  </ul></li>
+  <li><a href="#edges-within-the-left-side-do-not-matter" id="toc-edges-within-the-left-side-do-not-matter" class="nav-link" data-scroll-target="#edges-within-the-left-side-do-not-matter"><span class="header-section-number">3.3</span> Edges within the left side do not matter</a></li>
+  <li><a href="#the-positivity-this-needs" id="toc-the-positivity-this-needs" class="nav-link" data-scroll-target="#the-positivity-this-needs"><span class="header-section-number">3.4</span> The positivity this needs</a></li>
+  <li><a href="#size-and-cost" id="toc-size-and-cost" class="nav-link" data-scroll-target="#size-and-cost"><span class="header-section-number">3.5</span> Size and cost</a></li>
+  <li><a href="#sources" id="toc-sources" class="nav-link" data-scroll-target="#sources">Sources</a></li>
+  </ul>
+</nav>
+    </div>
+<!-- main -->
+<main class="content" id="quarto-document-content">
+
+<header id="title-block-header" class="quarto-title-block default"><nav class="quarto-page-breadcrumbs quarto-title-breadcrumbs d-none d-lg-block" aria-label="breadcrumb"><ol class="breadcrumb"><li class="breadcrumb-item"><a href="./01-what-bounds-are.html">Theory</a></li><li class="breadcrumb-item"><a href="./03-linear-relations.html"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear relations between observed and unobserved distributions</span></a></li></ol></nav>
+<div class="quarto-title">
+<h1 class="title"><span id="sec-linear-relations" class="quarto-section-identifier"><span class="chapter-number">3</span>&nbsp; <span class="chapter-title">Linear relations between observed and unobserved distributions</span></span></h1>
+</div>
+
+
+
+<div class="quarto-title-meta">
+
+    
+  
+    
+  </div>
+  
+
+
+</header>
+
+
+<p>After <a href="./02-response-functions.html">response functions</a> the unknown is a finite probability vector <span class="math inline">\(q\)</span>. This chapter says how the observed distribution is linked to it, and for which DAGs the link is <strong>linear</strong>.</p>
+<section id="left-and-right-sides" class="level2" data-number="3.1">
+<h2 data-number="3.1" class="anchored" data-anchor-id="left-and-right-sides"><span class="header-section-number">3.1</span> Left and right sides</h2>
+<p>Variables that share no unmeasured cause with another group of variables, such as instruments, are separated out. The variables are split into two groups <span class="math inline">\(W = \{W_L, W_R\}\)</span>, ordered so that <span class="math inline">\(L = \{1, \dots, \lambda\}\)</span> and <span class="math inline">\(R = \{\lambda + 1,
+\dots, n\}\)</span>, where <span class="math inline">\(\lambda\)</span> may be <span class="math inline">\(0\)</span>. “Left” and “right” refer to the direction of the causal paths. The unknown <span class="math inline">\(q\)</span> is the joint distribution of the <strong>right-side</strong> response-function variables <span class="math inline">\(R_R\)</span>, with <span class="math inline">\(\aleph_R = |\nu(R_R)|\)</span> entries <span class="citation" data-cites="sachs2023jcgs">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 3</a>)</span>.</p>
+<p>Let <span class="math inline">\(B = |\nu(W)|\)</span>, and enumerate <span class="math inline">\(\nu(W)\)</span> so that left coordinates come before right coordinates. Two vectors in <span class="math inline">\([0,1]^B\)</span> are used:</p>
+<ul>
+<li><span class="math inline">\(p^*_b = p\{W = w_b\}\)</span>: the <strong>joint</strong> distribution of all observed variables;</li>
+<li><span class="math inline">\(p_b = p\{W_R = w_{b,R} \mid W_L = w_{b,L}\}\)</span>: the <strong>conditional</strong> distribution of the right side given the left side.</li>
+</ul>
+<p>The bounds are written in terms of <span class="math inline">\(p\)</span> (and are valid for the true <span class="math inline">\(p\)</span>). By Proposition 2 below only <span class="math inline">\(p\)</span> is needed.</p>
+</section>
+<section id="conditions-14-and-proposition-2" class="level2" data-number="3.2">
+<h2 data-number="3.2" class="anchored" data-anchor-id="conditions-14-and-proposition-2"><span class="header-section-number">3.2</span> Conditions 1–4 and Proposition 2</h2>
+<p>The linear structure holds for DAGs that satisfy four conditions <span class="citation" data-cites="sachs2023jcgs">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 3</a>)</span>.</p>
+<ol type="1">
+<li>Any edge between a left-side variable and a right-side variable is directed from left to right.</li>
+<li>No unmeasured variable has children on both sides: the two sides share no common cause.</li>
+<li>There is an unmeasured <span class="math inline">\(U_L\)</span> that is a parent of every left-side variable: <em>the left side is confounded as much as it can be.</em></li>
+<li>There is an unmeasured <span class="math inline">\(U_R\)</span> that is a parent of every right-side variable: <em>the right side is confounded as much as it can be.</em></li>
+</ol>
+<blockquote class="blockquote">
+<p><strong>Proposition 2</strong> <span class="citation" data-cites="sachs2023jcgs sachs2023supp">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 3</a>; proof <a href="references.html#ref-sachs2023supp" role="doc-biblioref">Sachs et al. 2023b, S1</a>)</span>. Let <span class="math inline">\(G\)</span> satisfy Conditions 1–2. Then there are matrices <span class="math inline">\(P \in \{0,1\}^{B \times \aleph_R}\)</span>, <span class="math inline">\(P^* \in [0,1]^{B \times \aleph_R}\)</span> and a diagonal <span class="math inline">\(\Lambda \in [0,1]^{B \times B}\)</span> with nonzero diagonal such that <span class="math display">\[ p = P q, \qquad p^* = P^* q, \qquad \Lambda P = P^*, \qquad p^* = \Lambda p . \]</span> If moreover Conditions 3–4 hold, there are no other constraints on the distribution of the response-function variables that are not redundant with these.</p>
+</blockquote>
+<p><span class="math inline">\(P_{b\gamma} = 1\)</span> exactly when the response profile <span class="math inline">\(r_\gamma\)</span>, evaluated with the left-side values <span class="math inline">\(w_{b,L}\)</span>, produces the right-side values <span class="math inline">\(w_{b,R}\)</span>; <span class="math inline">\(\Lambda_{bb} = p\{W_L = w_{b,L}\}\)</span> (Algorithm 1 of <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span>). So each observed conditional probability is a <strong>sum of entries of <span class="math inline">\(q\)</span></strong>: that is what “linear” means here. The matrix <span class="math inline">\(P\)</span> is exactly what the app’s second explain step draws as a heat map.</p>
+<p>In Lean (<span class="citation" data-cites="causaloptimlean">(<a href="references.html#ref-causaloptimlean" role="doc-biblioref"><span class="nocase">causaloptim-lean contributors</span> 2026</a>)</span>): <span class="math inline">\(p^* = P^*q\)</span> is <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___obs_spliceDist_eq_mulVec" class="lean-decl" title="Lean: CausalOptim.LR.obs_spliceDist_eq_mulVec"><code>LR.obs_spliceDist_eq_mulVec</code></a>, <span class="math inline">\(p = Pq\)</span> is <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___condObs_eq_mulVec" class="lean-decl" title="Lean: CausalOptim.LR.condObs_eq_mulVec"><code>LR.condObs_eq_mulVec</code></a>, <span class="math inline">\(\Lambda P = P^*\)</span> is <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___lamMat_mul_pMat" class="lean-decl" title="Lean: CausalOptim.LR.lamMat_mul_pMat"><code>LR.lamMat_mul_pMat</code></a>, and invertibility of <span class="math inline">\(\Lambda\)</span> is <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___isUnit_lamMat" class="lean-decl" title="Lean: CausalOptim.LR.isUnit_lamMat"><code>LR.isUnit_lamMat</code></a>.</p>
+<section id="what-no-other-constraints-means" class="level3" data-number="3.2.1">
+<h3 data-number="3.2.1" class="anchored" data-anchor-id="what-no-other-constraints-means"><span class="header-section-number">3.2.1</span> What “no other constraints” means</h3>
+<p>Conditions 3–4 describe the <strong>worst case of confounding</strong> on each side. Under them the distribution of the response-function variables on a side is arbitrary, so the set of observed distributions that the model can produce is exactly <span class="math inline">\(\{Pq : q \ge 0,\ \mathbf 1^\top q = 1\}\)</span>. The Lean development formalizes this as <em>realizability</em>: every <span class="math inline">\(q\)</span> is produced by some model that is compatible with the DAG (<a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___condObs_realizable" class="lean-decl" title="Lean: CausalOptim.LR.condObs_realizable"><code>LR.condObs_realizable</code></a>); and the worst-case conditions as a quantification over all joint distributions of each side’s response variables (<a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___Compatible" class="lean-decl" title="Lean: CausalOptim.Bound.Compatible"><code>Bound.Compatible</code></a>, see the Lean README, “Formalization design notes”).</p>
+<p>This matters in two ways.</p>
+<ul>
+<li><strong>Testable implications.</strong> Because the observable set is a polytope, it has a description by linear inequalities in <span class="math inline">\(p\)</span>: the <em>observable constraints</em> of the model, for example the instrumental inequalities of <span class="citation" data-cites="ramsahai2012">Ramsahai (<a href="references.html#ref-ramsahai2012" role="doc-biblioref">2012</a>)</span>. The engine derives them by a vertex-to-facet conversion (<span class="math inline">\(V \to H\)</span>), as 1.x does, and <code>check_observable_constraints()</code> flags data that violate them. They are the model’s testable implications <span class="citation" data-cites="jonzon2023rj">(<a href="references.html#ref-jonzon2023rj" role="doc-biblioref">Jonzon et al. 2023</a>)</span>.</li>
+<li><strong>Why the conditions are needed.</strong> If an arrow from <span class="math inline">\(U_R\)</span> to a right-side variable is missing (Condition 4 fails), the right-side response variables are partly independent, which is an <em>additional, nonlinear</em> constraint that the LP does not use. A concrete case is unconfounded outcome-dependent sampling <span class="citation" data-cites="gabriel2022ods sachs2023jcgs">(<a href="references.html#ref-gabriel2022ods" role="doc-biblioref">Gabriel et al. 2022</a>; <a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 3</a>)</span>. What happens then is the subject of <a href="08-relaxations.html" class="quarto-xref"><span>Chapter 8</span></a>.</li>
+</ul>
+</section>
+</section>
+<section id="edges-within-the-left-side-do-not-matter" class="level2" data-number="3.3">
+<h2 data-number="3.3" class="anchored" data-anchor-id="edges-within-the-left-side-do-not-matter"><span class="header-section-number">3.3</span> Edges within the left side do not matter</h2>
+<p>Since all bounds are conditional on <span class="math inline">\(W_L\)</span>, the directions of the edges <em>among left-side variables</em> cannot influence them, unless the query intervenes on those variables. All DAGs that differ only by such edges give the same bounds <span class="citation" data-cites="sachs2023jcgs">(<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">Sachs et al. 2023a, sec. 5</a>, Figure 3)</span>. The engine uses this when it assigns the sides automatically (<a href="07-admissible-class.html" class="quarto-xref"><span>Chapter 7</span></a>).</p>
+</section>
+<section id="the-positivity-this-needs" class="level2" data-number="3.4">
+<h2 data-number="3.4" class="anchored" data-anchor-id="the-positivity-this-needs"><span class="header-section-number">3.4</span> The positivity this needs</h2>
+<p><span class="math inline">\(\Lambda\)</span> has a nonzero diagonal, that is, <strong>every left-side cell has positive probability</strong>: <span class="math inline">\(p\{W_L = w_L\} &gt; 0\)</span>. The bounds are conditional distributions given <span class="math inline">\(W_L\)</span>, which are undefined for empty cells.</p>
+</section>
+<section id="size-and-cost" class="level2" data-number="3.5">
+<h2 data-number="3.5" class="anchored" data-anchor-id="size-and-cost"><span class="header-section-number">3.5</span> Size and cost</h2>
+<p>Constructing <span class="math inline">\(P\)</span>, <span class="math inline">\(P^*\)</span> and <span class="math inline">\(\Lambda\)</span> costs <span class="math inline">\(O(B \cdot \aleph_R \cdot |R|)\)</span> time (one response-function evaluation per cell and response profile), with space <span class="math inline">\(O(B \cdot \aleph_R)\)</span> <span class="citation" data-cites="sachs2023supp">(<a href="references.html#ref-sachs2023supp" role="doc-biblioref">Sachs et al. 2023b, S3</a>)</span>. Because <span class="math inline">\(\aleph_R\)</span> is exponential in the parent configurations (<a href="02-response-functions.html" class="quarto-xref"><span>Chapter 2</span></a>), <span class="math inline">\(\aleph_R\)</span> determines the cost. The engine merges response types that are identical in <span class="math inline">\(P\)</span> and in the constraint and objective rows (the 1.x <code>reduce.sets</code>) before solving, which does not change the bounds.</p>
+</section>
+<section id="sources" class="level2 unnumbered">
+<h2 class="unnumbered anchored" data-anchor-id="sources">Sources</h2>
+<ul>
+<li>Conditions 1–4, Proposition 2, Algorithm 1, equivalence class of left-side DAGs: <span class="citation" data-cites="sachs2023jcgs">Sachs et al. (<a href="references.html#ref-sachs2023jcgs" role="doc-biblioref">2023a</a>)</span> §3 and §5.</li>
+<li>Proof and complexity: <span class="citation" data-cites="sachs2023supp">Sachs et al. (<a href="references.html#ref-sachs2023supp" role="doc-biblioref">2023b</a>)</span> S1, S3. Observable constraints: <span class="citation" data-cites="ramsahai2012">Ramsahai (<a href="references.html#ref-ramsahai2012" role="doc-biblioref">2012</a>)</span>; 1.x implementation <span class="citation" data-cites="jonzon2023rj">Jonzon et al. (<a href="references.html#ref-jonzon2023rj" role="doc-biblioref">2023</a>)</span>.</li>
+<li>Outcome-dependent sampling: <span class="citation" data-cites="gabriel2022ods">Gabriel et al. (<a href="references.html#ref-gabriel2022ods" role="doc-biblioref">2022</a>)</span>.</li>
+<li>Lean (<span class="citation" data-cites="causaloptimlean">(<a href="references.html#ref-causaloptimlean" role="doc-biblioref"><span class="nocase">causaloptim-lean contributors</span> 2026</a>)</span>): <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___obs_spliceDist_eq_mulVec" class="lean-decl" title="Lean: CausalOptim.LR.obs_spliceDist_eq_mulVec"><code>LR.obs_spliceDist_eq_mulVec</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___condObs_eq_mulVec" class="lean-decl" title="Lean: CausalOptim.LR.condObs_eq_mulVec"><code>LR.condObs_eq_mulVec</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___lamMat_mul_pMat" class="lean-decl" title="Lean: CausalOptim.LR.lamMat_mul_pMat"><code>LR.lamMat_mul_pMat</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___isUnit_lamMat" class="lean-decl" title="Lean: CausalOptim.LR.isUnit_lamMat"><code>LR.isUnit_lamMat</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/LinearRelations/#CausalOptim___LR___condObs_realizable" class="lean-decl" title="Lean: CausalOptim.LR.condObs_realizable"><code>LR.condObs_realizable</code></a>, <a href="https://sachsmc.github.io/causaloptim-lean/CausalOptim/Bounds/#CausalOptim___Bound___Compatible" class="lean-decl" title="Lean: CausalOptim.Bound.Compatible"><code>Bound.Compatible</code></a>.</li>
+</ul>
+
+
+<div id="refs" class="references csl-bib-body hanging-indent" role="list" style="display: none">
+<div id="ref-causaloptimlean" class="csl-entry" role="listitem">
+<span class="nocase">causaloptim-lean contributors</span>. 2026. <em>Causaloptim-Lean: A <span>Lean</span> 4 Formalization of the Main Results of <span class="nocase">Sachs et al. (2023)</span></em>. <a href="https://github.com/sachsmc/causaloptim-lean">https://github.com/sachsmc/causaloptim-lean</a>.
+</div>
+<div id="ref-gabriel2022ods" class="csl-entry" role="listitem">
+Gabriel, Erin E., Michael C. Sachs, and Arvid Sjölander. 2022. <span>“Causal Bounds for Outcome-Dependent Sampling in Observational Studies.”</span> <em>Journal of the American Statistical Association</em> 117 (538): 939–50.
+</div>
+<div id="ref-jonzon2023rj" class="csl-entry" role="listitem">
+Jonzon, Gustav, Michael C. Sachs, and Erin E. Gabriel. 2023. <span>“Accessible Computation of Tight Symbolic Bounds on Causal Effects Using an Intuitive Graphical Interface.”</span> <em>The R Journal</em> 15 (4): 53–68.
+</div>
+<div id="ref-ramsahai2012" class="csl-entry" role="listitem">
+Ramsahai, Roland R. 2012. <span>“Causal Bounds and Observable Constraints for Non-Deterministic Models.”</span> <em>Journal of Machine Learning Research</em> 13: 829–48.
+</div>
+<div id="ref-sachs2023jcgs" class="csl-entry" role="listitem">
+Sachs, Michael C., Gustav Jonzon, Arvid Sjölander, and Erin E. Gabriel. 2023a. <span>“A General Method for Deriving Tight Symbolic Bounds on Causal Effects.”</span> <em>Journal of Computational and Graphical Statistics</em> 32 (2): 567–76. <a href="https://doi.org/10.1080/10618600.2022.2071905">https://doi.org/10.1080/10618600.2022.2071905</a>.
+</div>
+<div id="ref-sachs2023supp" class="csl-entry" role="listitem">
+Sachs, Michael C., Gustav Jonzon, Arvid Sjölander, and Erin E. Gabriel. 2023b. <em>Supplementary Materials for <span>“a General Method for Deriving Tight Symbolic Bounds on Causal Effects”</span></em>.
+</div>
+</div>
+</section>
+
+</main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp('/' + window.location.host + '/');
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+<nav class="page-navigation">
+  <div class="nav-page nav-page-previous">
+      <a href="./02-response-functions.html" class="pagination-link" aria-label="Response functions">
+        <i class="bi bi-arrow-left-short"></i> <span class="nav-page-text"><span class="chapter-number">2</span>&nbsp; <span class="chapter-title">Response functions</span></span>
+      </a>          
+  </div>
+  <div class="nav-page nav-page-next">
+      <a href="./04-queries.html" class="pagination-link" aria-label="Queries">
+        <span class="nav-page-text"><span class="chapter-number">4</span>&nbsp; <span class="chapter-title">Queries</span></span> <i class="bi bi-arrow-right-short"></i>
+      </a>
+  </div>
+</nav>
+</div> <!-- /content -->
+
+
+
+
+</body></html>
