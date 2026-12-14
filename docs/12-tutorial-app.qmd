@@ -50,6 +50,29 @@ drift.
 
 ![The explain drawer open on step 1 (response types).](images/app-explain.png){#fig-app-explain}
 
+## Draw your own model
+
+*New* starts a project with $X \to Y$ and $X \leftrightarrow Y$. The graph pane's toolbar and the help
+card (*How to draw* in the pane header) cover every drawing step:
+
+* **Add a variable:** type its name in the *Variable* box, set the number of levels and press Enter.
+* **Causal edge $X \to Y$:** with *Drag adds: → Causal edge* selected, hover $X$, drag from any of the
+  dots on its border and drop anywhere on $Y$. The edge always points away from the variable the drag
+  starts at.
+* **Unmeasured confounding $X \leftrightarrow Y$:** select *↔ Confounding* and drag between $X$ and $Y$
+  the same way. The dashed arc means that $X$ and $Y$ share an unobserved common cause.
+* **By name instead of dragging:** the *Add by name* row below the drawing adds either kind of edge
+  between two chosen variables.
+* **Edit or delete:** click a variable or edge; its controls (rename, levels, monotone, reverse,
+  delete) appear below the drawing. *Delete* removes the selection and Ctrl+Z undoes.
+
+The line under the toolbar confirms each addition (or says why nothing was added). Merging confounding
+arcs into one latent set and overriding the engine's sides are under *Advanced*.
+
+Every pane can be resized: drag the bars between the panes (or focus one and use the arrow keys;
+double-click restores the default split), and drag the bar between the drawing and its details. The
+button at the right of each pane header maximizes that pane. The layout is remembered between sessions.
+
 ## Evaluate on your data
 
 Once a bound is solved, upload a CSV of observed data (or a counts table) and press *Evaluate*: the app

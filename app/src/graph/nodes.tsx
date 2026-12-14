@@ -1,19 +1,22 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 
 /**
- * Variable and latent nodes. Causal edges run left to right (`in`/`out`); latent
- * confounding arcs attach to the top handles (`top`/`top-in`) so they never overlap
- * the causal edge between the same two variables. Handles stay connectable: dragging
- * between two variable nodes adds an edge (card A2).
+ * Variable and latent nodes. Causal edges are drawn left to right (`out` → `in`);
+ * latent confounding arcs attach to the `top` handles so they never overlap the
+ * causal edge between the same two variables.
+ *
+ * Every handle is a *source* and the canvas runs in loose connection mode, so a
+ * drag always starts at the variable it leaves: dragging from any dot on X and
+ * dropping anywhere on Y gives X → Y (or X ↔ Y in confounding mode). Which dot is
+ * used does not matter; the graph pane's drawing mode decides the edge kind.
  */
-function Handles() {
+function Handles({ connectable }: { connectable: boolean }) {
   return (
     <>
-      <Handle id="in" type="target" position={Position.Left} isConnectable />
-      <Handle id="out" type="source" position={Position.Right} isConnectable />
-      <Handle id="top" type="source" position={Position.Top} isConnectable />
-      <Handle id="top-in" type="target" position={Position.Top} isConnectable />
-      <Handle id="bottom" type="source" position={Position.Bottom} isConnectable />
+      <Handle id="in" type="source" position={Position.Left} isConnectable={connectable} />
+      <Handle id="out" type="source" position={Position.Right} isConnectable={connectable} />
+      <Handle id="top" type="source" position={Position.Top} isConnectable={connectable} />
+      <Handle id="bottom" type="source" position={Position.Bottom} isConnectable={connectable} />
     </>
   );
 }
@@ -26,8 +29,11 @@ function classFor(data: Record<string, unknown>): string {
 
 export function VariableNode({ data }: NodeProps) {
   return (
-    <div className={classFor(data)}>
-      <Handles />
+    <div
+      className={classFor(data)}
+      title={`${String(data.label)}: drag a dot onto another variable to connect; click to edit`}
+    >
+      <Handles connectable />
       {String(data.label)}
     </div>
   );
@@ -36,7 +42,7 @@ export function VariableNode({ data }: NodeProps) {
 export function LatentNode({ data }: NodeProps) {
   return (
     <div className="graph-node graph-node-latent" title="unmeasured common cause">
-      <Handles />
+      <Handles connectable={false} />
       {String(data.label)}
     </div>
   );

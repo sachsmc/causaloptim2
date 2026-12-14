@@ -5,6 +5,7 @@ import { App } from '../App';
 import { useAnalysis } from '../analysis/store';
 import { setEngine, type CompileResult, type Engine } from '../engine';
 import { useExplain } from '../explain/store';
+import { useLayout } from '../layout/store';
 import { useProject } from '../project/store';
 import { useGraphHistory } from './graphStore';
 
@@ -209,6 +210,7 @@ beforeEach(() => {
   useAnalysis.getState().resetSolve();
   useExplain.getState().setOpen(false);
   useGraphHistory.getState().reset();
+  useLayout.getState().resetAll();
 });
 
 describe('graph editor with the engine interface', () => {
@@ -274,5 +276,72 @@ describe('graph editor with the engine interface', () => {
     expect(useProject.getState().doc?.edges).not.toContainEqual({ from: 'W', to: 'Y' });
     await user.click(screen.getByTestId('redo'));
     expect(useProject.getState().doc?.edges).toContainEqual({ from: 'W', to: 'Y' });
+  });
+
+  it('adds variables with Enter, explains invalid names, and adds confounding by name', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    useProject.getState().openText('bp.cobound', JSON.stringify(BP));
+    await waitFor(() => expect(screen.getByTestId('size-meter')).toHaveTextContent('|q| = 16'));
+
+    await user.type(screen.getByTestId('new-var-name'), 'X{Enter}');
+    expect(screen.getByRole('alert')).toHaveTextContent('X already exists.');
+    expect(screen.getByTestId('new-var-name')).toHaveAttribute('aria-invalid', 'true');
+
+    await user.clear(screen.getByTestId('new-var-name'));
+    await user.type(screen.getByTestId('new-var-name'), 'W{Enter}');
+    expect(useProject.getState().doc?.variables.map((v) => v.name)).toContain('W');
+    expect(screen.getByTestId('new-var-name')).toHaveValue('');
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+
+    await user.selectOptions(screen.getByTestId('add-edge-from'), 'W');
+    await user.selectOptions(screen.getByTestId('add-edge-to'), 'Z');
+    expect(screen.getByTestId('add-confounding')).toHaveTextContent('W ↔ Z');
+    await user.click(screen.getByTestId('add-confounding'));
+    expect(useProject.getState().doc?.latent_sets).toContainEqual({ members: ['W', 'Z'] });
+    expect(screen.getByTestId('graph-hint')).toHaveTextContent(
+      'Added unmeasured confounding W ↔ Z',
+    );
+    // Adding it again is reported, not silently ignored.
+    await user.click(screen.getByTestId('add-confounding'));
+    expect(screen.getByTestId('graph-hint')).toHaveTextContent('already confounded');
+
+    // Same From and To: nothing to add.
+    await user.selectOptions(screen.getByTestId('add-edge-to'), 'W');
+    expect(screen.getByTestId('add-edge')).toBeDisabled();
+    expect(screen.getByTestId('add-confounding')).toBeDisabled();
+  });
+
+  it('switches the drawing mode and shows the drawing help', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    useProject.getState().openText('bp.cobound', JSON.stringify(BP));
+    await waitFor(() => expect(screen.getByTestId('size-meter')).toHaveTextContent('|q| = 16'));
+
+    // The help is open on first use and explains both kinds of edge.
+    expect(screen.getByTestId('graph-help')).toHaveTextContent('Causal edge X → Y');
+    expect(screen.getByTestId('graph-help')).toHaveTextContent('Unmeasured confounding X ↔ Y');
+    await user.click(screen.getByTestId('graph-help-toggle'));
+    expect(screen.queryByTestId('graph-help')).not.toBeInTheDocument();
+    expect(localStorage.getItem('causaloptim2.graphHelp')).toBe('closed');
+
+    expect(screen.getByTestId('mode-causal')).toBeChecked();
+    expect(screen.getByTestId('graph-hint')).toHaveTextContent('causal edge');
+    await user.click(screen.getByTestId('mode-confounding'));
+    expect(screen.getByTestId('mode-confounding')).toBeChecked();
+    expect(screen.getByTestId('graph-hint')).toHaveTextContent('unmeasured confounding');
+  });
+
+  it('maximizes a pane and restores the layout', async () => {
+    const user = userEvent.setup();
+    render(<App />);
+    useProject.getState().openText('bp.cobound', JSON.stringify(BP));
+    await user.click(screen.getByTestId('maximize-graph'));
+    expect(screen.getByTestId('pane-graph')).toHaveClass('pane-maximized');
+    expect(screen.getByTestId('pane-query')).toHaveClass('pane-hidden');
+    expect(screen.getByTestId('maximize-graph')).toHaveAttribute('aria-pressed', 'true');
+    await user.click(screen.getByTestId('maximize-graph'));
+    expect(screen.getByTestId('pane-query')).not.toHaveClass('pane-hidden');
+    expect(screen.getAllByRole('separator').length).toBeGreaterThanOrEqual(4);
   });
 });

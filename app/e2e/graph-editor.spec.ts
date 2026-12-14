@@ -65,6 +65,8 @@ async function clickEdge(page: Page, edgeId: string, inspector: string) {
 
 /** Draw the Balke–Pearl IV from scratch: EMPTY_PROJECT already has X → Y with a latent set. */
 async function drawBalkePearl(page: Page) {
+  // Start with the drawing help closed (it is open on first use).
+  await page.addInitScript(() => localStorage.setItem('causaloptim2.graphHelp', 'closed'));
   await page.goto('/');
   await page.getByTestId('new-project').click();
   await expect(page.getByTestId('graph-canvas')).toBeVisible();
@@ -170,6 +172,7 @@ test.describe('graph editor (WASM engine)', () => {
     // The literal AC flow: pin the automatic sides (Z left; X, Y right) as an
     // override, add W (which joins L under the override), then *add* an edge
     // from the outcome side to the conditioning side — Y (R) → W (L).
+    await page.getByTestId('graph-advanced').locator('summary').click();
     await page.getByTestId('side-Z-left').click();
     await expect(page.getByTestId('side-left')).toContainText('Z');
     await expect(page.getByTestId('side-right')).toContainText('X, Y');
@@ -226,9 +229,10 @@ test.describe('graph editor (WASM engine)', () => {
     // Confounding: add W ↔ Z, then merge both arcs into one latent set.
     await page.getByTestId('new-var-name').fill('W');
     await page.getByTestId('add-variable').click();
-    await page.getByTestId('confounding-a').selectOption('W');
-    await page.getByTestId('confounding-b').selectOption('Z');
+    await page.getByTestId('add-edge-from').selectOption('W');
+    await page.getByTestId('add-edge-to').selectOption('Z');
     await page.getByTestId('add-confounding').click();
+    await page.getByTestId('graph-advanced').locator('summary').click();
     await page.getByTestId('group-a').selectOption('0');
     await page.getByTestId('group-b').selectOption('1');
     await page.getByTestId('group-latent').click();
@@ -250,5 +254,85 @@ test.describe('graph editor (WASM engine)', () => {
     await expect(page.getByTestId('added-confounding')).toBeVisible();
     await page.getByTestId('undo').click();
     await expect(page.getByTestId('added-confounding')).toHaveCount(0);
+  });
+
+  test('drawing by dragging: a drop anywhere on the target node adds the chosen kind', async ({
+    page,
+  }) => {
+    await drawBalkePearl(page);
+    const drag = async (from: string, handle: string, to: string, dy: (h: number) => number) => {
+      const h = await page
+        .locator(
+          `.react-flow__node[data-id="${from}"] .react-flow__handle[data-handleid="${handle}"]`,
+        )
+        .boundingBox();
+      const t = await page.locator(`.react-flow__node[data-id="${to}"]`).boundingBox();
+      if (!h || !t) throw new Error('missing node or handle');
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+      await page.mouse.down();
+      await page.mouse.move(t.x + t.width / 2, t.y + dy(t.height), { steps: 12 });
+      await page.mouse.up();
+    };
+
+    // Causal mode: dropping near the *top* of Y (where the confounding handle sits)
+    // still adds the causal edge Z → Y, from the node the drag started at.
+    await drag('Z', 'out', 'Y', () => 4);
+    await expect(page.getByTestId('graph-hint')).toContainText('Added the causal edge Z → Y');
+    await expect(page.locator('.react-flow__edge[data-id="e:Z->Y"]')).toHaveCount(1);
+    await expect(page.locator('.react-flow__edge[data-id="l:1"]')).toHaveCount(0);
+
+    // Confounding mode: any dot works, the drop adds Z ↔ Y.
+    await page.getByText('Confounding', { exact: false }).first().click();
+    await expect(page.getByTestId('mode-confounding')).toBeChecked();
+    await drag('Z', 'bottom', 'Y', (h) => h / 2);
+    await expect(page.getByTestId('graph-hint')).toContainText('Z ↔ Y');
+    await expect(page.locator('.react-flow__edge[data-id="l:1"]')).toHaveCount(1);
+
+    // Delete removes the selected variable (and its edges) through the document; undo restores.
+    await page.locator('.react-flow__node[data-id="Z"]').click();
+    await page.keyboard.press('Delete');
+    await expect(page.locator('.react-flow__node[data-id="Z"]')).toHaveCount(0);
+    await page.getByTestId('undo').click();
+    await expect(page.locator('.react-flow__node[data-id="Z"]')).toHaveCount(1);
+    await expect(page.locator('.react-flow__edge[data-id="e:Z->Y"]')).toHaveCount(1);
+  });
+
+  test('panes resize with the splitters, persist, and maximize', async ({ page }) => {
+    await drawBalkePearl(page);
+    const graph = page.getByTestId('pane-graph');
+    const before = await graph.boundingBox();
+    const split = await page.getByTestId('split-columns').boundingBox();
+    if (!before || !split) throw new Error('missing layout');
+    await page.mouse.move(split.x + split.width / 2, split.y + split.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(split.x + split.width / 2 + 150, split.y + split.height / 2, {
+      steps: 6,
+    });
+    await page.mouse.up();
+    await expect
+      .poll(async () => (await graph.boundingBox())?.width ?? 0)
+      .toBeGreaterThan(before.width + 100);
+
+    // Keyboard: the graph/constraints splitter is a focusable separator.
+    const rowSplit = page.getByTestId('split-left');
+    const h0 = (await graph.boundingBox())?.height ?? 0;
+    await rowSplit.focus();
+    await page.keyboard.press('Shift+ArrowDown');
+    await expect
+      .poll(async () => (await graph.boundingBox())?.height ?? 0)
+      .toBeGreaterThan(h0 + 50);
+
+    // The layout survives a reload.
+    const widened = (await graph.boundingBox())?.width ?? 0;
+    await page.reload();
+    await page.getByTestId('new-project').click();
+    await expect
+      .poll(async () => Math.round((await graph.boundingBox())?.width ?? 0))
+      .toBe(Math.round(widened));
+
+    await page.getByTestId('maximize-graph').click();
+    await expect(page.getByTestId('pane-query')).toBeHidden();
+    await page.getByTestId('maximize-graph').click();
+    await expect(page.getByTestId('pane-query')).toBeVisible();
   });
 });

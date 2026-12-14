@@ -150,30 +150,143 @@ input {
   flex: 1;
 }
 
+/* The workspace is two resizable columns (graph over constraints, query over results)
+   plus the optional explain drawer. Split fractions come from layout/store.ts as CSS
+   variables and act as flex-grow ratios over a zero basis, so each pair shares exactly
+   its column's space; the splitters (layout/Splitter.tsx) sit between the siblings. */
 .workspace {
   position: relative;
-  display: grid;
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
-  grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
-  grid-template-areas:
-    'graph query'
-    'constraints results';
-  gap: 8px;
+  display: flex;
+  flex-direction: row;
   padding: 8px;
   min-height: 0;
+  min-width: 0;
 }
-.workspace.with-drawer {
-  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) minmax(340px, 1fr);
-  grid-template-areas:
-    'graph query explain'
-    'constraints results explain';
+.ws-col {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+.ws-col-left {
+  flex: var(--ws-left, 0.55) 1 0px;
+  min-width: 200px;
+}
+.ws-col-right {
+  flex: calc(1 - var(--ws-left, 0.55)) 1 0px;
+  min-width: 200px;
+}
+.ws-col-explain {
+  flex: 0 0 var(--ws-explain-w, 420px);
+  min-width: 260px;
+  max-width: 70%;
+}
+.ws-col-left > .pane-graph {
+  flex: var(--ws-left-top, 0.64) 1 0px;
+}
+.ws-col-left > .pane-constraints {
+  flex: calc(1 - var(--ws-left-top, 0.64)) 1 0px;
+}
+.ws-col-right > .pane-query {
+  flex: var(--ws-right-top, 0.5) 1 0px;
+}
+.ws-col-right > .pane-results {
+  flex: calc(1 - var(--ws-right-top, 0.5)) 1 0px;
+}
+.ws-col-explain > .pane-explain {
+  flex: 1 1 0px;
+}
+
+/* One pane maximized: everything else is hidden (still mounted). */
+.workspace[data-maximized] .splitter,
+.ws-col-hidden,
+.pane-hidden {
+  display: none !important;
+}
+.workspace .ws-col-max {
+  flex: 1 1 0px;
+  max-width: none;
+}
+.workspace .pane-maximized {
+  flex: 1 1 0px;
+}
+
+/* ---- splitters ---- */
+.splitter {
+  position: relative;
+  flex: 0 0 8px;
+  touch-action: none;
+  outline: none;
+}
+.splitter-vertical {
+  cursor: col-resize;
+}
+.splitter-horizontal {
+  cursor: row-resize;
+}
+.splitter::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 0.12s;
+}
+.splitter-vertical::after {
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+}
+.splitter-horizontal::after {
+  left: 0;
+  right: 0;
+  top: 3px;
+  height: 2px;
+}
+/* A short grip in the middle keeps the splitter discoverable when idle. */
+.splitter::before {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: var(--border);
+}
+.splitter-vertical::before {
+  top: calc(50% - 16px);
+  left: 2px;
+  width: 4px;
+  height: 32px;
+}
+.splitter-horizontal::before {
+  left: calc(50% - 16px);
+  top: 2px;
+  height: 4px;
+  width: 32px;
+}
+.splitter:hover::after,
+.splitter:focus-visible::after,
+body.resizing-x .splitter-vertical:active::after,
+body.resizing-y .splitter-horizontal:active::after {
+  background: var(--accent);
+}
+.splitter:focus-visible::before {
+  background: var(--focus);
+}
+body.resizing-x,
+body.resizing-x * {
+  cursor: col-resize !important;
+  user-select: none;
+}
+body.resizing-y,
+body.resizing-y * {
+  cursor: row-resize !important;
+  user-select: none;
 }
 
 .pane {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  min-height: 0;
+  min-height: 38px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -181,11 +294,29 @@ input {
 }
 .pane > .pane-head {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 8px;
-  padding: 6px 10px;
+  min-height: 36px;
+  padding: 3px 6px 3px 10px;
   background: var(--surface-2);
   border-bottom: 1px solid var(--border);
+}
+.pane > .pane-head .btn {
+  padding: 2px 10px;
+}
+.pane > .pane-head .btn-icon {
+  display: inline-grid;
+  place-items: center;
+  padding: 4px 6px;
+  color: var(--text-muted);
+}
+.btn-small {
+  padding: 2px 8px;
+  font-size: 12px;
+}
+.btn-danger {
+  color: var(--danger);
 }
 .pane > .pane-head h2 {
   margin: 0;
@@ -198,21 +329,6 @@ input {
   min-height: 0;
   overflow: auto;
   padding: 10px;
-}
-.pane-graph {
-  grid-area: graph;
-}
-.pane-query {
-  grid-area: query;
-}
-.pane-constraints {
-  grid-area: constraints;
-}
-.pane-results {
-  grid-area: results;
-}
-.pane-explain {
-  grid-area: explain;
 }
 
 .placeholder {
@@ -256,13 +372,10 @@ input {
 }
 
 /* ---- graph ---- */
-.graph-canvas {
-  height: 100%;
-  min-height: 160px;
-}
 .graph-pane-body {
   padding: 0 !important;
   position: relative;
+  overflow: hidden !important;
 }
 
 /* ---- query editor ---- */
@@ -421,16 +534,42 @@ table.data td {
   box-shadow: var(--shadow);
 }
 
+/* Narrow windows: one scrolling column of panes in reading order; no splitters. */
 @media (max-width: 900px) {
-  .workspace,
-  .workspace.with-drawer {
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: none;
-    grid-template-areas: 'graph' 'query' 'constraints' 'results' 'explain';
+  .workspace {
+    flex-direction: column;
+    gap: 8px;
     overflow: auto;
   }
-  .pane {
-    min-height: 240px;
+  .ws-col {
+    display: contents;
+  }
+  .workspace .splitter {
+    display: none;
+  }
+  .workspace .pane {
+    flex: none;
+    height: max(340px, 70vh);
+  }
+  .workspace .pane-graph {
+    order: 1;
+    height: max(480px, 85vh);
+  }
+  .workspace .pane-query {
+    order: 2;
+  }
+  .workspace .pane-constraints {
+    order: 3;
+  }
+  .workspace .pane-results {
+    order: 4;
+  }
+  .workspace .pane-explain {
+    order: 5;
+  }
+  .workspace .pane-maximized {
+    flex: 1 1 auto;
+    height: auto;
   }
 }
 
@@ -472,8 +611,51 @@ table.data td {
   border-radius: 999px;
   color: var(--graph-latent);
 }
+/* Connection dots: faint at rest, clear on hover or while connecting, with a hit area
+   larger than the dot (transparent border) so they are easy to grab. */
 .graph-node .react-flow__handle {
+  width: 14px;
+  height: 14px;
+  border: 3px solid transparent;
+  background: var(--accent);
+  background-clip: padding-box;
+  opacity: 0.35;
+  transition: opacity 0.12s;
+}
+.graph-node-latent .react-flow__handle {
   opacity: 0;
+  pointer-events: none;
+}
+.react-flow__node:hover .graph-node-variable .react-flow__handle,
+.react-flow__node.selected .graph-node-variable .react-flow__handle,
+.react-flow.connecting .graph-node-variable .react-flow__handle,
+.graph-node-variable .react-flow__handle:focus-visible {
+  opacity: 1;
+}
+.graph-node-variable .react-flow__handle-left:hover,
+.graph-node-variable .react-flow__handle-top:hover {
+  transform: translate(-50%, -50%) scale(1.35);
+}
+.graph-node-variable .react-flow__handle-right:hover {
+  transform: translate(50%, -50%) scale(1.35);
+}
+.graph-node-variable .react-flow__handle-bottom:hover {
+  transform: translate(-50%, 50%) scale(1.35);
+}
+.graph-editor[data-mode='confounding'] .graph-node .react-flow__handle {
+  background: var(--graph-latent);
+  background-clip: padding-box;
+}
+.react-flow__node.selected .graph-node {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.react-flow__node.selected .graph-node-diag {
+  outline-color: var(--danger);
+}
+.react-flow__edge.selected .react-flow__edge-path {
+  stroke-width: 3 !important;
+  filter: drop-shadow(0 0 2px var(--accent));
 }
 .graph-node.side-left {
   border-color: var(--info);
@@ -497,10 +679,11 @@ table.data td {
 }
 .graph-toolbar {
   display: flex;
+  flex: none;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
-  padding: 6px;
+  padding: 5px 6px;
   border-bottom: 1px solid var(--border);
   background: var(--surface-2);
 }
@@ -511,18 +694,219 @@ table.data td {
   border: 1px solid var(--border);
   border-radius: 6px;
 }
+.graph-toolbar .btn {
+  padding: 3px 9px;
+}
+.toolbar-sep {
+  width: 1px;
+  align-self: stretch;
+  margin: 2px 2px;
+  background: var(--border);
+}
+.graph-add-var {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+  margin: 0;
+}
+/* Segmented radio control for the drawing mode. */
+.segmented {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.segmented legend {
+  float: left;
+  margin-right: 6px;
+  padding: 0;
+}
+.segmented label {
+  position: relative;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  cursor: pointer;
+  white-space: nowrap;
+}
+.segmented label + label {
+  margin-left: -1px;
+}
+.segmented label:first-of-type {
+  border-radius: 6px 0 0 6px;
+}
+.segmented label:last-of-type {
+  border-radius: 0 6px 6px 0;
+}
+.segmented label.checked {
+  z-index: 1;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-contrast);
+}
+.segmented input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+}
+.segmented label:has(input:focus-visible) {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}
+.graph-hint {
+  flex: none;
+  margin: 0;
+  padding: 3px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.graph-hint-ok {
+  color: var(--success);
+  font-weight: 600;
+}
+.graph-hint-info {
+  color: var(--warning);
+}
+.graph-name-error {
+  flex: none;
+  margin: 0;
+  padding: 2px 8px;
+  font-size: 12px;
+  color: var(--danger);
+}
 .graph-canvas {
-  flex: 0 0 300px;
-  min-height: 220px;
+  display: flex;
+  flex: var(--graph-canvas, 0.68) 1 0px;
+  min-height: 0;
+}
+.graph-flow {
+  position: relative;
+  flex: 1 1 0px;
+  min-width: 0;
+}
+.graph-editor > .splitter {
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+}
+.graph-details {
+  flex: calc(1 - var(--graph-canvas, 0.68)) 1 0px;
+  min-height: 0;
+  overflow: auto;
+  font-size: 12px;
+}
+.graph-empty {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  z-index: 4;
+  transform: translate(-50%, -50%);
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px dashed var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+/* The help docks beside the drawing (never over it), so nodes stay clickable. */
+.graph-help {
+  flex: 0 0 min(320px, 45%);
+  overflow: auto;
+  padding: 8px 10px;
+  font-size: 12px;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+}
+.graph-help-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.graph-help ol {
+  margin: 6px 0;
+  padding-left: 18px;
+}
+.graph-help li {
+  margin: 3px 0;
+}
+.graph-help kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--surface-2);
+  font-size: 11px;
+}
+.graph-legend {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 3px 8px;
+  align-items: center;
+  margin: 6px 0 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+.graph-legend dt {
+  display: flex;
+  gap: 3px;
+}
+.graph-legend dd {
+  margin: 0;
+}
+.side-swatch {
+  display: inline-block;
+  width: 12px;
+  height: 8px;
+  margin-right: 4px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.side-swatch-left {
+  background: var(--info);
+}
+.side-swatch-right {
+  background: var(--success);
+}
+.graph-section {
+  padding: 6px 8px;
+  border-top: 1px solid var(--border);
+}
+.graph-section h3 {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.graph-advanced > summary {
+  cursor: pointer;
+  color: var(--text-muted);
+}
+.graph-advanced[open] > summary {
+  margin-bottom: 6px;
+}
+.graph-advanced .graph-form-row + .graph-form-row {
+  margin-top: 6px;
+}
+.side-pair {
+  white-space: nowrap;
 }
 .graph-side {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
+  gap: 14px;
   align-items: center;
   padding: 6px 8px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
 }
 .graph-size-meter {
   display: flex;
@@ -531,7 +915,6 @@ table.data td {
   align-items: center;
   padding: 4px 8px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
 }
 .graph-size-meter[data-status='warn'] {
   color: var(--warning);
@@ -545,7 +928,9 @@ table.data td {
 .graph-diagnostics {
   padding: 4px 8px;
   border-top: 1px solid var(--border);
-  font-size: 12px;
+}
+.graph-diagnostics .diagnostics {
+  margin-top: 0;
 }
 .graph-diagnostics .diagnostics .btn {
   margin-left: 8px;
@@ -554,16 +939,21 @@ table.data td {
 .graph-added {
   padding: 4px 8px;
   border-top: 1px dashed var(--warning);
-  font-size: 12px;
 }
 .graph-inspector {
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 6px 8px;
-  border-top: 1px solid var(--border);
-  font-size: 12px;
-  overflow-y: auto;
+}
+.graph-selected {
+  padding: 4px 6px;
+  border-left: 3px solid var(--accent);
+  background: var(--surface-2);
+  border-radius: 4px;
+}
+.graph-selected-none {
+  margin: 0;
 }
 .graph-form-row {
   display: flex;

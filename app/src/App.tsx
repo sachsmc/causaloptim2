@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 import { useAnalysis } from './analysis/store';
 import { useShortcuts } from './a11y/shortcuts';
 import { getEngine } from './engine';
@@ -10,6 +10,8 @@ import { openSharedProject } from './gallery/share';
 import { useGallery } from './gallery/store';
 import { GraphPane } from './graph/GraphPane';
 import { OpenErrorDialog } from './layout/OpenErrorDialog';
+import { Splitter } from './layout/Splitter';
+import { useLayout, type PaneArea } from './layout/store';
 import { Toolbar } from './layout/Toolbar';
 import { useProject } from './project/store';
 import { QueryPane } from './query/QueryPane';
@@ -27,6 +29,24 @@ export function App() {
   const refreshCompile = useAnalysis((s) => s.refreshCompile);
   const resetSolve = useAnalysis((s) => s.resetSolve);
   const engineKind = getEngine().kind;
+  const sizes = useLayout((s) => s.sizes);
+  const maximized = useLayout((s) => s.maximized);
+  const setSize = useLayout((s) => s.setSize);
+  const resetSize = useLayout((s) => s.resetSize);
+
+  // Closing the explain drawer while it is maximized restores the normal layout.
+  useEffect(() => {
+    if (!explainOpen && useLayout.getState().maximized === 'explain') {
+      useLayout.getState().setMaximized(null);
+    }
+  }, [explainOpen]);
+
+  /** Workspace column classes: a column with no visible pane hides while one is maximized. */
+  const colClass = (name: string, areas: PaneArea[]) => {
+    const has = maximized !== null && areas.includes(maximized);
+    const hidden = maximized !== null && !has;
+    return `ws-col ws-col-${name}${has ? ' ws-col-max' : ''}${hidden ? ' ws-col-hidden' : ''}`;
+  };
 
   // A share link (`#/p/…`, see gallery/share.ts) opens its project on load.
   // Damaged or unsupported links surface as a status-bar notice.
@@ -66,12 +86,67 @@ export function App() {
         id="workspace"
         className={`workspace ${explainOpen ? 'with-drawer' : ''}`}
         aria-label="Workspace"
+        data-maximized={maximized ?? undefined}
+        style={
+          {
+            '--ws-left': sizes.left,
+            '--ws-left-top': sizes.leftTop,
+            '--ws-right-top': sizes.rightTop,
+            '--ws-explain-w': `${sizes.explainWidth}px`,
+          } as CSSProperties
+        }
       >
-        <GraphPane />
-        <QueryPane />
-        <ConstraintsPane />
-        <ResultsPane />
-        {explainOpen && <ExplainDrawer />}
+        <div className={colClass('left', ['graph', 'constraints'])}>
+          <GraphPane />
+          <Splitter
+            orientation="horizontal"
+            label="Resize the graph and constraints panes"
+            value={sizes.leftTop}
+            onResize={(a, b) => setSize('leftTop', a / (a + b))}
+            onReset={() => resetSize('leftTop')}
+            testId="split-left"
+          />
+          <ConstraintsPane />
+        </div>
+        <Splitter
+          orientation="vertical"
+          label="Resize the left and right columns"
+          value={sizes.left}
+          minPrev={240}
+          minNext={240}
+          onResize={(a, b) => setSize('left', a / (a + b))}
+          onReset={() => resetSize('left')}
+          testId="split-columns"
+        />
+        <div className={colClass('right', ['query', 'results'])}>
+          <QueryPane />
+          <Splitter
+            orientation="horizontal"
+            label="Resize the query and results panes"
+            value={sizes.rightTop}
+            onResize={(a, b) => setSize('rightTop', a / (a + b))}
+            onReset={() => resetSize('rightTop')}
+            testId="split-right"
+          />
+          <ResultsPane />
+        </div>
+        {explainOpen && (
+          <>
+            <Splitter
+              orientation="vertical"
+              label="Resize the explain drawer"
+              value={1 - sizes.explainWidth / Math.max(window.innerWidth, 1)}
+              minPrev={240}
+              minNext={260}
+              onResize={(_a, b) => setSize('explainWidth', b)}
+              onReset={() => resetSize('explainWidth')}
+              testId="split-explain"
+            />
+            <div className={colClass('explain', ['explain'])}>
+              <ExplainDrawer />
+            </div>
+          </>
+        )}
       </main>
       {galleryOpen && <GalleryPanel />}
       <footer className="statusbar" aria-label="Status">
