@@ -165,9 +165,19 @@ jobs:
       - run: pnpm install --frozen-lockfile
       # The shell's tests route real compile/solve/evaluate requests through the Tauri
       # IPC to the native engine: a check that the GMP linked above computes correctly.
+      # Not on Windows: cargo's test binary lacks the Common-Controls v6 manifest that
+      # tauri-build embeds only in the app, so it dies at load with
+      # STATUS_ENTRYPOINT_NOT_FOUND (tauri-apps/tauri#13419).
       - name: Shell tests (native engine)
+        if: runner.os != 'Windows'
         working-directory: app/src-tauri
         run: cargo test
+      # Windows: check the linked GMP with co-poly's exact-arithmetic suite instead
+      # (vertex enumeration on the corpus, parity with rcdd's reference output).
+      - name: Exact-arithmetic tests against the linked GMP (Windows)
+        if: runner.os == 'Windows'
+        working-directory: .
+        run: cargo test -p co-poly --release
       # beforeBuildCommand override: pnpm build would rebuild the WASM pkg
       # with the GNU-only build_wasm.sh, which cannot run on Windows/macOS.
       # build:web skips build:wasm and consumes the downloaded pkg.

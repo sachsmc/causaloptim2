@@ -260,14 +260,33 @@ test.describe('graph editor (WASM engine)', () => {
     page,
   }) => {
     await drawBalkePearl(page);
-    const drag = async (from: string, handle: string, to: string, dy: (h: number) => number) => {
-      const h = await page
-        .locator(
-          `.react-flow__node[data-id="${from}"] .react-flow__handle[data-handleid="${handle}"]`,
+    // Read a box once it has stopped moving: the drawing refits after a drop, and again
+    // when the engine's model check adds or removes confounding arcs (asynchronous, so
+    // later on a slow machine). Pressing the mouse at a stale position would pan the
+    // canvas instead of starting a connection.
+    const settledBox = async (selector: string) => {
+      let last = '';
+      let box: { x: number; y: number; width: number; height: number } | null = null;
+      await expect
+        .poll(
+          async () => {
+            box = await page.locator(selector).boundingBox();
+            const key = JSON.stringify(box);
+            const stable = box !== null && key === last;
+            last = key;
+            return stable;
+          },
+          { intervals: [150] },
         )
-        .boundingBox();
-      const t = await page.locator(`.react-flow__node[data-id="${to}"]`).boundingBox();
-      if (!h || !t) throw new Error('missing node or handle');
+        .toBe(true);
+      if (!box) throw new Error(`missing ${selector}`);
+      return box as { x: number; y: number; width: number; height: number };
+    };
+    const drag = async (from: string, handle: string, to: string, dy: (h: number) => number) => {
+      const h = await settledBox(
+        `.react-flow__node[data-id="${from}"] .react-flow__handle[data-handleid="${handle}"]`,
+      );
+      const t = await settledBox(`.react-flow__node[data-id="${to}"]`);
       await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
       await page.mouse.down();
       await page.mouse.move(t.x + t.width / 2, t.y + dy(t.height), { steps: 12 });
@@ -280,6 +299,10 @@ test.describe('graph editor (WASM engine)', () => {
     await expect(page.getByTestId('graph-hint')).toContainText('Added the causal edge Z → Y');
     await expect(page.locator('.react-flow__edge[data-id="e:Z->Y"]')).toHaveCount(1);
     await expect(page.locator('.react-flow__edge[data-id="l:1"]')).toHaveCount(0);
+    // Z → Y puts Z on the outcome side, so the engine's check adds Z ↔ X and Z ↔ Y as
+    // dotted "added" arcs, and the drawing refits around them. Wait for that before
+    // the next drag.
+    await expect(page.locator('.react-flow__edge[data-id="added:right:Y+Z"]')).toHaveCount(1);
 
     // Confounding mode: any dot works, the drop adds Z ↔ Y.
     await page.getByText('Confounding', { exact: false }).first().click();

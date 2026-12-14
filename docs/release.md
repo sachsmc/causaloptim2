@@ -77,7 +77,10 @@ dependency (D1):
 Both are cached (`actions/cache`, key: GMP version + script hash + a recipe
 version to bump by hand). Before bundling, `cargo test` in `app/src-tauri`
 runs real compile/solve/evaluate requests through the Tauri IPC against the
-linked GMP. The vendored mini-gmp, which these legs used before, is exact but
+linked GMP (Linux and macOS). On Windows, cargo's test binary for a Tauri app
+cannot start (it lacks the Common-Controls v6 manifest that tauri-build embeds
+only in the app; tauri-apps/tauri#13419), so that leg runs co-poly's
+exact-arithmetic suite against the linked GMP instead. The vendored mini-gmp, which these legs used before, is exact but
 about 8× slower, which made the macOS and Windows apps slower than the web
 app; it remains available as `--features mini-gmp` for builds without GMP.
 
